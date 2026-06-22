@@ -1,0 +1,40 @@
+{
+  "id": "wolf-hunt",
+  "name": "Wolf Hunt",
+  "description": "The Northwood Hunter needs wolf pelts. Bring three.",
+  "giverNpcId": "hunter",
+  "turnInNpcId": "hunter",
+  "objectives": [
+    {
+      "id": "collect-pelts",
+      "description": "Collect forest wolf pelts",
+      "type": "CollectItem",
+      "itemId": "wolf-pelt",
+      "requiredQuantity": 3
+    }
+  ],
+  "rewards": [
+    {
+      "type": "Coin",
+      "quantity": 2,
+      "denomination": "silver"
+    },
+    {
+      "type": "Item",
+      "itemId": "leather-armor",
+      "quantity": 1
+    },
+    {
+      "type": "Experience",
+      "amount": 90
+    }
+  ],
+  "unlocks": [],
+  "prerequisites": [
+    {
+      "type": "Door",
+      "doorId": "mine-door",
+      "reason": "The Northwood path lies past the mine gate."
+    }
+  ]
+}

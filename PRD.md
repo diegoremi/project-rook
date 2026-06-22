@@ -1,0 +1,820 @@
+# Project Rook — Product Requirements Document
+
+**Estado:** Draft  
+**Versión:** 0.1  
+**Producto:** MMORPG 2D inspirado en la experiencia clásica de una isla inicial  
+**Nombre provisional del mundo:** Havenreach  
+**Plataforma inicial:** Navegador de escritorio  
+
+---
+
+## 1. Visión
+
+Project Rook será un MMORPG 2D basado en tiles, inspirado en la sensación de exploración, progresión y peligro de los MMORPG clásicos.
+
+La primera entrega será una isla inicial autosuficiente llamada **Havenreach**. El jugador comenzará como un aventurero sin especialización, aprenderá los sistemas fundamentales del juego, completará misiones, combatirá criaturas, obtendrá equipo y alcanzará el nivel 8.
+
+Al completar la isla, el personaje estará preparado para viajar al continente principal, que quedará fuera del alcance inicial del proyecto.
+
+El objetivo no es reproducir Tibia de forma exacta. El proyecto recreará algunos de sus principios de diseño:
+
+- Mundo basado en tiles.
+- Movimiento deliberado y preciso.
+- Combate persistente en tiempo real.
+- Progresión mediante experiencia y uso de habilidades.
+- Criaturas que reaparecen en el mundo.
+- Botín físico que puede recogerse.
+- Inventario basado en contenedores.
+- NPC con diálogo mediante palabras clave.
+- Misiones integradas al mundo.
+- Riesgo real al morir.
+- Interacción entre varios jugadores.
+
+Todo el contenido visual, narrativo y geográfico deberá ser original.
+
+---
+
+## 2. Objetivos del producto
+
+### 2.1 Objetivo principal
+
+Crear una isla inicial completamente jugable que permita validar el núcleo técnico y jugable de un MMORPG 2D antes de construir un continente mayor.
+
+### 2.2 Objetivos secundarios
+
+- Permitir probar el proyecto después de cada fase de desarrollo.
+- Validar movimiento, combate, persistencia y multijugador desde etapas tempranas.
+- Mantener una arquitectura sencilla que pueda evolucionar.
+- Crear herramientas y formatos que permitan agregar contenido sin modificar constantemente el código.
+- Mantener el servidor como autoridad sobre el estado del juego.
+- Permitir jugar desde un navegador sin instalar un cliente nativo.
+
+### 2.3 Objetivos de aprendizaje
+
+El proyecto también servirá para practicar:
+
+- Desarrollo de videojuegos con Phaser.
+- Comunicación en tiempo real con WebSockets.
+- Servidores autoritativos.
+- Simulación mediante game ticks.
+- Persistencia con EF Core y PostgreSQL.
+- Diseño de sistemas de inventario y combate.
+- Arquitectura modular en .NET.
+- Pruebas unitarias, de integración y end-to-end.
+- Desarrollo asistido por agentes mediante OpenCode.
+
+---
+
+## 3. Restricciones de propiedad intelectual
+
+Project Rook podrá inspirarse en mecánicas generales de MMORPG clásicos, pero no deberá incluir:
+
+- El mapa de Rookgaard.
+- Sprites extraídos de Tibia.
+- Sonidos extraídos de Tibia.
+- Textos o diálogos copiados.
+- Misiones copiadas literalmente.
+- Nombres propios de ciudades, NPC, objetos o criaturas distintivas.
+- Logotipos, fuentes o elementos de interfaz copiados.
+- Archivos obtenidos mediante extracción del cliente original.
+
+Todos los mapas, diálogos, nombres, sprites, sonidos y misiones deberán ser originales o proceder de recursos con una licencia compatible.
+
+Durante el desarrollo se permitirán placeholders básicos creados específicamente para el proyecto.
+
+---
+
+## 4. Público objetivo
+
+### 4.1 Jugador principal
+
+Jugador de MMORPG clásicos que valora:
+
+- Exploración sin excesiva guía.
+- Progresión visible.
+- Combate sencillo pero con riesgo.
+- Cooperación espontánea.
+- Descubrimiento de secretos.
+- Recolección y comercio.
+- Mundos persistentes.
+
+### 4.2 Desarrollador principal
+
+Un desarrollador que necesita:
+
+- Implementar el producto por fases verificables.
+- Comprender la arquitectura.
+- Evitar infraestructura innecesaria.
+- Trabajar con OpenCode sin perder el control del alcance.
+- Poder ejecutar todo localmente.
+
+---
+
+## 5. Principios de diseño
+
+### 5.1 Mundo antes que menús
+
+La mayor parte del juego debe ocurrir dentro del mundo, no mediante pantallas separadas.
+
+### 5.2 Acciones legibles
+
+El jugador debe entender:
+
+- A qué criatura está atacando.
+- Cuánto daño recibió.
+- Qué objeto recogió.
+- Por qué no puede moverse.
+- Por qué una acción falló.
+
+### 5.3 Servidor autoritativo
+
+El cliente solicita acciones, pero el servidor decide:
+
+- Posición válida.
+- Daño.
+- Experiencia.
+- Botín.
+- Inventario.
+- Estado de criaturas.
+- Estado de misiones.
+- Resultado de compras.
+- Muerte y reaparición.
+
+### 5.4 Progresión gradual
+
+Cada nueva zona deberá introducir:
+
+- Criaturas más peligrosas.
+- Mejores recompensas.
+- Nuevos riesgos.
+- Nuevas mecánicas.
+
+### 5.5 Riesgo controlado
+
+Morir debe tener una consecuencia, pero la isla inicial no debe castigar excesivamente al jugador nuevo.
+
+### 5.6 Contenido dirigido por datos
+
+Siempre que sea razonable, criaturas, objetos, NPC, tiendas, diálogos, spawns y misiones deberán definirse mediante archivos de datos y no mediante lógica hardcodeada.
+
+---
+
+## 6. Bucle principal
+
+El bucle principal será:
+
+1. Explorar el mapa.
+2. Encontrar criaturas, recursos, NPC o lugares.
+3. Combatir o interactuar.
+4. Obtener experiencia, dinero u objetos.
+5. Mejorar equipo y habilidades.
+6. Desbloquear zonas o misiones.
+7. Volver a la ciudad para curarse, vender y prepararse.
+8. Alcanzar el nivel 8.
+9. Completar la misión final de la isla.
+10. Desbloquear el viaje al continente.
+
+---
+
+## 7. Alcance del MVP
+
+El MVP será considerado completo cuando un jugador pueda:
+
+- Crear una cuenta.
+- Crear un personaje.
+- Entrar al mundo.
+- Moverse por un mapa basado en tiles.
+- Ver a otros jugadores.
+- Hablar mediante chat local.
+- Combatir criaturas.
+- Recibir y causar daño.
+- Morir y reaparecer.
+- Obtener experiencia.
+- Subir de nivel.
+- Recoger botín.
+- Mover objetos entre contenedores.
+- Equipar armas, armaduras y escudos.
+- Comprar y vender objetos.
+- Hablar con NPC.
+- Completar una cadena de misiones.
+- Guardar su progreso.
+- Desconectarse y continuar posteriormente.
+- Alcanzar el nivel 8.
+- Completar la misión de salida de Havenreach.
+
+---
+
+## 8. Mundo inicial
+
+### 8.1 Havenreach
+
+Havenreach será una isla pequeña con una ciudad central y varias áreas de aventura.
+
+Áreas previstas:
+
+1. **Harbor Village**
+   - Zona inicial.
+   - Templo o punto de reaparición.
+   - Tiendas.
+   - Entrenadores.
+   - NPC principales.
+
+2. **Greenfields**
+   - Criaturas débiles.
+   - Espacio para aprender movimiento y combate.
+   - Recursos básicos.
+
+3. **Old Cellars**
+   - Primera zona interior.
+   - Enemigos pequeños.
+   - Cofres y objetos básicos.
+
+4. **Northwood**
+   - Lobos y criaturas de nivel intermedio.
+   - Caminos estrechos y obstáculos.
+
+5. **Abandoned Mine**
+   - Enemigos más resistentes.
+   - Varias habitaciones.
+   - Primera zona de riesgo considerable.
+
+6. **Sunken Ruins**
+   - Zona final.
+   - Acceso mediante misión.
+   - Criaturas fuertes.
+   - Enemigo final de la isla.
+
+El mapa exacto se diseñará durante las fases de contenido. No se recreará el mapa de Rookgaard.
+
+---
+
+## 9. Movimiento
+
+### 9.1 Requisitos
+
+- El mundo estará dividido en tiles.
+- El movimiento principal será ortogonal:
+  - Norte.
+  - Sur.
+  - Este.
+  - Oeste.
+- Podrá habilitarse movimiento diagonal posteriormente.
+- El jugador podrá moverse con teclado.
+- El clic sobre el mapa podrá agregarse después del movimiento con teclado.
+- No será posible atravesar:
+  - Paredes.
+  - Objetos sólidos.
+  - Tiles bloqueados.
+  - Límites del mapa.
+- El servidor validará cada movimiento.
+- El cliente interpolará las posiciones para evitar movimientos visualmente bruscos.
+
+### 9.2 Velocidad
+
+Cada criatura o personaje tendrá una velocidad base.
+
+La duración del movimiento podrá depender de:
+
+- Velocidad del personaje.
+- Tipo de terreno.
+- Efectos de estado.
+- Equipamiento, en fases posteriores.
+
+---
+
+## 10. Personajes
+
+Cada personaje tendrá inicialmente:
+
+- ID.
+- Nombre.
+- Posición.
+- Dirección.
+- Nivel.
+- Experiencia.
+- Salud actual.
+- Salud máxima.
+- Capacidad.
+- Dinero.
+- Inventario.
+- Equipamiento.
+- Skills.
+- Estado de misiones.
+- Punto de reaparición.
+
+### 10.1 Creación de personaje
+
+Para el MVP:
+
+- El nombre deberá ser único.
+- El nombre tendrá validaciones de longitud y caracteres.
+- Se permitirá seleccionar una apariencia básica.
+- Todos los personajes comenzarán sin vocación.
+- Todos comenzarán en el mismo punto inicial.
+
+### 10.2 Vocaciones
+
+Las vocaciones no formarán parte de la isla inicial.
+
+Al terminar la isla se podrá registrar una elección provisional entre arquetipos, pero su implementación completa corresponderá al continente.
+
+Arquetipos previstos:
+
+- Warrior.
+- Ranger.
+- Mage.
+- Warden.
+
+Estos nombres son provisionales.
+
+---
+
+## 11. Combate
+
+### 11.1 Modelo
+
+El combate será en tiempo real y basado en objetivos.
+
+Flujo:
+
+1. El jugador selecciona una criatura.
+2. El servidor valida que el objetivo existe.
+3. El personaje intenta acercarse o espera a estar en rango.
+4. Se ejecutan ataques según el cooldown del arma.
+5. El servidor calcula impacto y daño.
+6. El resultado se envía a los clientes cercanos.
+7. Cuando la salud llega a cero, la criatura muere.
+8. El servidor asigna experiencia y genera botín.
+
+### 11.2 Atributos iniciales
+
+- Salud.
+- Ataque.
+- Defensa.
+- Armadura.
+- Rango.
+- Velocidad de ataque.
+- Velocidad de movimiento.
+
+### 11.3 Tipos de ataque iniciales
+
+- Melee.
+- Distance.
+
+La magia activa quedará fuera de las primeras fases.
+
+### 11.4 Comportamiento de criaturas
+
+Una criatura podrá:
+
+- Permanecer inactiva.
+- Caminar dentro de su zona.
+- Detectar jugadores.
+- Perseguir un objetivo.
+- Atacar.
+- Regresar a su zona.
+- Morir.
+- Reaparecer.
+
+---
+
+## 12. Experiencia y niveles
+
+- Las criaturas concederán experiencia.
+- La experiencia será concedida por el servidor.
+- La experiencia requerida aumentará por nivel.
+- El nivel máximo funcional de la isla será 8.
+- El jugador podrá seguir acumulando experiencia, pero no avanzar más allá de la salida de la isla durante el MVP.
+- Subir de nivel restaurará parcialmente la salud.
+- Los valores estarán centralizados en una tabla de progresión.
+
+---
+
+## 13. Skills
+
+Skills iniciales:
+
+- Sword.
+- Axe.
+- Club.
+- Distance.
+- Shielding.
+
+Una skill progresará al realizar acciones relacionadas.
+
+Para el MVP:
+
+- La progresión será simplificada.
+- El servidor registrará intentos o acciones válidas.
+- El avance no dependerá solamente de causar daño.
+- Las fórmulas estarán encapsuladas y cubiertas por pruebas.
+
+La magia y el magic level quedan fuera del MVP inicial.
+
+---
+
+## 14. Objetos
+
+Cada tipo de objeto podrá definir:
+
+- ID estable.
+- Nombre.
+- Descripción.
+- Sprite.
+- Peso.
+- Stackable.
+- Máximo por stack.
+- Valor de compra.
+- Valor de venta.
+- Categoría.
+- Slot de equipamiento.
+- Ataque.
+- Defensa.
+- Armadura.
+- Container capacity.
+- Uso especial.
+
+Categorías iniciales:
+
+- Weapon.
+- Shield.
+- Armor.
+- Helmet.
+- Legs.
+- Boots.
+- Consumable.
+- Coin.
+- Container.
+- Quest item.
+- Miscellaneous.
+
+---
+
+## 15. Inventario y equipamiento
+
+### 15.1 Slots de equipamiento
+
+- Head.
+- Armor.
+- Legs.
+- Feet.
+- Main hand.
+- Off hand.
+- Backpack.
+
+### 15.2 Contenedores
+
+- Los objetos podrán existir dentro de contenedores.
+- Un contenedor podrá tener una capacidad limitada.
+- No se permitirán ciclos de contenedores.
+- El servidor validará cada transferencia.
+- Los objetos stackable podrán dividirse y combinarse.
+- Las monedas serán objetos stackable durante el MVP.
+
+### 15.3 Capacidad
+
+Cada objeto tendrá peso.
+
+El personaje no podrá recoger objetos cuando exceda su capacidad máxima.
+
+La capacidad podrá simplificarse durante las primeras fases, pero deberá existir antes de completar el MVP.
+
+---
+
+## 16. Botín
+
+Al morir, una criatura podrá generar:
+
+- Monedas.
+- Consumibles.
+- Equipo.
+- Objetos de misión.
+- Contenedores.
+
+La tabla de loot deberá configurarse mediante datos.
+
+Cada entrada tendrá:
+
+- Item ID.
+- Probabilidad.
+- Cantidad mínima.
+- Cantidad máxima.
+
+Durante el MVP, el cuerpo o contenedor de botín podrá pertenecer temporalmente al jugador que obtuvo la recompensa.
+
+---
+
+## 17. NPC
+
+Los NPC serán entidades persistentes del mundo.
+
+Podrán:
+
+- Saludar.
+- Responder a palabras clave.
+- Entregar misiones.
+- Avanzar misiones.
+- Comprar objetos.
+- Vender objetos.
+- Dar información.
+- Curar al jugador.
+- Desbloquear accesos.
+
+### 17.1 Diálogo
+
+El diálogo inicial se basará en palabras clave:
+
+```txt
+Player: hi
+NPC: Greetings, traveler.
+
+Player: mission
+NPC: The northern cellar has become infested.
+
+Player: yes
+NPC: Bring me five cave beetle shells.
+```
+
+Los textos serán originales y configurables mediante archivos de datos.
+
+---
+
+## 18. Tiendas y economía
+
+El jugador podrá:
+
+- Comprar objetos.
+- Vender objetos.
+- Consultar precios.
+- Recibir o gastar monedas.
+
+La economía inicial será cerrada y controlada.
+
+No existirán inicialmente:
+
+- Auction house.
+- Mercado global.
+- Comercio offline.
+- Moneda premium.
+- Microtransacciones.
+
+El comercio directo entre jugadores se evaluará después del MVP.
+
+---
+
+## 19. Misiones
+
+Las misiones deberán tener estados explícitos.
+
+Estados posibles:
+
+- Not started.
+- Started.
+- In progress.
+- Ready to complete.
+- Completed.
+
+Objetivos iniciales:
+
+- Hablar con un NPC.
+- Matar criaturas.
+- Recoger objetos.
+- Entregar objetos.
+- Visitar una ubicación.
+- Derrotar una criatura específica.
+
+Cadena principal provisional:
+
+1. Bienvenida a Havenreach.
+2. Conseguir equipo básico.
+3. Limpiar los Old Cellars.
+4. Ayudar a comerciantes locales.
+5. Investigar la Abandoned Mine.
+6. Conseguir acceso a Sunken Ruins.
+7. Derrotar al guardián de las ruinas.
+8. Alcanzar nivel 8.
+9. Obtener autorización para abandonar la isla.
+
+---
+
+## 20. Muerte y reaparición
+
+Cuando un personaje muera:
+
+- El combate terminará.
+- El personaje reaparecerá en Harbor Village.
+- Recuperará su salud.
+- Perderá una pequeña cantidad de experiencia.
+- No perderá niveles por debajo del nivel 2.
+- Durante el MVP no perderá equipamiento.
+- Se mostrará una explicación clara de la penalización.
+
+La pérdida de objetos se evaluará después del MVP.
+
+---
+
+## 21. Multijugador
+
+El servidor deberá soportar múltiples jugadores en la misma zona.
+
+Cada jugador podrá:
+
+- Ver entrar y salir a otros jugadores.
+- Ver su movimiento.
+- Ver sus ataques.
+- Ver daño y efectos.
+- Leer mensajes de chat local.
+- Ver criaturas compartidas.
+- Competir o colaborar contra criaturas.
+
+El PvP estará deshabilitado durante el MVP.
+
+---
+
+## 22. Chat
+
+Tipos iniciales:
+
+- Local chat.
+- System messages.
+
+El chat local solo llegará a jugadores cercanos.
+
+El sistema deberá incluir:
+
+- Límite de longitud.
+- Rate limiting.
+- Sanitización básica.
+- Registro de mensajes relevantes para diagnóstico.
+- Posibilidad de silenciar temporalmente a un jugador en fases futuras.
+
+---
+
+## 23. Persistencia
+
+Deberán persistirse:
+
+- Cuenta.
+- Personajes.
+- Posición segura.
+- Nivel.
+- Experiencia.
+- Salud.
+- Skills.
+- Inventario.
+- Equipamiento.
+- Dinero.
+- Misiones.
+- Último acceso.
+
+No será obligatorio persistir inicialmente:
+
+- Posición exacta de criaturas.
+- Cadáveres.
+- Mensajes de chat.
+- Estado efímero de combate.
+
+---
+
+## 24. Interfaz
+
+La interfaz inicial incluirá:
+
+- Vista del mundo.
+- Salud.
+- Nivel y experiencia.
+- Target actual.
+- Battle list.
+- Inventario.
+- Equipamiento.
+- Contenedores abiertos.
+- Chat.
+- Registro de eventos.
+- Botones de login y logout.
+
+El estilo visual será funcional y original.
+
+No se copiará la distribución exacta ni el diseño visual del cliente de Tibia.
+
+---
+
+## 25. Audio
+
+El audio no será necesario para las primeras fases.
+
+Posteriormente podrán agregarse:
+
+- Sonidos de ataque.
+- Sonidos de impacto.
+- Sonidos de criaturas.
+- Sonidos ambientales.
+- Música de zonas.
+
+Todos los sonidos deberán ser originales o tener licencia compatible.
+
+---
+
+## 26. Requisitos no funcionales
+
+### 26.1 Rendimiento inicial
+
+Objetivo local:
+
+- 20 jugadores concurrentes.
+- 100 criaturas activas.
+- Tick estable del servidor.
+- Movimiento visual fluido.
+- Sin consultas a la base de datos por cada game tick.
+
+### 26.2 Seguridad
+
+- El cliente nunca decide daño, experiencia o loot.
+- Las contraseñas deberán almacenarse mediante hashing seguro.
+- Toda entrada será validada.
+- Los comandos del cliente tendrán rate limiting.
+- No se confiará en IDs enviados por el cliente sin validar propiedad y contexto.
+- Los secretos no se incluirán en Git.
+
+### 26.3 Observabilidad
+
+El servidor deberá producir logs estructurados para:
+
+- Conexiones.
+- Desconexiones.
+- Login.
+- Errores.
+- Muertes.
+- Cambios de inventario relevantes.
+- Compras.
+- Finalización de misiones.
+
+### 26.4 Desarrollo local
+
+Todo el sistema deberá ejecutarse localmente mediante comandos documentados.
+
+PostgreSQL podrá ejecutarse con Docker Compose.
+
+---
+
+## 27. Fuera de alcance del MVP
+
+- Continente principal.
+- PvP.
+- Guilds.
+- Houses.
+- Auction house.
+- Trade directo seguro.
+- Parties.
+- Raids.
+- Vocaciones completas.
+- Sistema completo de magia.
+- Runas.
+- Mounts.
+- Pets.
+- Crafting.
+- Procedural generation.
+- Mobile support.
+- Native desktop client.
+- Kubernetes.
+- Kafka.
+- Microservices.
+- Redis como requisito.
+- Monetización.
+- Herramientas completas de game master.
+- Anti-cheat avanzado.
+- World editor propio.
+
+---
+
+## 28. Criterios de éxito del MVP
+
+El MVP se considerará exitoso cuando:
+
+1. Dos jugadores puedan conectarse simultáneamente.
+2. Ambos puedan verse y moverse.
+3. Puedan combatir las mismas criaturas.
+4. El loot sea consistente y no pueda duplicarse.
+5. El inventario persista después de reconectar.
+6. Los personajes puedan comprar y vender.
+7. Una misión completa pueda realizarse de principio a fin.
+8. El personaje pueda morir y reaparecer correctamente.
+9. El jugador pueda progresar desde nivel 1 hasta nivel 8.
+10. La misión final permita abandonar Havenreach.
+11. Los tests críticos pasen.
+12. El proyecto pueda ejecutarse siguiendo únicamente el README.
+
+---
+
+## 29. Definición de terminado
+
+Una funcionalidad estará terminada cuando:
+
+- Cumpla sus criterios de aceptación.
+- Tenga pruebas apropiadas.
+- No dependa de código simulado salvo que la fase lo indique.
+- Tenga manejo explícito de errores.
+- No introduzca warnings nuevos.
+- Respete la autoridad del servidor.
+- Se pueda probar manualmente.
+- La documentación relevante esté actualizada.
+- No incluya assets o contenido copiado.

@@ -1,0 +1,16 @@
+{
+  "id": "foreman",
+  "name": "Mine Foreman",
+  "color": "#7f8c8d",
+  "greeting": "Another body, thank the gods. We have lost three men to whatever walks these tunnels.",
+  "keywords": {
+    "help": "I lost my best 'pickaxe' down here. Bring it back and the mine is yours. Ask 'job' or 'pickaxe'.",
+    "job": "My pickaxe was dropped in the lower tunnel. Skeletons took it, I am sure. Say 'accept' to take the work, or ask me 'progress'.",
+    "accept": "Find my iron-headed pickaxe in the Abandoned Mine. Bring it back and I will pay well. Say 'progress' as you hunt.",
+    "progress": "You haven't started yet, have you? Say 'accept' to take the work.",
+    "deliver": "You haven't found the pickaxe yet. Search the lower tunnels of the mine.",
+    "pickaxe": "Lost somewhere down in the tunnels. I would go myself but my leg is broken.",
+    "farewell": "Mind the dark."
+  },
+  "shopId": null
+}

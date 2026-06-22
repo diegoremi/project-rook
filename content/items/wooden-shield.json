@@ -1,0 +1,16 @@
+{
+  "id": "wooden-shield",
+  "name": "Wooden Shield",
+  "description": "A simple round shield made of wood.",
+  "category": "Shield",
+  "weight": 10,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 5,
+  "sellValue": 1,
+  "equipmentSlot": "OffHand",
+  "attack": 0,
+  "defense": 2,
+  "armor": 0,
+  "containerCapacity": 0
+}

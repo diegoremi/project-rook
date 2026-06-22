@@ -1,0 +1,16 @@
+{
+  "id": "small-health-flask",
+  "name": "Small Health Flask",
+  "description": "A small flask that restores 20 health when consumed.",
+  "category": "Consumable",
+  "weight": 5,
+  "stackable": true,
+  "maxStack": 10,
+  "buyValue": 10,
+  "sellValue": 2,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

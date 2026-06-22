@@ -1,0 +1,9 @@
+{
+  "spawns": [
+    { "creatureId": "cave-beetle", "x": 18, "y": 22 },
+    { "creatureId": "cave-beetle", "x": 22, "y": 21 },
+    { "creatureId": "cave-beetle", "x": 28, "y": 22 },
+    { "creatureId": "wild-boar", "x": 20, "y": 24 },
+    { "creatureId": "wild-boar", "x": 30, "y": 24 }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "bear-skin",
+  "name": "Bear Skin",
+  "description": "A trophy for the bold: bring back three bear claws from the deep Northwood.",
+  "giverNpcId": "hunter",
+  "turnInNpcId": "hunter",
+  "objectives": [
+    {
+      "id": "collect-claws",
+      "description": "Collect forest bear claws",
+      "type": "CollectItem",
+      "itemId": "bear-claw",
+      "requiredQuantity": 3
+    }
+  ],
+  "rewards": [
+    {
+      "type": "Coin",
+      "quantity": 5,
+      "denomination": "silver"
+    },
+    {
+      "type": "Item",
+      "itemId": "hunters-bow",
+      "quantity": 1
+    },
+    {
+      "type": "Experience",
+      "amount": 150
+    }
+  ],
+  "unlocks": [],
+  "prerequisites": [
+    {
+      "type": "Door",
+      "doorId": "mine-door",
+      "reason": "The Northwood path lies past the mine gate."
+    }
+  ]
+}

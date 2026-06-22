@@ -1,0 +1,306 @@
+# Project Rook
+
+A browser-based, tile-based 2D MMORPG inspired by the design principles of classic
+MMORPG starter islands. The first milestone is the original starter island **Havenreach**,
+playable from level 1 through level 8.
+
+All content (maps, sprites, sounds, dialogues, NPC names, creature names) is original or
+project-owned placeholder. No proprietary assets are used.
+
+See [`PRD.md`](./PRD.md) for product requirements and [`PLAN.md`](./PLAN.md) for the
+phase-by-phase implementation plan. Agent guidelines live in [`AGENTS.md`](./AGENTS.md).
+
+---
+
+## Current phase
+
+**FASE 9.3 — Content audit and prerequisites.**
+
+The quest line is now gated by an explicit `prerequisites` field on each
+quest definition. A prerequisite is either:
+
+- a `Door` reference — the named door must be unlocked before the quest
+  can be accepted, or
+- a `Quest` reference — the named quest must be completed first.
+
+The Available tab in the Quest Log shows a 🔒 badge and a human-readable
+reason for each locked quest, and the `[Accept]` button is disabled.
+
+The `warden-seal` quest no longer requires a `bog-reed` from the
+Sunken Ruins (a circular dependency that made the entire region
+unreachable). The Warden now grants the `warden-letter` purely from
+mine evidence, and the letter opens the Sunken Ruins for the
+`final-passage` run.
+
+`HavenreachContentTests` gained a graph-walk test
+(`Every_quest_objective_item_source_is_reachable_from_spawn`) that fails
+CI if any quest asks for an item that lives behind a door the player
+cannot open at that point in the line. A second test
+(`No_door_unlock_cycle_exists`) catches quests that depend (directly
+or transitively) on a door they themselves unlock.
+
+See [`docs/decisions/0012-fase-9-content-audit.md`](./docs/decisions/0012-fase-9-content-audit.md)
+for the design and the previous
+[`docs/decisions/0011-fase-9-2-ui-overhaul.md`](./docs/decisions/0011-fase-9-2-ui-overhaul.md)
+and [`docs/decisions/0010-fase-9-1-sanctuary-and-minimap.md`](./docs/decisions/0010-fase-9-1-sanctuary-and-minimap.md)
+for the earlier FASE 9 work.
+
+---
+
+## Prerequisites
+
+- .NET 10 SDK
+- Node.js 22+ and npm
+- Docker (only needed for PostgreSQL and integration tests starting in FASE 5)
+
+---
+
+## Repository layout
+
+```
+project-rook/
+├ AGENTS.md  PRD.md  PLAN.md  README.md
+├ Makefile                  # all local commands
+├ docker-compose.yml        # PostgreSQL dependency
+├ .editorconfig  .gitignore
+├ content/                  # game content (items, creatures, loot, maps, spawns)
+├ docs/decisions/           # ADRs
+├ client/                   # Phaser 3 + TypeScript + Vite + Vitest
+└ server/                   # .NET 10 + ASP.NET Core + SignalR + EF Core + xUnit
+    ├ ProjectRook.slnx
+    ├ src/
+    │  ├ ProjectRook.Api/           # HTTP, SignalR, game loop, save loop
+    │  ├ ProjectRook.Domain/        # movement, chat, interest area, account/character POCOs
+    │  ├ ProjectRook.Game/          # combat, inventory, creatures, corpses, loot
+    │  └ ProjectRook.Infrastructure/ # EF Core, Npgsql, auth, character services, migrations
+    └ tests/
+       ├ ProjectRook.UnitTests/         # in-memory EF Core, no Docker required
+       └ ProjectRook.IntegrationTests/ # Testcontainers, requires Docker
+```
+
+---
+
+## Setup
+
+```bash
+# from the repository root
+make client-install
+make server-restore
+make docker-up            # starts PostgreSQL via Docker Compose
+```
+
+The server runs EF Core migrations on startup against the database defined in
+`server/src/ProjectRook.Api/appsettings.json` (`ConnectionStrings:Postgres`).
+
+To stop PostgreSQL:
+
+```bash
+make docker-down
+```
+
+---
+
+## Commands
+
+All commands are exposed through the root `Makefile`.
+
+### Client
+
+| Command | Description |
+| --- | --- |
+| `make client-install` | Install client dependencies |
+| `make client-dev` | Start the Vite dev server (http://localhost:5173) |
+| `make client-test` | Run Vitest (unit tests) |
+| `make client-lint` | Run ESLint |
+| `make client-build` | Type-check and build the client for production |
+
+### Server
+
+| Command | Description |
+| --- | --- |
+| `make server-restore` | `dotnet restore` the solution |
+| `make server-build` | Build the solution (warnings as errors) |
+| `make server-test` | Run xUnit unit tests (no Docker required) |
+| `make server-integration-test` | Run Testcontainers integration tests (requires Docker) |
+| `make server-run` | Run the API server (http://localhost:5115) |
+
+### Docker
+
+| Command | Description |
+| --- | --- |
+| `make docker-up` | Start PostgreSQL |
+| `make docker-down` | Stop PostgreSQL |
+| `make docker-logs` | Tail PostgreSQL logs |
+
+### Database
+
+| Command | Description |
+| --- | --- |
+| `make db-migrate` | Apply EF Core migrations |
+| `make db-migration-add name=<Name>` | Add a new migration |
+
+### Full verification
+
+```bash
+make verify
+```
+
+Runs client install, lint, test, build, then server build and test (unit tests only).
+For full verification including integration tests, run `make server-integration-test`
+after `make docker-up`.
+
+---
+
+## Manual verification (FASE 9.2)
+
+1. Start PostgreSQL: `make docker-up` — it listens on `localhost:5432`.
+2. Start the server: `make server-run` — it listens on `http://localhost:5115`,
+   logs `[ProjectRook] Debug:Invincible = True (env=Development)` so you
+   can test without dying.
+3. Start the client: `make client-dev` — Vite serves on `http://localhost:5173`.
+4. Open `http://localhost:5173`. Register and enter the world. The
+   welcome banner greets you; press **Dismiss**.
+5. **Diablo-style HUD check:**
+   - The **HP and XP orbs** are at the bottom-center, just left of
+     center, with a "Lv 1" badge and the area name (Harbor Village)
+     below. The HP bar is thicker than the XP bar.
+   - The **minimap** is in the top-right corner. The **skill bar**
+     sits at the bottom-center with five slots (⚔ Lv 1, 🪓 —,
+     🏏 —, 🏹 —, 🛡 —).
+   - The **floating action buttons** (Inv, Quests, Skills) are on
+     the right edge, vertically centered.
+6. **Quest Log tabs:**
+   - Click the **Quests** button on the right edge (or press `Q`).
+     The panel slides in on the right side.
+   - The **Active** tab shows "No active quests." with a counter
+     `0` and a hint that walks up to an NPC to see what they offer.
+   - Walk up to the **Harbor Keeper** (press `E` to talk, or click
+     him). The Active tab is still empty but the Available tab
+     now lists all 4 of his quests (Cellar Infestation, Rat
+     Catcher, Boar Trouble, Spider's Web).
+7. **Locked quests (FASE 9.3):**
+   - On a brand-new character, `Cellar Infestation` is the only
+     Harbor Keeper quest without a 🔒 badge; its `[Accept]` button
+     is enabled.
+   - `Rat Catcher` and `Spider's Web` show a 🔒 badge with the
+     reason *"The Old Cellars are sealed. Clear the Cellar
+     Infestation to open them."* and the `[Accept]` button is
+     disabled.
+   - The same flow holds for the Hunter's `Wolf Hunt` and
+     `Bear Skin` (gated by `mine-door`, always open in
+     development but still explicitly listed) and the Foreman's
+     `Lost Pickaxe`.
+8. **Accept a specific quest by id:** in the Harbor Keeper's
+   dialog, type `quests`. The dialog replies with the list of
+   available quests and their ids. Then type
+   `accept cellar-infestation`. The dialog accepts that
+   specific quest.
+9. **Accept from the Available tab:** click `[Accept]` next to
+   `Cellar Infestation` in the Quest Log. The tab automatically
+   switches back to **Active**, the new quest appears there, and
+   the Available counter drops to `3`. The two locked quests
+   stay locked.
+10. **Continue the play-through** as in FASE 9.1:
+    - Fight Cave Beetles and Wild Boars in the Greenfields for
+      5 Beetle Shells; deliver to the Harbor Keeper; the Old
+      Cellar door opens.
+    - Open the Quest Log: `Rat Catcher` and `Spider's Web` lose
+      their 🔒 badge, their `[Accept]` buttons re-enable.
+      Accept `Spider's Web` from the tab (or with
+      `accept spider-web` in the dialog).
+    - Walk into the Old Cellars, fight Cellar Spiders, gather
+      6 silk, deliver to the Harbor Keeper.
+    - Cross the Northwood to the Hunter, accept `Wolf Hunt`
+      with `accept wolf-hunt`, then `accept bear-skin` after.
+    - Cross the Abandoned Mine, accept `Lost Pickaxe` from the
+      Foreman.
+    - Back in town, accept `The Warden's Seal` from the Warden
+      (a troll tooth and three skeleton bones; the bog reed is
+      no longer required).
+    - Deliver the seal: the Warden's Letter is yours and the
+      Sunken Ruins door opens.
+    - Push into the Sunken Ruins, defeat the Tidal Revenant for
+      the Revenant Shard. Walk to the Sage and accept
+      `The Final Passage` (the Available tab no longer shows it
+      as 🔒 once Warden-Seal is done). Turn it in with the Shard
+      and the Warden's Letter.
+10. **Skill bar updates:** after several kills, the sword slot
+    in the skill bar (`⚔ Lv N`) increments. Each successful
+    attack refreshes the progress bar at the bottom of the slot.
+11. **HP orb updates:** take damage (if not in invincible mode)
+    or watch the orb update when the invincible echo fires
+    (the bar stays full but the floating damage number still
+    appears above your head).
+12. **Floating buttons track modal state:** click **Quests** to
+    open the Quest Log; the button gets a highlighted border
+    and tinted background. Click it again (or press `Q`) and
+    the panel closes; the highlight clears.
+13. **Door check:** the minimap's door legend dot is gold for
+    locked doors and amber for unlocked. Walk to a locked
+    door to confirm it is gold; complete the unlock quest to
+    confirm it flips to amber.
+14. **Sanctuary and door-bypass checks** still pass as in FASE 9.1.
+15. **Persistence:** disconnect, stop the server, restart it,
+    log back in. All progress (XP, level, skills, inventory,
+    quest log, equipped gear, letter) is preserved.
+16. **Tutorial:** log in with a brand-new account, dismiss the
+    banner once, log out, log back in. The banner shows again
+    on the next `EnterWorld`.
+
+To wipe progress: `make docker-down && docker volume rm project-rook-opencode-docs_rook_postgres_data && make docker-up`.
+
+---
+
+## REST API
+
+The authentication and character management endpoints are plain HTTP JSON
+(unrelated to the realtime game loop, per PLAN §3.3).
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/accounts/register` | — | Create a new account. Returns `{ accountId, displayName, token, expiresAt }`. |
+| `POST` | `/api/accounts/login` | — | Authenticate, returns a new session token. |
+| `POST` | `/api/accounts/logout` | Bearer | Revoke the current session token. |
+| `GET` | `/api/characters` | Bearer | List the caller's characters. |
+| `POST` | `/api/characters` | Bearer | Create a new character for the caller. |
+| `GET` | `/api/characters/{id}` | Bearer | Get one character. |
+| `DELETE` | `/api/characters/{id}` | Bearer | Delete a character. |
+
+`GET /health` is a plain HTTP health check, independent of SignalR and the
+database. The realtime hub at `/gamehub` requires a valid `access_token` query
+parameter (the same token returned by login).
+
+---
+
+## Architecture notes
+
+- **Server authority.** The server owns canonical game state. The client only sends
+  intents and renders snapshots/events (PRD §5.3, AGENTS.md §5.1).
+- **Realtime transport.** SignalR hub at `/gamehub` with automatic reconnect. See
+  [`docs/decisions/0001-realtime-transport-signalr.md`](./docs/decisions/0001-realtime-transport-signalr.md).
+- **Auth.** REST for register/login/character management; opaque session token
+  (`sess-{guid}`) stored server-side; PBKDF2-HMAC-SHA256 password hashing
+  (100k iterations, 16-byte salt, 32-byte derived key). See
+  [`docs/decisions/0005-accounts-and-persistence.md`](./docs/decisions/0005-accounts-and-persistence.md).
+- **Health.** `GET /health` is a plain HTTP ASP.NET Core health check, independent of
+  SignalR and the database, so it can be used by orchestration without spinning up
+  a full hub client.
+- **Port.** The server listens on port 5115 (not 5000) to avoid a conflict with macOS
+  ControlCenter (AirTunes) which listens on port 5000 by default.
+- **Modular monolith.** Only the projects the current phase needs exist. Domain, Game,
+  Infrastructure and Contracts projects are added when their phases require them.
+- **Persistence.** PostgreSQL via EF Core 10. Inventory/equipment stored as JSON
+  columns (`equipment_json`, `backpack_json`) — see ADR 0005 for why.
+- **Save strategy.** Save on disconnect, plus a periodic `CharacterSaveService`
+  (default 30s) that flushes dirty sessions. The game loop never touches the database.
+- **One session per character.** `SessionStore.IsCharacterActive` rejects a second
+  concurrent `EnterWorld` for the same character.
+- **Content-driven world.** Creatures, items, NPCs, shops, quests, doors, and
+  spawns are all loaded from `content/` at startup. The starter island is a
+  single 40×35 Tiled map; each adventure area has its own spawn file under
+  `content/spawns/`. See
+  [`docs/decisions/0009-havenreach-content.md`](./docs/decisions/0009-havenreach-content.md).
+- **Doors by default.** `DoorManager` accepts an `initiallyUnlocked` list at
+  construction. `Program.cs` passes `mine-door` so the mid-game loop is open
+  from the start; `old-cellar-door` and `ruins-door` are unlocked by their
+  respective quests. Door state is in-memory; a server restart resets it.

@@ -1,0 +1,16 @@
+{
+  "id": "cellar-key",
+  "name": "Cellar Key",
+  "description": "A small iron key for the locked trapdoor of the Old Cellars.",
+  "category": "QuestItem",
+  "weight": 0,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 0,
+  "sellValue": 0,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

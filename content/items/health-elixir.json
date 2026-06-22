@@ -1,0 +1,16 @@
+{
+  "id": "health-elixir",
+  "name": "Health Elixir",
+  "description": "A stronger healing potion brewed by the island herbalist.",
+  "category": "Consumable",
+  "weight": 5,
+  "stackable": true,
+  "maxStack": 10,
+  "buyValue": 25,
+  "sellValue": 5,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

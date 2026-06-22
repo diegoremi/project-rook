@@ -1,0 +1,16 @@
+{
+  "id": "hunter",
+  "name": "Northwood Hunter",
+  "color": "#935116",
+  "greeting": "Hah! A fresh face. You look soft. Let us see if the wood will toughen you up.",
+  "keywords": {
+    "help": "The wolves are getting bolder. Bring me 'pelts' and I will see you fed. Ask 'job' or 'pelts'.",
+    "job": "Forest wolves stalk the northern paths. I need three of their pelts. Say 'accept' to take the work, or ask me 'progress'.",
+    "accept": "Three wolf pelts from the Northwood. I will pay a fair purse. Say 'progress' as you hunt.",
+    "progress": "You haven't started yet, have you? Say 'accept' to take the work.",
+    "deliver": "I will take those pelts as soon as you have them all. Say 'progress' if you are unsure.",
+    "pelts": "Thick, grey, and torn clean. No other will do.",
+    "farewell": "Keep your back to the trees."
+  },
+  "shopId": null
+}

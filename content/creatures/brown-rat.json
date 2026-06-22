@@ -1,0 +1,16 @@
+{
+  "id": "brown-rat",
+  "name": "Brown Rat",
+  "level": 1,
+  "maxHealth": 20,
+  "attack": 6,
+  "defense": 2,
+  "attackRange": 1,
+  "attackCooldownMs": 1000,
+  "moveCooldownMs": 500,
+  "detectRange": 3,
+  "chaseRange": 6,
+  "experienceReward": 8,
+  "respawnMs": 5000,
+  "lootTableId": "brown-rat-loot"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "herbalist-shop",
+  "sells": [
+    "small-health-flask",
+    "health-elixir",
+    "antidote"
+  ]
+}

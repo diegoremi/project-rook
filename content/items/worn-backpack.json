@@ -1,0 +1,16 @@
+{
+  "id": "worn-backpack",
+  "name": "Worn Backpack",
+  "description": "A worn but functional backpack.",
+  "category": "Container",
+  "weight": 20,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 5,
+  "sellValue": 1,
+  "equipmentSlot": "Backpack",
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 20
+}

@@ -1,0 +1,18 @@
+{
+  "id": "cave-beetle-loot",
+  "entries": [
+    {
+      "itemId": "beetle-shell",
+      "probability": 0.8,
+      "minQuantity": 1,
+      "maxQuantity": 2
+    },
+    {
+      "type": "coin",
+      "itemId": "copper-coin",
+      "probability": 0.6,
+      "minQuantity": 1,
+      "maxQuantity": 5
+    }
+  ]
+}

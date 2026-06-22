@@ -1,0 +1,9 @@
+{
+  "spawns": [
+    { "creatureId": "mine-skeleton", "x": 38, "y": 4 },
+    { "creatureId": "mine-skeleton", "x": 41, "y": 7 },
+    { "creatureId": "mine-skeleton", "x": 44, "y": 5 },
+    { "creatureId": "troll", "x": 39, "y": 8 },
+    { "creatureId": "troll", "x": 46, "y": 7 }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "spawns": [
+    { "creatureId": "brown-rat", "x": 4, "y": 30 },
+    { "creatureId": "brown-rat", "x": 10, "y": 30 },
+    { "creatureId": "spider", "x": 7, "y": 32 },
+    { "creatureId": "spider", "x": 12, "y": 34 },
+    { "creatureId": "spider", "x": 3, "y": 35 }
+  ]
+}

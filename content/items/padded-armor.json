@@ -1,0 +1,16 @@
+{
+  "id": "padded-armor",
+  "name": "Padded Armor",
+  "description": "A thick gambeson stuffed with wool. Warm, if not glamorous.",
+  "category": "Armor",
+  "weight": 12,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 12,
+  "sellValue": 2,
+  "equipmentSlot": "Armor",
+  "attack": 0,
+  "defense": 0,
+  "armor": 2,
+  "containerCapacity": 0
+}

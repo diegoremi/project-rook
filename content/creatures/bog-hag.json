@@ -1,0 +1,16 @@
+{
+  "id": "bog-hag",
+  "name": "Bog Hag",
+  "level": 7,
+  "maxHealth": 130,
+  "attack": 24,
+  "defense": 8,
+  "attackRange": 1,
+  "attackCooldownMs": 1100,
+  "moveCooldownMs": 600,
+  "detectRange": 5,
+  "chaseRange": 10,
+  "experienceReward": 75,
+  "respawnMs": 9000,
+  "lootTableId": "bog-hag-loot"
+}

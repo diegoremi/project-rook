@@ -1,0 +1,15 @@
+{
+  "id": "quartermaster",
+  "name": "Quartermaster",
+  "color": "#c0392b",
+  "greeting": "Stay armed, friend. The deeper you go, the sharper your blade needs to be.",
+  "keywords": {
+    "help": "I sell 'weapons' and 'shields'. Ask for 'shop' to browse.",
+    "weapons": "I keep iron swords, dwarven axes, oaken clubs and a hunter's bow in stock. Ask for 'shop'.",
+    "shields": "An iron shield is the strongest I stock. Ask for 'shop'.",
+    "shop": "__OPEN_SHOP__",
+    "rumors": "They say the Abandoned Mine has been over-run by skeletons. The Foreman up there might know more.",
+    "farewell": "Sharp steel, friend."
+  },
+  "shopId": "quartermaster-shop"
+}

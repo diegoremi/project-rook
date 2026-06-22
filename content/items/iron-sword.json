@@ -1,0 +1,17 @@
+{
+  "id": "iron-sword",
+  "name": "Iron Sword",
+  "description": "A reliable iron sword, sharper than the rusty starter blade.",
+  "category": "Weapon",
+  "weight": 18,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 35,
+  "sellValue": 7,
+  "equipmentSlot": "MainHand",
+  "attack": 8,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0,
+  "weaponSkill": "Sword"
+}

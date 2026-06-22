@@ -1,0 +1,12 @@
+{
+  "id": "healer",
+  "name": "Maren the Healer",
+  "color": "#58d68d",
+  "greeting": "You look weary, traveler. I can restore your health for a few coins. Type 'heal'.",
+  "keywords": {
+    "help": "I can heal your wounds. Just say 'heal' and I will tend to you.",
+    "heal": "__HEAL__",
+    "farewell": "May your wounds heal quickly."
+  },
+  "shopId": null
+}

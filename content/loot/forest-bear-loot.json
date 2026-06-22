@@ -1,0 +1,18 @@
+{
+  "id": "forest-bear-loot",
+  "entries": [
+    {
+      "itemId": "bear-claw",
+      "probability": 0.9,
+      "minQuantity": 1,
+      "maxQuantity": 2
+    },
+    {
+      "type": "coin",
+      "itemId": "silver-coin",
+      "probability": 0.7,
+      "minQuantity": 1,
+      "maxQuantity": 4
+    }
+  ]
+}

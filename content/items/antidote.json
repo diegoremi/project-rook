@@ -1,0 +1,16 @@
+{
+  "id": "antidote",
+  "name": "Antidote",
+  "description": "A bitter draught that purges bog-water sickness.",
+  "category": "Consumable",
+  "weight": 4,
+  "stackable": true,
+  "maxStack": 10,
+  "buyValue": 18,
+  "sellValue": 3,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

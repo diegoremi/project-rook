@@ -1,0 +1,16 @@
+{
+  "id": "mine-skeleton",
+  "name": "Mine Skeleton",
+  "level": 5,
+  "maxHealth": 75,
+  "attack": 16,
+  "defense": 5,
+  "attackRange": 1,
+  "attackCooldownMs": 1000,
+  "moveCooldownMs": 500,
+  "detectRange": 5,
+  "chaseRange": 10,
+  "experienceReward": 38,
+  "respawnMs": 7000,
+  "lootTableId": "mine-skeleton-loot"
+}

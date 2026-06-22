@@ -1,0 +1,11 @@
+{
+  "id": "quartermaster-shop",
+  "sells": [
+    "iron-sword",
+    "dwarven-axe",
+    "oaken-club",
+    "hunters-bow",
+    "iron-shield",
+    "iron-helmet"
+  ]
+}

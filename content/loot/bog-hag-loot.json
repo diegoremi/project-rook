@@ -1,0 +1,18 @@
+{
+  "id": "bog-hag-loot",
+  "entries": [
+    {
+      "itemId": "bog-reed",
+      "probability": 0.85,
+      "minQuantity": 1,
+      "maxQuantity": 2
+    },
+    {
+      "type": "coin",
+      "itemId": "gold-coin",
+      "probability": 0.8,
+      "minQuantity": 1,
+      "maxQuantity": 2
+    }
+  ]
+}

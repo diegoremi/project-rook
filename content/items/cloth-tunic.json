@@ -1,0 +1,16 @@
+{
+  "id": "cloth-tunic",
+  "name": "Cloth Tunic",
+  "description": "A simple cloth garment.",
+  "category": "Armor",
+  "weight": 8,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 3,
+  "sellValue": 1,
+  "equipmentSlot": "Armor",
+  "attack": 0,
+  "defense": 0,
+  "armor": 1,
+  "containerCapacity": 0
+}

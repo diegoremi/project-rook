@@ -1,0 +1,16 @@
+{
+  "id": "boar-tusk",
+  "name": "Boar Tusk",
+  "description": "A curved ivory tusk pulled from a wild boar.",
+  "category": "QuestItem",
+  "weight": 0,
+  "stackable": true,
+  "maxStack": 50,
+  "buyValue": 0,
+  "sellValue": 0,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

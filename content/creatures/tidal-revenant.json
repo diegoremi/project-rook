@@ -1,0 +1,16 @@
+{
+  "id": "tidal-revenant",
+  "name": "Tidal Revenant",
+  "level": 8,
+  "maxHealth": 220,
+  "attack": 30,
+  "defense": 10,
+  "attackRange": 1,
+  "attackCooldownMs": 1400,
+  "moveCooldownMs": 700,
+  "detectRange": 6,
+  "chaseRange": 12,
+  "experienceReward": 200,
+  "respawnMs": 30000,
+  "lootTableId": "tidal-revenant-loot"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "brown-rat-loot",
+  "entries": [
+    {
+      "itemId": "rat-tail",
+      "probability": 0.7,
+      "minQuantity": 1,
+      "maxQuantity": 1
+    },
+    {
+      "type": "coin",
+      "itemId": "copper-coin",
+      "probability": 0.5,
+      "minQuantity": 1,
+      "maxQuantity": 3
+    }
+  ]
+}

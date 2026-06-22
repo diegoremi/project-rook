@@ -1,0 +1,18 @@
+{
+  "id": "spider-loot",
+  "entries": [
+    {
+      "itemId": "spider-silk",
+      "probability": 0.85,
+      "minQuantity": 1,
+      "maxQuantity": 2
+    },
+    {
+      "type": "coin",
+      "itemId": "copper-coin",
+      "probability": 0.6,
+      "minQuantity": 2,
+      "maxQuantity": 6
+    }
+  ]
+}

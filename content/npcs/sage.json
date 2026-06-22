@@ -1,0 +1,17 @@
+{
+  "id": "sage",
+  "name": "Havenreach Sage",
+  "color": "#8e44ad",
+  "greeting": "So, you are the one they speak of. Few reach this ruin alive.",
+  "keywords": {
+    "help": "The Tidal Revenant binds the passage to the continent. Bring me a 'shard' of its essence to prove yourself. Ask 'shard' or 'passage'.",
+    "passage": "Only the worthy may leave Havenreach. Defeat the Tidal Revenant, bring me a shard, and I will mark the way. You must also be level 8.",
+    "shard": "The Revenant's essence crystallises on its death. Bring me the shard and your proof will be complete.",
+    "quests": "I can offer you:\n  - The Final Passage (final-passage)\nSay \"accept <quest-id>\" to start one.",
+    "accept": "Bring me the Revenant's Shard and the Warden's Letter when you are ready. Say 'progress' as you gather.",
+    "progress": "You haven't started the trial yet. Say 'accept' to begin.",
+    "deliver": "You haven't gathered both items yet. The Sunken Ruins and the Warden hold what I need.",
+    "farewell": "May the tide spare you."
+  },
+  "shopId": null
+}

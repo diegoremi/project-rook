@@ -1,0 +1,16 @@
+{
+  "id": "forest-bear",
+  "name": "Forest Bear",
+  "level": 6,
+  "maxHealth": 110,
+  "attack": 22,
+  "defense": 7,
+  "attackRange": 1,
+  "attackCooldownMs": 1300,
+  "moveCooldownMs": 700,
+  "detectRange": 4,
+  "chaseRange": 9,
+  "experienceReward": 60,
+  "respawnMs": 8000,
+  "lootTableId": "forest-bear-loot"
+}

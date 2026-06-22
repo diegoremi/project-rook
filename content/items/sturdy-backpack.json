@@ -1,0 +1,16 @@
+{
+  "id": "sturdy-backpack",
+  "name": "Sturdy Backpack",
+  "description": "A well-stitched backpack with twice the room of a worn one.",
+  "category": "Container",
+  "weight": 25,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 30,
+  "sellValue": 6,
+  "equipmentSlot": "Backpack",
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 40
+}

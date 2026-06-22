@@ -1,0 +1,18 @@
+{
+  "id": "troll-loot",
+  "entries": [
+    {
+      "itemId": "troll-tooth",
+      "probability": 0.85,
+      "minQuantity": 1,
+      "maxQuantity": 1
+    },
+    {
+      "type": "coin",
+      "itemId": "silver-coin",
+      "probability": 0.8,
+      "minQuantity": 2,
+      "maxQuantity": 5
+    }
+  ]
+}

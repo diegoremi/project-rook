@@ -1,0 +1,38 @@
+{
+  "id": "cellar-infestation",
+  "name": "Cellar Infestation",
+  "description": "The Old Cellars to the north have become infested with cave beetles. Clear them out and bring back proof.",
+  "giverNpcId": "harbor-keeper",
+  "turnInNpcId": "harbor-keeper",
+  "objectives": [
+    {
+      "id": "collect-shells",
+      "description": "Collect beetle shells",
+      "type": "CollectItem",
+      "itemId": "beetle-shell",
+      "requiredQuantity": 5
+    }
+  ],
+  "rewards": [
+    {
+      "type": "Coin",
+      "quantity": 50,
+      "denomination": "copper"
+    },
+    {
+      "type": "Item",
+      "itemId": "small-health-flask",
+      "quantity": 3
+    },
+    {
+      "type": "Experience",
+      "amount": 50
+    }
+  ],
+  "unlocks": [
+    {
+      "type": "Door",
+      "doorId": "old-cellar-door"
+    }
+  ]
+}

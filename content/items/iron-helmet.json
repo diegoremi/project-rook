@@ -1,0 +1,16 @@
+{
+  "id": "iron-helmet",
+  "name": "Iron Helmet",
+  "description": "A simple iron helm with a leather chinstrap.",
+  "category": "Helmet",
+  "weight": 10,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 25,
+  "sellValue": 5,
+  "equipmentSlot": "Head",
+  "attack": 0,
+  "defense": 0,
+  "armor": 2,
+  "containerCapacity": 0
+}

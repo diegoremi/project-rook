@@ -1,0 +1,17 @@
+{
+  "id": "steel-dagger",
+  "name": "Steel Dagger",
+  "description": "A short, well-balanced blade. Quick in close work.",
+  "category": "Weapon",
+  "weight": 8,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 25,
+  "sellValue": 5,
+  "equipmentSlot": "MainHand",
+  "attack": 6,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0,
+  "weaponSkill": "Sword"
+}

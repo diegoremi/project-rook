@@ -1,0 +1,42 @@
+{
+  "id": "final-passage",
+  "name": "The Final Passage",
+  "description": "Defeat the Tidal Revenant of the Sunken Ruins and bring its shard to the Sage to earn passage beyond Havenreach.",
+  "giverNpcId": "sage",
+  "turnInNpcId": "sage",
+  "objectives": [
+    {
+      "id": "defeat-revenant",
+      "description": "Defeat the Tidal Revenant",
+      "type": "CollectItem",
+      "itemId": "revenant-shard",
+      "requiredQuantity": 1
+    },
+    {
+      "id": "present-letter",
+      "description": "Present the Warden's Letter",
+      "type": "CollectItem",
+      "itemId": "warden-letter",
+      "requiredQuantity": 1
+    }
+  ],
+  "rewards": [
+    {
+      "type": "Coin",
+      "quantity": 5,
+      "denomination": "gold"
+    },
+    {
+      "type": "Experience",
+      "amount": 500
+    }
+  ],
+  "unlocks": [],
+  "prerequisites": [
+    {
+      "type": "Quest",
+      "questId": "warden-seal",
+      "reason": "Earn the Warden's Seal before you can attempt the final passage."
+    }
+  ]
+}

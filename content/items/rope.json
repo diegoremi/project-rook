@@ -1,0 +1,16 @@
+{
+  "id": "rope",
+  "name": "Coil of Rope",
+  "description": "Twenty fathoms of hempen rope. Useful for descent.",
+  "category": "Miscellaneous",
+  "weight": 5,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 5,
+  "sellValue": 1,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

@@ -1,0 +1,17 @@
+{
+  "id": "island-warden",
+  "name": "Island Warden",
+  "color": "#a569bd",
+  "greeting": "You must prove yourself on this island before you can leave Havenreach.",
+  "keywords": {
+    "help": "Reach level 8 and complete the final trial to leave the island. Ask about 'trial' for more details, or bring me proof of your deeds for the 'seal'.",
+    "trial": "The Sunken Ruins hold the final trial. Few who enter return. Speak with me again once you are ready.",
+    "island": "You are free to explore the cellars, the Northwood and the mine. Be careful out there.",
+    "seal": "Bring me a troll tooth from the mine and three skeleton bones from the deeper tunnels, and I will seal your letter of passage. The Sunken Ruins will open once you hold it.",
+    "accept": "Bring me a troll tooth and three skeleton bones from the mine, and I will write your letter of passage. Say 'progress' as you gather.",
+    "progress": "You haven't started the trial yet. Say 'accept' to take the work.",
+    "deliver": "You haven't gathered the proof yet. The Sunken Ruins and the deep mine hold what I need.",
+    "farewell": "May your courage serve you well."
+  },
+  "shopId": null
+}

@@ -1,0 +1,16 @@
+{
+  "id": "fish-supper",
+  "name": "Fish Supper",
+  "description": "A smoked fish wrapped in oiled cloth. Restores a little health.",
+  "category": "Consumable",
+  "weight": 3,
+  "stackable": true,
+  "maxStack": 10,
+  "buyValue": 4,
+  "sellValue": 1,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

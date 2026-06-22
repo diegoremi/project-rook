@@ -1,0 +1,954 @@
+# Project Rook — Implementation Plan
+
+**Estado:** Draft  
+**Versión:** 0.1  
+**Estrategia:** Vertical slices verificables  
+**Regla principal:** Implementar una sola fase por vez  
+
+---
+
+## 1. Objetivo del plan
+
+Construir la isla inicial de Project Rook mediante fases verticales.
+
+Cada fase deberá:
+
+- Entregar una experiencia ejecutable.
+- Cruzar cliente y servidor cuando corresponda.
+- Incluir pruebas.
+- Tener criterios de aceptación manuales.
+- Poder demostrarse antes de comenzar la siguiente fase.
+- Evitar implementar anticipadamente funcionalidades de fases futuras.
+
+OpenCode deberá detenerse al completar cada fase y presentar:
+
+1. Resumen de cambios.
+2. Archivos principales modificados.
+3. Comandos ejecutados.
+4. Resultado de tests.
+5. Instrucciones de prueba manual.
+6. Deuda técnica conocida.
+7. Confirmación de que no implementó fases futuras.
+
+---
+
+## 2. Stack técnico
+
+### Cliente
+
+- TypeScript.
+- Phaser 3.
+- Vite.
+- HTML y CSS para paneles externos al canvas.
+- Vitest.
+- Playwright cuando existan flujos end-to-end relevantes.
+
+### Servidor
+
+- .NET 10.
+- ASP.NET Core.
+- SignalR para conexión en tiempo real.
+- REST para autenticación y operaciones no relacionadas con el game loop.
+- EF Core.
+- PostgreSQL.
+- xUnit.
+- FluentAssertions.
+- Testcontainers para pruebas de integración cuando se introduzca PostgreSQL.
+
+### Herramientas
+
+- Tiled Map Editor.
+- Docker Compose.
+- ESLint.
+- Prettier.
+- EditorConfig.
+- GitHub Actions en una fase posterior.
+
+---
+
+## 3. Arquitectura
+
+Se usará un monolito modular.
+
+No se crearán microservicios.
+
+Módulos previstos:
+
+- Accounts.
+- Characters.
+- World.
+- Movement.
+- Combat.
+- Creatures.
+- Items.
+- Inventory.
+- NPCs.
+- Trading.
+- Quests.
+- Progression.
+- Realtime.
+
+### 3.1 Autoridad
+
+El servidor será autoritativo.
+
+El cliente:
+
+- Captura input.
+- Envía intenciones.
+- Renderiza snapshots y eventos.
+- Mantiene estado visual temporal.
+
+El servidor:
+
+- Valida acciones.
+- Mantiene el estado canónico.
+- Ejecuta la simulación.
+- Calcula combate.
+- Modifica inventario.
+- Guarda persistencia.
+- Publica eventos a clientes relevantes.
+
+### 3.2 Game loop
+
+El servidor utilizará un game loop explícito.
+
+Responsabilidades:
+
+- Procesar comandos pendientes.
+- Actualizar criaturas.
+- Resolver persecuciones.
+- Resolver ataques.
+- Ejecutar respawns.
+- Publicar cambios.
+
+El game loop no deberá:
+
+- Realizar consultas directas a PostgreSQL en cada tick.
+- Ejecutar operaciones lentas.
+- Contener lógica de interfaz.
+- Depender de SignalR directamente.
+
+### 3.3 Comunicación
+
+Tipos de mensajes:
+
+- Commands: intención enviada por el cliente.
+- Events: hecho ocurrido en el servidor.
+- Snapshots: estado necesario para sincronización inicial o recuperación.
+
+Ejemplos:
+
+```txt
+MoveRequested
+AttackRequested
+ItemMoveRequested
+NpcMessageSent
+
+PlayerMoved
+CreatureMoved
+DamageApplied
+CreatureDied
+ItemAdded
+QuestAdvanced
+```
+
+---
+
+## 4. Estructura inicial del repositorio
+
+```txt
+project-rook/
+├── AGENTS.md
+├── PRD.md
+├── PLAN.md
+├── README.md
+├── .editorconfig
+├── .gitignore
+├── docker-compose.yml
+├── opencode.json
+├── client/
+│   ├── package.json
+│   ├── vite.config.ts
+│   ├── src/
+│   │   ├── game/
+│   │   │   ├── scenes/
+│   │   │   ├── entities/
+│   │   │   ├── networking/
+│   │   │   ├── input/
+│   │   │   └── rendering/
+│   │   ├── ui/
+│   │   ├── application/
+│   │   └── main.ts
+│   └── tests/
+├── server/
+│   ├── ProjectRook.sln
+│   ├── src/
+│   │   ├── ProjectRook.Api/
+│   │   ├── ProjectRook.Game/
+│   │   ├── ProjectRook.Domain/
+│   │   ├── ProjectRook.Infrastructure/
+│   │   └── ProjectRook.Contracts/
+│   └── tests/
+│       ├── ProjectRook.UnitTests/
+│       └── ProjectRook.IntegrationTests/
+├── content/
+│   ├── maps/
+│   ├── creatures/
+│   ├── items/
+│   ├── npcs/
+│   ├── quests/
+│   └── loot/
+└── docs/
+    ├── architecture/
+    ├── decisions/
+    └── testing/
+```
+
+No deberán crearse proyectos adicionales sin una necesidad concreta.
+
+---
+
+# FASE 0 — Walking Skeleton
+
+## Objetivo
+
+Demostrar que cliente, servidor y suite de tests pueden ejecutarse.
+
+## Experiencia entregada
+
+El usuario abre el navegador y ve una pantalla de Project Rook que muestra el estado de conexión con el servidor.
+
+## Alcance
+
+- Crear el monorepo.
+- Crear cliente Phaser + TypeScript + Vite.
+- Crear solución .NET.
+- Crear API.
+- Crear endpoint `GET /health`.
+- Crear SignalR Hub.
+- Conectar el cliente al Hub.
+- Mostrar:
+  - `Connecting`.
+  - `Connected`.
+  - `Disconnected`.
+- Crear una escena vacía de Phaser.
+- Agregar lint y format.
+- Agregar tests mínimos.
+- Crear README con comandos locales.
+- Crear Docker Compose únicamente si es necesario para servicios externos.
+
+## No incluir
+
+- PostgreSQL.
+- Login.
+- Personajes.
+- Movimiento.
+- Mapas reales.
+- Combate.
+
+## Criterios de aceptación
+
+- `dotnet test` pasa.
+- Tests del cliente pasan.
+- El servidor inicia.
+- El cliente inicia.
+- `/health` responde correctamente.
+- El navegador muestra conexión activa.
+- Al detener el servidor, el cliente indica desconexión.
+- No existen warnings evitables.
+
+## Prueba manual
+
+1. Iniciar servidor.
+2. Iniciar cliente.
+3. Abrir navegador.
+4. Confirmar estado conectado.
+5. Detener servidor.
+6. Confirmar estado desconectado.
+
+---
+
+# FASE 1 — Entrar y explorar
+
+## Objetivo
+
+Permitir que un jugador invitado entre al mundo y se mueva por una zona pequeña.
+
+## Experiencia entregada
+
+El jugador abre el juego, pulsa `Enter World`, aparece en Harbor Village y puede caminar.
+
+## Alcance
+
+- Crear un mapa original pequeño en Tiled.
+- Cargar mapa y tileset placeholder.
+- Implementar colisiones.
+- Crear sesión temporal de invitado.
+- Crear entidad Player en memoria.
+- Implementar movimiento ortogonal.
+- Validar movimiento en el servidor.
+- Emitir `PlayerMoved`.
+- Renderizar al jugador.
+- Agregar cámara centrada.
+- Mostrar coordenadas de debug.
+- Reconectar creando una nueva sesión temporal.
+
+## Reglas
+
+- El cliente no podrá modificar directamente la posición canónica.
+- El mapa deberá cargarse desde un formato documentado.
+- Las colisiones deberán validarse en el servidor.
+- Solo habrá un nivel de altura.
+
+## No incluir
+
+- Otros jugadores visibles.
+- Chat.
+- Base de datos.
+- Combate.
+- Inventario.
+- NPC.
+
+## Criterios de aceptación
+
+- El jugador entra en una posición válida.
+- WASD y flechas permiten moverse.
+- No puede atravesar paredes.
+- No puede salir del mapa.
+- El servidor registra movimientos inválidos sin caerse.
+- El cliente refleja la posición confirmada por el servidor.
+- Tests unitarios cubren validación de movimiento.
+
+## Prueba manual
+
+- Recorrer toda la zona.
+- Intentar atravesar cada tipo de colisión.
+- Mantener una tecla presionada.
+- Desconectar y volver a entrar.
+- Enviar manualmente un movimiento inválido y comprobar que se rechaza.
+
+---
+
+# FASE 2 — Dos jugadores y chat local
+
+## Objetivo
+
+Validar el núcleo multijugador antes de agregar sistemas complejos.
+
+## Experiencia entregada
+
+Dos navegadores pueden entrar al mismo mundo, verse, moverse y hablar.
+
+## Alcance
+
+- Sincronizar aparición de jugadores.
+- Sincronizar movimiento.
+- Eliminar jugadores desconectados.
+- Implementar áreas de interés simples.
+- Implementar chat local.
+- Mostrar nombre sobre el personaje.
+- Mostrar mensajes en panel de chat.
+- Rate limiting básico.
+- Sanitización de mensajes.
+- Identificador visual distinto para cada sesión.
+
+## No incluir
+
+- Cuentas persistentes.
+- Combate.
+- Private messages.
+- Channels.
+- Friends.
+
+## Criterios de aceptación
+
+- Dos clientes se ven mutuamente.
+- El movimiento se actualiza en ambos.
+- Al cerrar un cliente, desaparece del otro.
+- El chat local funciona.
+- Los mensajes fuera de rango no se reciben.
+- El spam excesivo se limita.
+- Diez clientes locales pueden conectarse sin errores.
+
+## Prueba manual
+
+- Abrir dos ventanas.
+- Mover ambos personajes.
+- Hablar estando cerca.
+- Alejarse y confirmar que el mensaje ya no llega.
+- Cerrar una ventana.
+- Confirmar que el personaje desaparece.
+
+---
+
+# FASE 3 — Primera criatura y combate
+
+## Objetivo
+
+Crear un ciclo completo de combate en tiempo real.
+
+## Experiencia entregada
+
+El jugador encuentra una criatura, la selecciona, combate, recibe daño, la mata y obtiene experiencia temporal.
+
+## Contenido inicial
+
+Criatura provisional:
+
+```txt
+Name: Cave Beetle
+Level: 1
+Behavior: Wander, detect, chase, attack, return
+```
+
+## Alcance
+
+- Crear definición de criatura mediante datos.
+- Crear sistema de spawn.
+- Crear IA mínima.
+- Crear target selection.
+- Crear ataque melee.
+- Crear health.
+- Crear damage events.
+- Crear muerte.
+- Crear respawn.
+- Crear experiencia en memoria.
+- Mostrar health bars.
+- Mostrar floating damage.
+- Mostrar battle list mínima.
+
+## Reglas
+
+- El servidor calcula todo el daño.
+- Una criatura no podrá atacar desde fuera de rango.
+- Una criatura tendrá una zona máxima de persecución.
+- Un enemigo muerto no podrá recibir daño.
+- La experiencia solo se otorgará una vez.
+
+## No incluir
+
+- Loot.
+- Inventario.
+- Equipamiento.
+- Persistencia.
+- Skills.
+- Ataques mágicos.
+
+## Criterios de aceptación
+
+- La criatura camina.
+- Detecta al jugador.
+- Persigue al jugador.
+- Ataca en rango.
+- El jugador puede atacarla.
+- La criatura muere una sola vez.
+- La experiencia se asigna una sola vez.
+- La criatura reaparece.
+- Dos jugadores pueden atacar la misma criatura sin corromper el estado.
+- Las fórmulas tienen tests unitarios.
+
+## Prueba manual
+
+- Combatir una criatura.
+- Escapar de su zona.
+- Matarla.
+- Esperar su respawn.
+- Atacarla con dos jugadores.
+- Intentar atacar un ID inexistente.
+
+---
+
+# FASE 4 — Loot, inventario y equipamiento
+
+## Objetivo
+
+Completar el ciclo de recompensa del combate.
+
+## Experiencia entregada
+
+El jugador mata una criatura, abre su cuerpo, recoge objetos, los guarda y equipa un arma.
+
+## Alcance
+
+- Crear catálogo de items mediante datos.
+- Crear loot tables.
+- Crear cadáver como contenedor temporal.
+- Crear slots de equipamiento.
+- Crear backpack.
+- Mover objetos entre contenedores.
+- Recoger objetos.
+- Equipar y desequipar.
+- Crear stacks.
+- Mostrar inventario.
+- Mostrar equipo.
+- Modificar combate según arma.
+- Proteger operaciones contra duplicación.
+- Mantener estado en memoria.
+
+## Items iniciales
+
+- Rusty Sword.
+- Wooden Shield.
+- Cloth Tunic.
+- Beetle Shell.
+- Copper Coin.
+- Small Health Flask.
+- Worn Backpack.
+
+## No incluir
+
+- PostgreSQL.
+- Shops.
+- Trade entre jugadores.
+- Capacidad por peso, salvo que sea necesaria para el modelo.
+
+## Criterios de aceptación
+
+- El cadáver contiene loot generado por el servidor.
+- Un objeto no puede recogerse dos veces.
+- Los stacks se combinan correctamente.
+- Los stacks pueden dividirse.
+- No existen ciclos de contenedores.
+- Equipar un arma modifica el ataque.
+- Dos jugadores no pueden duplicar el mismo loot.
+- Las operaciones críticas tienen tests.
+
+## Prueba manual
+
+- Matar varias criaturas.
+- Abrir cadáveres.
+- Recoger monedas.
+- Combinar stacks.
+- Equipar espada y escudo.
+- Intentar mover un objeto a un slot inválido.
+- Intentar recoger simultáneamente el mismo objeto.
+
+---
+
+# FASE 5 — Cuentas y persistencia
+
+## Objetivo
+
+Permitir que el progreso sobreviva a la desconexión.
+
+## Experiencia entregada
+
+El jugador crea una cuenta y un personaje, juega, se desconecta y continúa con el mismo inventario y progreso.
+
+## Alcance
+
+- Agregar PostgreSQL.
+- Agregar EF Core.
+- Crear migraciones.
+- Crear Account.
+- Crear Character.
+- Crear registro.
+- Crear login.
+- Crear autenticación segura.
+- Crear selección y creación de personaje.
+- Persistir:
+  - Posición segura.
+  - Salud.
+  - Experiencia.
+  - Nivel.
+  - Inventario.
+  - Equipamiento.
+- Guardar al desconectar.
+- Crear guardado periódico.
+- Manejar desconexiones inesperadas.
+- Agregar tests de integración con base real en contenedor.
+
+## Reglas
+
+- No guardar en cada tick.
+- No almacenar contraseñas en texto plano.
+- No devolver entidades de EF directamente.
+- No permitir dos sesiones activas del mismo personaje inicialmente.
+- Las migraciones deberán versionarse.
+
+## Criterios de aceptación
+
+- Registro y login funcionan.
+- El nombre del personaje es único.
+- El inventario persiste.
+- El equipo persiste.
+- El nivel y la experiencia persisten.
+- Una caída de conexión no duplica objetos.
+- Las migraciones crean la base desde cero.
+- Los tests de integración pasan.
+
+## Prueba manual
+
+- Crear cuenta.
+- Crear personaje.
+- Obtener objetos.
+- Desconectarse.
+- Reiniciar servidor.
+- Volver a entrar.
+- Confirmar el mismo progreso.
+
+---
+
+# FASE 6 — NPC, tiendas y economía
+
+## Objetivo
+
+Crear interacción social con el mundo y uso del dinero.
+
+## Experiencia entregada
+
+El jugador habla con un NPC, consulta productos, compra equipo y vende loot.
+
+## Alcance
+
+- Crear entidades NPC.
+- Crear diálogos por palabras clave.
+- Crear sesiones de conversación.
+- Crear NPC merchant.
+- Comprar objetos.
+- Vender objetos.
+- Validar distancia.
+- Validar precio.
+- Validar dinero.
+- Persistir transacciones.
+- Crear mensajes claros de error.
+- Definir NPC y tiendas mediante datos.
+
+## NPC iniciales
+
+- Harbor Keeper.
+- Equipment Merchant.
+- Healer.
+- Island Warden.
+
+## Criterios de aceptación
+
+- `hi` inicia conversación.
+- El NPC responde a palabras clave.
+- El NPC no interactúa desde lejos.
+- Comprar descuenta dinero y entrega el objeto una sola vez.
+- Vender elimina el objeto y entrega dinero una sola vez.
+- Reiniciar servidor no revierte una compra confirmada.
+- Los casos de concurrencia relevantes están cubiertos.
+
+## Prueba manual
+
+- Hablar con un NPC.
+- Preguntar por mercancías.
+- Comprar.
+- Vender.
+- Intentar comprar sin dinero.
+- Alejarse durante la conversación.
+- Enviar dos compras simultáneas.
+
+---
+
+# FASE 7 — Primera misión completa
+
+## Objetivo
+
+Crear una misión de principio a fin.
+
+## Experiencia entregada
+
+El jugador acepta una misión, combate criaturas, reúne objetos, vuelve al NPC y recibe una recompensa.
+
+## Misión
+
+**Cellar Infestation**
+
+Flujo:
+
+1. Hablar con Harbor Keeper.
+2. Preguntar por trabajo.
+3. Aceptar limpiar los Old Cellars.
+4. Conseguir cinco Beetle Shells.
+5. Entregarlas.
+6. Recibir monedas y equipo.
+7. Desbloquear una puerta o acceso.
+
+## Alcance
+
+- Crear definiciones de quests mediante datos.
+- Crear estados de quest.
+- Crear objetivos de recolección.
+- Integrar inventario.
+- Integrar NPC.
+- Entregar recompensa.
+- Persistir progreso.
+- Mostrar quest log básico.
+- Evitar reclamar recompensa dos veces.
+
+## Criterios de aceptación
+
+- La misión puede aceptarse.
+- El progreso se guarda.
+- Los objetos requeridos se consumen.
+- La recompensa se entrega una vez.
+- El acceso se desbloquea.
+- Desconectarse no pierde el progreso.
+- No es posible completar la misión sin requisitos.
+
+## Prueba manual
+
+- Completar la misión normalmente.
+- Desconectarse a mitad.
+- Intentar entregar con cuatro objetos.
+- Intentar cobrar dos veces.
+- Comprobar el acceso desbloqueado.
+
+---
+
+# FASE 8 — Progresión, skills, muerte y nivel 8
+
+## Objetivo
+
+Completar el ciclo de crecimiento y riesgo.
+
+## Experiencia entregada
+
+El jugador desarrolla skills, sube de nivel, puede morir, reaparece y progresa hasta nivel 8.
+
+## Alcance
+
+- Crear tabla de experiencia.
+- Implementar level up.
+- Implementar skills:
+  - Sword.
+  - Axe.
+  - Club.
+  - Distance.
+  - Shielding.
+- Integrar skills con combate.
+- Implementar muerte del personaje.
+- Implementar respawn.
+- Implementar pérdida moderada de experiencia.
+- Proteger niveles iniciales.
+- Agregar capacidad y peso.
+- Mostrar progreso en UI.
+- Persistir todo.
+
+## Criterios de aceptación
+
+- La experiencia necesaria aumenta por nivel.
+- Subir de nivel modifica estadísticas.
+- Los skills avanzan según acciones.
+- Morir termina correctamente el combate.
+- El personaje reaparece en la ciudad.
+- Se aplica una penalización consistente.
+- El jugador puede llegar a nivel 8.
+- Todos los cálculos importantes tienen tests deterministas.
+
+## Prueba manual
+
+- Subir varios niveles.
+- Avanzar skill.
+- Morir.
+- Confirmar penalización.
+- Desconectarse después de morir.
+- Llegar a nivel 8.
+
+---
+
+# FASE 9 — Havenreach completa
+
+## Objetivo
+
+Convertir los sistemas existentes en una isla inicial coherente y terminable.
+
+## Experiencia entregada
+
+Un jugador nuevo puede completar Havenreach desde nivel 1 hasta nivel 8.
+
+## Alcance
+
+- Construir mapa completo original.
+- Agregar las áreas previstas.
+- Agregar variedad de criaturas.
+- Agregar equipo progresivo.
+- Crear varias tiendas.
+- Crear cadena principal.
+- Crear misiones secundarias.
+- Crear accesos bloqueados.
+- Crear Sunken Ruins.
+- Crear enemigo final.
+- Crear misión de salida.
+- Agregar tutorial contextual mínimo.
+- Ajustar economía y experiencia.
+- Mejorar UI.
+- Agregar efectos visuales.
+- Agregar sonidos opcionales.
+- Realizar pruebas de recorrido completo.
+
+## Cantidad objetivo inicial
+
+- 1 ciudad.
+- 5 zonas de aventura.
+- 8 a 12 tipos de criatura.
+- 30 a 50 tipos de item.
+- 8 a 12 NPC.
+- 1 cadena principal.
+- 4 a 8 misiones secundarias.
+- 1 enemigo final.
+
+## Criterios de aceptación
+
+- Un personaje nuevo puede completar la isla.
+- No existen bloqueos de progresión.
+- La economía permite comprar equipo razonable.
+- Se puede alcanzar nivel 8 sin grinding excesivo.
+- El enemigo final puede derrotarse con preparación adecuada.
+- La salida requiere nivel 8 y misión final.
+- El recorrido completo se prueba desde una base vacía.
+- El contenido no usa propiedad intelectual copiada.
+
+---
+
+# FASE 10 — Hardening y despliegue inicial
+
+## Objetivo
+
+Preparar una versión jugable para pruebas externas pequeñas.
+
+## Alcance
+
+- CI con GitHub Actions.
+- Build reproducible.
+- Dockerfiles.
+- Configuración por ambientes.
+- Logs estructurados.
+- Métricas básicas.
+- Health checks.
+- Rate limiting.
+- Backups de PostgreSQL.
+- Manejo de errores consistente.
+- Pruebas de carga básicas.
+- Despliegue en un único servidor o plataforma sencilla.
+- Documentación de operaciones.
+
+## No incluir
+
+- Kubernetes.
+- Microservicios.
+- Autoescalado complejo.
+- Kafka.
+- Redis obligatorio.
+- Infraestructura multi-región.
+
+## Criterios de aceptación
+
+- El pipeline compila y prueba.
+- Puede desplegarse desde cero.
+- Veinte usuarios de prueba pueden conectarse.
+- El servidor se recupera limpiamente.
+- Existe procedimiento de backup y restauración.
+- Los secretos están fuera del repositorio.
+
+---
+
+## 5. Estrategia de pruebas
+
+### Unit tests
+
+Usar para:
+
+- Fórmulas de daño.
+- Experiencia.
+- Progresión de skills.
+- Colisiones.
+- Loot.
+- Stacks.
+- Equipamiento.
+- Quest transitions.
+- Precios.
+- Penalización de muerte.
+
+### Integration tests
+
+Usar para:
+
+- Persistencia.
+- Login.
+- Creación de personajes.
+- Inventario.
+- Compras.
+- Misiones.
+- Reconexión.
+- Transacciones.
+
+### Realtime tests
+
+Usar para:
+
+- Conexión SignalR.
+- Movimiento.
+- Eventos de jugadores.
+- Combate.
+- Desconexión.
+- Sincronización.
+
+### End-to-end
+
+Agregar solamente cuando exista un flujo estable.
+
+Flujos prioritarios:
+
+1. Login y entrada al mundo.
+2. Matar criatura y recoger loot.
+3. Comprar un item.
+4. Completar una quest.
+5. Desconectar y continuar.
+
+---
+
+## 6. Reglas de avance entre fases
+
+No comenzar una fase hasta que:
+
+- La fase actual cumpla sus criterios.
+- Los tests pasen.
+- La prueba manual haya sido documentada.
+- Los errores conocidos estén registrados.
+- El usuario haya aceptado continuar.
+
+Cuando algo de una fase futura sea necesario para la arquitectura actual:
+
+1. Crear la abstracción mínima.
+2. No implementar la funcionalidad futura.
+3. Documentar la decisión.
+4. Continuar con la fase actual.
+
+---
+
+## 7. Decisiones que deben registrarse como ADR
+
+Crear un ADR cuando se decida:
+
+- Formato del mapa.
+- Frecuencia del game tick.
+- Modelo de sincronización.
+- Estrategia de persistencia.
+- Modelo de inventario.
+- Distribución de experiencia.
+- Propiedad del loot.
+- Política de reconexión.
+- Estrategia de guardado.
+- Modelo de quests.
+
+Formato:
+
+```txt
+Context
+Decision
+Consequences
+Alternatives considered
+```
+
+---
+
+## 8. Orden inmediato
+
+El primer trabajo será exclusivamente la **Fase 0 — Walking Skeleton**.
+
+No se implementará movimiento ni contenido del juego hasta completar y probar la Fase 0.

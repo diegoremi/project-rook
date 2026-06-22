@@ -1,0 +1,8 @@
+{
+  "spawns": [
+    { "creatureId": "bog-hag", "x": 38, "y": 30 },
+    { "creatureId": "bog-hag", "x": 44, "y": 32 },
+    { "creatureId": "bog-hag", "x": 41, "y": 34 },
+    { "creatureId": "tidal-revenant", "x": 42, "y": 37 }
+  ]
+}

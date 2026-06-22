@@ -1,0 +1,16 @@
+{
+  "id": "cave-beetle",
+  "name": "Cave Beetle",
+  "level": 1,
+  "maxHealth": 30,
+  "attack": 8,
+  "defense": 3,
+  "attackRange": 1,
+  "attackCooldownMs": 1000,
+  "moveCooldownMs": 500,
+  "detectRange": 4,
+  "chaseRange": 8,
+  "experienceReward": 15,
+  "respawnMs": 5000,
+  "lootTableId": "cave-beetle-loot"
+}

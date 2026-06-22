@@ -1,0 +1,16 @@
+{
+  "id": "sun-coin",
+  "name": "Sun Coin",
+  "description": "A polished coin bearing the sigil of Havenreach. Worth 100 copper coins.",
+  "category": "Coin",
+  "weight": 1,
+  "stackable": true,
+  "maxStack": 50,
+  "buyValue": 100,
+  "sellValue": 100,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

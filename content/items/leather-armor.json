@@ -1,0 +1,16 @@
+{
+  "id": "leather-armor",
+  "name": "Leather Armor",
+  "description": "Boiled leather cuirass, light and flexible.",
+  "category": "Armor",
+  "weight": 18,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 30,
+  "sellValue": 6,
+  "equipmentSlot": "Armor",
+  "attack": 0,
+  "defense": 0,
+  "armor": 4,
+  "containerCapacity": 0
+}

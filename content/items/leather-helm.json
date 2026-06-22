@@ -1,0 +1,16 @@
+{
+  "id": "leather-helm",
+  "name": "Leather Helm",
+  "description": "A simple cap of boiled leather.",
+  "category": "Helmet",
+  "weight": 4,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 8,
+  "sellValue": 2,
+  "equipmentSlot": "Head",
+  "attack": 0,
+  "defense": 0,
+  "armor": 1,
+  "containerCapacity": 0
+}

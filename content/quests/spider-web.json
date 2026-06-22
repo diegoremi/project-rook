@@ -1,0 +1,40 @@
+{
+  "id": "spider-web",
+  "name": "Spider's Web",
+  "description": "Spiders have taken over the Old Cellars. Clear out the silk.",
+  "giverNpcId": "harbor-keeper",
+  "turnInNpcId": "harbor-keeper",
+  "objectives": [
+    {
+      "id": "collect-silk",
+      "description": "Collect spider silk",
+      "type": "CollectItem",
+      "itemId": "spider-silk",
+      "requiredQuantity": 6
+    }
+  ],
+  "rewards": [
+    {
+      "type": "Coin",
+      "quantity": 2,
+      "denomination": "silver"
+    },
+    {
+      "type": "Item",
+      "itemId": "wooden-shield",
+      "quantity": 1
+    },
+    {
+      "type": "Experience",
+      "amount": 70
+    }
+  ],
+  "unlocks": [],
+  "prerequisites": [
+    {
+      "type": "Door",
+      "doorId": "old-cellar-door",
+      "reason": "The Old Cellars are sealed. Clear the Cellar Infestation to open them."
+    }
+  ]
+}

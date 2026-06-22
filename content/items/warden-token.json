@@ -1,0 +1,16 @@
+{
+  "id": "warden-token",
+  "name": "Warden's Token",
+  "description": "A small bronze token stamped with the Island Warden's mark.",
+  "category": "QuestItem",
+  "weight": 0,
+  "stackable": true,
+  "maxStack": 10,
+  "buyValue": 0,
+  "sellValue": 0,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

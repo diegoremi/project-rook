@@ -1,0 +1,16 @@
+{
+  "id": "bear-claw",
+  "name": "Bear Claw",
+  "description": "A heavy, curved claw from a forest bear.",
+  "category": "QuestItem",
+  "weight": 0,
+  "stackable": true,
+  "maxStack": 50,
+  "buyValue": 0,
+  "sellValue": 0,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

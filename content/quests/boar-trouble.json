@@ -1,0 +1,33 @@
+{
+  "id": "boar-trouble",
+  "name": "Boar Trouble",
+  "description": "Wild boars are trampling the Greenfields paths. Cull them.",
+  "giverNpcId": "harbor-keeper",
+  "turnInNpcId": "harbor-keeper",
+  "objectives": [
+    {
+      "id": "collect-tusks",
+      "description": "Collect wild boar tusks",
+      "type": "CollectItem",
+      "itemId": "boar-tusk",
+      "requiredQuantity": 4
+    }
+  ],
+  "rewards": [
+    {
+      "type": "Coin",
+      "quantity": 50,
+      "denomination": "copper"
+    },
+    {
+      "type": "Item",
+      "itemId": "iron-sword",
+      "quantity": 1
+    },
+    {
+      "type": "Experience",
+      "amount": 50
+    }
+  ],
+  "unlocks": []
+}

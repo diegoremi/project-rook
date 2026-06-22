@@ -1,0 +1,17 @@
+{
+  "id": "harbor-keeper",
+  "name": "Harbor Keeper",
+  "color": "#5dade2",
+  "greeting": "Welcome to Havenreach, traveler. The island is small but full of opportunity for those willing to work.",
+  "keywords": {
+    "help": "I can tell you about 'jobs', 'island', or you may 'farewell' at any time.",
+    "jobs": "The Old Cellars to the north have become infested. Say 'accept' to take the work, or ask me 'progress' if you have already started.",
+    "accept": "Please bring me five beetle shells from the cellars. You can ask me 'progress' as you gather them.",
+    "progress": "You haven't started the cellar work yet. Say 'accept' to begin.",
+    "deliver": "You haven't finished the cellar work yet. Come back when you have all five beetle shells.",
+    "island": "Havenreach is the starting point for new adventurers. The Old Cellars, Northwood and the Abandoned Mine are all dangerous but rewarding.",
+    "rumors": "They say a forgotten vault lies beneath the Sunken Ruins, but only the worthy may enter.",
+    "farewell": "Safe travels, traveler."
+  },
+  "shopId": null
+}

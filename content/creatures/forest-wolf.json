@@ -1,0 +1,16 @@
+{
+  "id": "forest-wolf",
+  "name": "Forest Wolf",
+  "level": 3,
+  "maxHealth": 50,
+  "attack": 12,
+  "defense": 4,
+  "attackRange": 1,
+  "attackCooldownMs": 1000,
+  "moveCooldownMs": 450,
+  "detectRange": 5,
+  "chaseRange": 9,
+  "experienceReward": 22,
+  "respawnMs": 6000,
+  "lootTableId": "forest-wolf-loot"
+}

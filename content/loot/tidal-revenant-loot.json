@@ -1,0 +1,18 @@
+{
+  "id": "tidal-revenant-loot",
+  "entries": [
+    {
+      "itemId": "revenant-shard",
+      "probability": 1.0,
+      "minQuantity": 1,
+      "maxQuantity": 1
+    },
+    {
+      "type": "coin",
+      "itemId": "gold-coin",
+      "probability": 1.0,
+      "minQuantity": 1,
+      "maxQuantity": 5
+    }
+  ]
+}

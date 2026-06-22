@@ -1,0 +1,17 @@
+{
+  "id": "rusty-sword",
+  "name": "Rusty Sword",
+  "description": "A basic sword with visible signs of age.",
+  "category": "Weapon",
+  "weight": 15,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 5,
+  "sellValue": 1,
+  "equipmentSlot": "MainHand",
+  "attack": 3,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0,
+  "weaponSkill": "Sword"
+}

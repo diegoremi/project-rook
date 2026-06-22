@@ -1,0 +1,16 @@
+{
+  "id": "revenant-shard",
+  "name": "Revenant Shard",
+  "description": "A crystallised sliver of the Tidal Revenant's essence.",
+  "category": "QuestItem",
+  "weight": 0,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 0,
+  "sellValue": 0,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

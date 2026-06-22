@@ -1,0 +1,17 @@
+{
+  "id": "hunters-bow",
+  "name": "Hunter's Bow",
+  "description": "A simple yew bow used by Northwood rangers.",
+  "category": "Weapon",
+  "weight": 12,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 50,
+  "sellValue": 10,
+  "equipmentSlot": "MainHand",
+  "attack": 9,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0,
+  "weaponSkill": "Distance"
+}

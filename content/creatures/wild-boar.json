@@ -1,0 +1,16 @@
+{
+  "id": "wild-boar",
+  "name": "Wild Boar",
+  "level": 2,
+  "maxHealth": 35,
+  "attack": 9,
+  "defense": 3,
+  "attackRange": 1,
+  "attackCooldownMs": 1100,
+  "moveCooldownMs": 500,
+  "detectRange": 4,
+  "chaseRange": 7,
+  "experienceReward": 14,
+  "respawnMs": 6000,
+  "lootTableId": "wild-boar-loot"
+}

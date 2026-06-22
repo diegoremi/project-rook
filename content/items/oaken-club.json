@@ -1,0 +1,17 @@
+{
+  "id": "oaken-club",
+  "name": "Oaken Club",
+  "description": "A heavy oak cudgel, useful for cracking bone.",
+  "category": "Weapon",
+  "weight": 22,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 30,
+  "sellValue": 6,
+  "equipmentSlot": "MainHand",
+  "attack": 7,
+  "defense": 1,
+  "armor": 0,
+  "containerCapacity": 0,
+  "weaponSkill": "Club"
+}

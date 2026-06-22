@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ProjectRook.Api/ProjectRook.Api.csproj" />
+    <Project Path="src/ProjectRook.Domain/ProjectRook.Domain.csproj" />
+    <Project Path="src/ProjectRook.Game/ProjectRook.Game.csproj" />
+    <Project Path="src/ProjectRook.Infrastructure/ProjectRook.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ProjectRook.UnitTests/ProjectRook.UnitTests.csproj" />
+    <Project Path="tests/ProjectRook.IntegrationTests/ProjectRook.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

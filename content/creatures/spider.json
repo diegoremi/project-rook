@@ -1,0 +1,16 @@
+{
+  "id": "spider",
+  "name": "Cellar Spider",
+  "level": 3,
+  "maxHealth": 45,
+  "attack": 11,
+  "defense": 3,
+  "attackRange": 1,
+  "attackCooldownMs": 1000,
+  "moveCooldownMs": 500,
+  "detectRange": 4,
+  "chaseRange": 8,
+  "experienceReward": 20,
+  "respawnMs": 6000,
+  "lootTableId": "spider-loot"
+}

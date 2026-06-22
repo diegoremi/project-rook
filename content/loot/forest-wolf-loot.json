@@ -1,0 +1,18 @@
+{
+  "id": "forest-wolf-loot",
+  "entries": [
+    {
+      "itemId": "wolf-pelt",
+      "probability": 0.8,
+      "minQuantity": 1,
+      "maxQuantity": 1
+    },
+    {
+      "type": "coin",
+      "itemId": "silver-coin",
+      "probability": 0.6,
+      "minQuantity": 1,
+      "maxQuantity": 3
+    }
+  ]
+}

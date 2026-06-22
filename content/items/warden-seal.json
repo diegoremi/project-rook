@@ -1,0 +1,16 @@
+{
+  "id": "warden-seal",
+  "name": "Warden's Seal",
+  "description": "A wax seal pressed with the mark of the Island Warden.",
+  "category": "QuestItem",
+  "weight": 0,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 0,
+  "sellValue": 0,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

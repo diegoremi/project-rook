@@ -1,0 +1,16 @@
+{
+  "id": "copper-coin",
+  "name": "Copper Coin",
+  "description": "A small copper coin.",
+  "category": "Coin",
+  "weight": 0,
+  "stackable": true,
+  "maxStack": 100,
+  "buyValue": 1,
+  "sellValue": 1,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

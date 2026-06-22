@@ -1,0 +1,16 @@
+{
+  "id": "gold-coin",
+  "name": "Gold Coin",
+  "description": "A gleaming gold coin worth 100 silver.",
+  "category": "Coin",
+  "weight": 0,
+  "stackable": true,
+  "maxStack": 100,
+  "buyValue": 10000,
+  "sellValue": 10000,
+  "equipmentSlot": null,
+  "attack": 0,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0
+}

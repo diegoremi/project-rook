@@ -1,0 +1,13 @@
+{
+  "id": "equipment-merchant",
+  "name": "Bran the Trader",
+  "color": "#e67e22",
+  "greeting": "Looking for equipment? Type 'shop' to see my wares, or 'farewell' to leave.",
+  "keywords": {
+    "help": "Say 'shop' to browse my wares. I buy items at fair prices too.",
+    "shop": "__OPEN_SHOP__",
+    "wares": "I keep swords, shields, tunics, flasks and backpacks in stock. Just say 'shop'.",
+    "farewell": "Come back anytime."
+  },
+  "shopId": "equipment-merchant-shop"
+}

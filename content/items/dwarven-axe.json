@@ -1,0 +1,17 @@
+{
+  "id": "dwarven-axe",
+  "name": "Dwarven Axe",
+  "description": "A sturdy one-handed axe forged in the mountain style.",
+  "category": "Weapon",
+  "weight": 20,
+  "stackable": false,
+  "maxStack": 1,
+  "buyValue": 45,
+  "sellValue": 9,
+  "equipmentSlot": "MainHand",
+  "attack": 9,
+  "defense": 0,
+  "armor": 0,
+  "containerCapacity": 0,
+  "weaponSkill": "Axe"
+}

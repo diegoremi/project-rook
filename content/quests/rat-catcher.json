@@ -1,0 +1,40 @@
+{
+  "id": "rat-catcher",
+  "name": "Rat Catcher",
+  "description": "Brown rats have invaded the harbor storage. Bring back proof.",
+  "giverNpcId": "harbor-keeper",
+  "turnInNpcId": "harbor-keeper",
+  "objectives": [
+    {
+      "id": "collect-tails",
+      "description": "Collect brown rat tails",
+      "type": "CollectItem",
+      "itemId": "rat-tail",
+      "requiredQuantity": 5
+    }
+  ],
+  "rewards": [
+    {
+      "type": "Coin",
+      "quantity": 1,
+      "denomination": "silver"
+    },
+    {
+      "type": "Item",
+      "itemId": "small-health-flask",
+      "quantity": 2
+    },
+    {
+      "type": "Experience",
+      "amount": 30
+    }
+  ],
+  "unlocks": [],
+  "prerequisites": [
+    {
+      "type": "Door",
+      "doorId": "old-cellar-door",
+      "reason": "The Old Cellars are sealed. Clear the Cellar Infestation to open them."
+    }
+  ]
+}

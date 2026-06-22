@@ -1,0 +1,13 @@
+{
+  "id": "banker",
+  "name": "Edda the Banker",
+  "color": "#a78bfa",
+  "greeting": "Welcome to the Havenreach Vault. I can store your valuables safely. Type 'bank' to open your account or 'convert' to consolidate your coins.",
+  "keywords": {
+    "help": "I run the Havenreach Vault. Say 'bank' to open your account, 'convert' to consolidate your coins, or 'farewell' to leave.",
+    "bank": "__BANK__",
+    "convert": "__CONVERT__",
+    "farewell": "May your coin purse stay heavy."
+  },
+  "shopId": null
+}

@@ -1,0 +1,16 @@
+{
+  "id": "troll",
+  "name": "Cave Troll",
+  "level": 6,
+  "maxHealth": 100,
+  "attack": 20,
+  "defense": 6,
+  "attackRange": 1,
+  "attackCooldownMs": 1200,
+  "moveCooldownMs": 600,
+  "detectRange": 5,
+  "chaseRange": 10,
+  "experienceReward": 55,
+  "respawnMs": 8000,
+  "lootTableId": "troll-loot"
+}

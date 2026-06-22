@@ -1,0 +1,20 @@
+{
+  "id": "equipment-merchant-shop",
+  "sells": [
+    "rusty-sword",
+    "steel-dagger",
+    "wooden-shield",
+    "cloth-tunic",
+    "padded-armor",
+    "leather-armor",
+    "leather-helm",
+    "leather-legs",
+    "leather-boots",
+    "iron-helmet",
+    "small-health-flask",
+    "worn-backpack",
+    "sturdy-backpack",
+    "rope",
+    "fish-supper"
+  ]
+}

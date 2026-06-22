@@ -1,0 +1,40 @@
+{
+  "id": "lost-pickaxe",
+  "name": "Lost Pickaxe",
+  "description": "The Mine Foreman lost his pickaxe in the deeper tunnels. Return it.",
+  "giverNpcId": "foreman",
+  "turnInNpcId": "foreman",
+  "objectives": [
+    {
+      "id": "retrieve-pickaxe",
+      "description": "Recover the mine pickaxe",
+      "type": "CollectItem",
+      "itemId": "mine-pickaxe",
+      "requiredQuantity": 1
+    }
+  ],
+  "rewards": [
+    {
+      "type": "Coin",
+      "quantity": 3,
+      "denomination": "silver"
+    },
+    {
+      "type": "Item",
+      "itemId": "dwarven-axe",
+      "quantity": 1
+    },
+    {
+      "type": "Experience",
+      "amount": 200
+    }
+  ],
+  "unlocks": [],
+  "prerequisites": [
+    {
+      "type": "Door",
+      "doorId": "mine-door",
+      "reason": "The mine gate is right here, but the tunnels run deep."
+    }
+  ]
+}

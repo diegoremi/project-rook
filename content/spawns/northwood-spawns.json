@@ -1,0 +1,9 @@
+{
+  "spawns": [
+    { "creatureId": "forest-wolf", "x": 4, "y": 4 },
+    { "creatureId": "forest-wolf", "x": 8, "y": 6 },
+    { "creatureId": "forest-wolf", "x": 12, "y": 4 },
+    { "creatureId": "forest-bear", "x": 6, "y": 8 },
+    { "creatureId": "forest-bear", "x": 11, "y": 7 }
+  ]
+}

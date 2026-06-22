@@ -1,0 +1,45 @@
+{
+  "id": "warden-seal",
+  "name": "The Warden's Seal",
+  "description": "Bring the Island Warden proof of your deeds from each corner of Havenreach.",
+  "giverNpcId": "island-warden",
+  "turnInNpcId": "island-warden",
+  "objectives": [
+    {
+      "id": "collect-troll-tooth",
+      "description": "Bring a troll tooth from the Abandoned Mine",
+      "type": "CollectItem",
+      "itemId": "troll-tooth",
+      "requiredQuantity": 1
+    },
+    {
+      "id": "collect-skeleton-bone",
+      "description": "Bring a skeleton bone from the deeper mine",
+      "type": "CollectItem",
+      "itemId": "skeleton-bone",
+      "requiredQuantity": 3
+    }
+  ],
+  "rewards": [
+    {
+      "type": "Coin",
+      "quantity": 1,
+      "denomination": "gold"
+    },
+    {
+      "type": "Item",
+      "itemId": "warden-letter",
+      "quantity": 1
+    },
+    {
+      "type": "Experience",
+      "amount": 400
+    }
+  ],
+  "unlocks": [
+    {
+      "type": "Door",
+      "doorId": "ruins-door"
+    }
+  ]
+}
