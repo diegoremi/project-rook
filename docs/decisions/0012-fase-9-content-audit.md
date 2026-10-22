@@ -141,5 +141,9 @@ door it itself unlocks.
   known doors/quests, prerequisites have non-empty reason, no
   self-reference, no door unlock cycle, every item source is reachable).
 
-Total: 418 unit tests + 4 integration tests + 47 client tests. Up from
-405 + 4 + 47 before this change.
+At the time of this decision: 418 unit tests + 4 integration tests + 47 client
+tests, up from 405 + 4 + 47 before this change.
+
+Repository verification snapshot (2026-06-22): 471 unit tests + 5 integration
+tests + 121 client tests. These counts include subsequent FASE 9 work,
+including the persisted bank and UI coverage.

@@ -16,7 +16,7 @@ public sealed class MovementHandlerTests
     public void Move_within_cooldown_is_rejected()
     {
         var clock = new FakeClock();
-        var handler = new MovementHandler(clock, TimeSpan.FromMilliseconds(250));
+        var handler = new MovementHandler(clock, TimeSpan.FromMilliseconds(200));
         GameMap map = CreateTestMap();
         DateTimeOffset lastMove = clock.UtcNow;
 
@@ -32,11 +32,11 @@ public sealed class MovementHandlerTests
     public void Move_after_cooldown_expires_succeeds()
     {
         var clock = new FakeClock();
-        var handler = new MovementHandler(clock, TimeSpan.FromMilliseconds(250));
+        var handler = new MovementHandler(clock, TimeSpan.FromMilliseconds(200));
         GameMap map = CreateTestMap();
         DateTimeOffset lastMove = clock.UtcNow;
 
-        clock.Advance(TimeSpan.FromMilliseconds(251));
+        clock.Advance(TimeSpan.FromMilliseconds(201));
 
         MovementResult result = handler.TryMove(map, new Position(1, 1), Direction.East, lastMove);
 
@@ -48,11 +48,11 @@ public sealed class MovementHandlerTests
     public void Move_at_exact_cooldown_boundary_succeeds()
     {
         var clock = new FakeClock();
-        var handler = new MovementHandler(clock, TimeSpan.FromMilliseconds(250));
+        var handler = new MovementHandler(clock, TimeSpan.FromMilliseconds(200));
         GameMap map = CreateTestMap();
         DateTimeOffset lastMove = clock.UtcNow;
 
-        clock.Advance(TimeSpan.FromMilliseconds(250));
+        clock.Advance(TimeSpan.FromMilliseconds(200));
 
         MovementResult result = handler.TryMove(map, new Position(1, 1), Direction.East, lastMove);
 
@@ -63,7 +63,7 @@ public sealed class MovementHandlerTests
     public void First_move_with_no_prior_cooldown_succeeds()
     {
         var clock = new FakeClock();
-        var handler = new MovementHandler(clock, TimeSpan.FromMilliseconds(250));
+        var handler = new MovementHandler(clock, TimeSpan.FromMilliseconds(200));
         GameMap map = CreateTestMap();
 
         MovementResult result = handler.TryMove(map, new Position(1, 1), Direction.East, DateTimeOffset.MinValue);
@@ -76,7 +76,7 @@ public sealed class MovementHandlerTests
     public void Blocked_tile_still_rejected_even_without_cooldown()
     {
         var clock = new FakeClock();
-        var handler = new MovementHandler(clock, TimeSpan.FromMilliseconds(250));
+        var handler = new MovementHandler(clock, TimeSpan.FromMilliseconds(200));
         var solid = new bool[5, 5];
         solid[2, 1] = true;
         var map = new GameMap(5, 5, solid, new Position(1, 1));

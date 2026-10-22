@@ -7,7 +7,10 @@ const HEALTH_BAR_HEIGHT = 4;
 const HEALTH_BAR_OFFSET_Y = -22;
 const NAME_OFFSET_Y = -32;
 const NAME_FONT_SIZE = '10px';
-const MOVE_DURATION_MS = 180;
+const INITIAL_MOVE_DURATION_MS = 180;
+const MIN_MOVE_DURATION_MS = 120;
+const MAX_MOVE_DURATION_MS = 500;
+const MOVE_SETTLE_TIME_MS = 20;
 
 export type CreatureDirection = 'down' | 'left' | 'right' | 'up';
 
@@ -31,6 +34,7 @@ export class CreatureEntity {
   private readonly maxHealth: number;
   private currentHealth: number;
   private activeMove: Phaser.Tweens.Tween | null = null;
+  private lastMoveAt: number | null = null;
 
   constructor(
     scene: Phaser.Scene,
@@ -84,6 +88,12 @@ export class CreatureEntity {
 
   public moveToTile(tileX: number, tileY: number, tileSize: number, _serverDirection: string): void {
     const target = tileCenter(tileX, tileY, tileSize);
+    const now = this.scene.time.now;
+    const elapsed = this.lastMoveAt === null ? null : now - this.lastMoveAt;
+    const duration = elapsed === null
+      ? INITIAL_MOVE_DURATION_MS
+      : Math.min(MAX_MOVE_DURATION_MS, Math.max(MIN_MOVE_DURATION_MS, elapsed - MOVE_SETTLE_TIME_MS));
+    this.lastMoveAt = now;
 
     this.activeMove?.stop();
     this.activeMove?.remove();
@@ -98,7 +108,7 @@ export class CreatureEntity {
       targets: this.container,
       x: target.x,
       y: target.y,
-      duration: MOVE_DURATION_MS,
+      duration,
       ease: 'Linear',
       onUpdate: () => this.updateDepth(tileSize),
       onComplete: () => {

@@ -70,10 +70,12 @@ import { CorpseEntity } from '../entities/corpse';
 import { NpcEntity } from '../entities/npc';
 import { GroundItemEntity } from '../entities/ground-item';
 import { createFloatingDamage } from '../effects/floating-damage';
+import { PredictedTileMovement } from '../movement/predicted-tile-movement';
 import { renderGeometricTileLayer, SOLID_MAP_TILE_IDS } from '../rendering/geometric-map';
 
 const TILE_SIZE = 32;
 const MOVE_COOLDOWN_MS = 200;
+const MOVE_STEP_MS = 200;
 const ATTACK_COOLDOWN_MS = 600;
 
 function serverDirectionToLocal(dir: Direction): 'down' | 'left' | 'right' | 'up' {
@@ -95,6 +97,7 @@ export class GameScene extends Phaser.Scene {
   private entered = false;
   private shouldReenter = false;
   private movePending = false;
+  private movementPrediction: PredictedTileMovement | null = null;
   private lastMoveTime = 0;
   private attackPending = false;
   private lastAttackTime = 0;
@@ -250,9 +253,7 @@ export class GameScene extends Phaser.Scene {
     this.connection = this.game.registry.get('connectionManager') as ConnectionManager;
     this.connection.setGameEvents({
       onPlayerMoved: (event: PlayerMovedEvent) => this.handlePlayerMoved(event),
-      onMoveRejected: () => {
-        this.movePending = false;
-      },
+      onMoveRejected: () => this.handleMoveRejected(),
       onPlayerEntered: (event: PlayerEnteredEvent) => this.handlePlayerEntered(event),
       onPlayerLeft: (event: PlayerLeftEvent) => this.handlePlayerLeft(event),
       onOtherPlayerMoved: (event: OtherPlayerMovedEvent) => this.handleOtherPlayerMoved(event),
@@ -358,10 +359,16 @@ export class GameScene extends Phaser.Scene {
 
     this.playerDirection = serverDirectionToLocal(direction);
     this.player.setDirection(this.playerDirection);
+    const target = this.nextPredictedTile(direction);
+    if (!this.movementPrediction?.begin(target)) {
+      return;
+    }
+
     this.player.setMoving(true);
+    this.player.animateToTile(target.x, target.y, TILE_SIZE, MOVE_STEP_MS);
     this.movePending = true;
     this.lastMoveTime = time;
-    void this.connection.moveRequestedAsync(direction);
+    void this.connection.moveRequestedAsync(direction).catch(() => this.handleMoveRejected());
   }
 
   public get enteredState(): boolean {
@@ -498,6 +505,7 @@ export class GameScene extends Phaser.Scene {
 
       const color = hexStringToNumber(snapshot.self.colorHex);
       this.player = new PlayerEntity(this, snapshot.self.x, snapshot.self.y, TILE_SIZE, color, snapshot.self.displayName);
+      this.movementPrediction = new PredictedTileMovement({ x: snapshot.self.x, y: snapshot.self.y });
       this.cameras.main.startFollow(this.player.gameobject, true, 0.1, 0.1);
 
       for (const nearby of snapshot.nearbyPlayers) {
@@ -538,7 +546,10 @@ export class GameScene extends Phaser.Scene {
 
     this.currentTileX = event.x;
     this.currentTileY = event.y;
-    this.player.moveToTile(event.x, event.y, TILE_SIZE);
+    const reconciliation = this.movementPrediction?.confirm({ x: event.x, y: event.y });
+    if (reconciliation?.kind === 'corrected' || reconciliation === undefined) {
+      this.player.snapToTile(event.x, event.y, TILE_SIZE);
+    }
     this.player.setMoving(false);
     this.updateDebugText();
     this.drawMinimap();
@@ -562,7 +573,25 @@ export class GameScene extends Phaser.Scene {
   private handleOtherPlayerMoved(event: OtherPlayerMovedEvent): void {
     const entity = this.otherPlayers.get(event.playerId);
     if (entity) {
-      entity.moveToTile(event.x, event.y, TILE_SIZE);
+      entity.animateToTile(event.x, event.y, TILE_SIZE, MOVE_STEP_MS);
+    }
+  }
+
+  private handleMoveRejected(): void {
+    this.movePending = false;
+    const position = this.movementPrediction?.reject();
+    if (position && this.player) {
+      this.player.snapToTile(position.x, position.y, TILE_SIZE);
+      this.player.setMoving(false);
+    }
+  }
+
+  private nextPredictedTile(direction: Direction): { x: number; y: number } {
+    switch (direction) {
+      case 'North': return { x: this.currentTileX, y: this.currentTileY - 1 };
+      case 'South': return { x: this.currentTileX, y: this.currentTileY + 1 };
+      case 'East': return { x: this.currentTileX + 1, y: this.currentTileY };
+      case 'West': return { x: this.currentTileX - 1, y: this.currentTileY };
     }
   }
 

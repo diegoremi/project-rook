@@ -8,6 +8,7 @@
 Thumbs.db
 .vscode/
 .idea/
+.vs/
 
 # --- .NET ---
 bin/
@@ -20,6 +21,9 @@ obj/
 project.lock.json
 TestResults/
 *.trx
+coverage/
+**/coverage/
+artifacts/
 
 # --- Node / client ---
 node_modules/
@@ -28,6 +32,9 @@ client/.vite/
 *.log
 npm-debug.log*
 .eslintcache
+
+# --- Local application configuration ---
+server/src/ProjectRook.Api/appsettings.Local.json
 
 # --- Vite / build ---
 dist/

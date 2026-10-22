@@ -5,6 +5,7 @@ import { GeometricPalette } from '../rendering/geometric-palette';
 const BODY_SIZE = 18;
 const NAME_OFFSET_Y = -24;
 const NAME_FONT_SIZE = '11px';
+const DEFAULT_MOVE_DURATION_MS = 200;
 
 export class PlayerEntity {
   private readonly container: Phaser.GameObjects.Container;
@@ -12,6 +13,7 @@ export class PlayerEntity {
   private readonly nameText: Phaser.GameObjects.Text;
   private currentDirection: DirectionName = 'down';
   private _isMoving = false;
+  private activeMove: Phaser.Tweens.Tween | null = null;
 
   constructor(
     scene: Phaser.Scene,
@@ -42,9 +44,42 @@ export class PlayerEntity {
     this.updateDepth(tileSize);
   }
 
-  public moveToTile(tileX: number, tileY: number, tileSize: number): void {
+  public snapToTile(tileX: number, tileY: number, tileSize: number): void {
+    this.activeMove?.stop();
+    this.activeMove?.remove();
+    this.activeMove = null;
     this.container.setPosition(tileX * tileSize + tileSize / 2, tileY * tileSize + tileSize / 2);
     this.updateDepth(tileSize);
+  }
+
+  public animateToTile(
+    tileX: number,
+    tileY: number,
+    tileSize: number,
+    durationMs: number = DEFAULT_MOVE_DURATION_MS,
+  ): void {
+    const targetX = tileX * tileSize + tileSize / 2;
+    const targetY = tileY * tileSize + tileSize / 2;
+
+    if (this.container.x === targetX && this.container.y === targetY) {
+      return;
+    }
+
+    this.activeMove?.stop();
+    this.activeMove?.remove();
+
+    this.activeMove = this.container.scene.tweens.add({
+      targets: this.container,
+      x: targetX,
+      y: targetY,
+      duration: durationMs,
+      ease: 'Linear',
+      onUpdate: () => this.updateDepth(tileSize),
+      onComplete: () => {
+        this.activeMove = null;
+        this.updateDepth(tileSize);
+      },
+    });
   }
 
   public setDirection(direction: DirectionName): void {
@@ -70,6 +105,8 @@ export class PlayerEntity {
   }
 
   public destroy(): void {
+    this.activeMove?.stop();
+    this.activeMove?.remove();
     this.container.destroy();
   }
 

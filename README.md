@@ -151,7 +151,7 @@ after `make docker-up`.
 
 ---
 
-## Manual verification (FASE 9.2)
+## Manual verification (FASE 9.3)
 
 1. Start PostgreSQL: `make docker-up` — it listens on `localhost:5432`.
 2. Start the server: `make server-run` — it listens on `http://localhost:5115`,
@@ -186,10 +186,11 @@ after `make docker-up`.
      reason *"The Old Cellars are sealed. Clear the Cellar
      Infestation to open them."* and the `[Accept]` button is
      disabled.
-   - The same flow holds for the Hunter's `Wolf Hunt` and
-     `Bear Skin` (gated by `mine-door`, always open in
-     development but still explicitly listed) and the Foreman's
-     `Lost Pickaxe`.
+   - The Hunter's `Wolf Hunt` and `Bear Skin`, and the Foreman's
+     `Lost Pickaxe`, explicitly list `mine-door` as a prerequisite. That door
+     starts unlocked, so these quests are available once you reach their
+     respective NPCs. `The Final Passage` remains locked until
+     `The Warden's Seal` is complete.
 8. **Accept a specific quest by id:** in the Harbor Keeper's
    dialog, type `quests`. The dialog replies with the list of
    available quests and their ids. Then type
@@ -200,7 +201,7 @@ after `make docker-up`.
    switches back to **Active**, the new quest appears there, and
    the Available counter drops to `3`. The two locked quests
    stay locked.
-10. **Continue the play-through** as in FASE 9.1:
+10. **Continue the play-through:**
     - Fight Cave Beetles and Wild Boars in the Greenfields for
       5 Beetle Shells; deliver to the Harbor Keeper; the Old
       Cellar door opens.
@@ -224,30 +225,37 @@ after `make docker-up`.
       `The Final Passage` (the Available tab no longer shows it
       as 🔒 once Warden-Seal is done). Turn it in with the Shard
       and the Warden's Letter.
-10. **Skill bar updates:** after several kills, the sword slot
+11. **Skill bar updates:** after several kills, the sword slot
     in the skill bar (`⚔ Lv N`) increments. Each successful
     attack refreshes the progress bar at the bottom of the slot.
-11. **HP orb updates:** take damage (if not in invincible mode)
+12. **HP orb updates:** take damage (if not in invincible mode)
     or watch the orb update when the invincible echo fires
     (the bar stays full but the floating damage number still
     appears above your head).
-12. **Floating buttons track modal state:** click **Quests** to
+13. **Floating buttons track modal state:** click **Quests** to
     open the Quest Log; the button gets a highlighted border
     and tinted background. Click it again (or press `Q`) and
     the panel closes; the highlight clears.
-13. **Door check:** the minimap's door legend dot is gold for
+14. **Door check:** the minimap's door legend dot is gold for
     locked doors and amber for unlocked. Walk to a locked
     door to confirm it is gold; complete the unlock quest to
     confirm it flips to amber.
-14. **Sanctuary and door-bypass checks** still pass as in FASE 9.1.
-15. **Persistence:** disconnect, stop the server, restart it,
+15. **Bank:** walk to the Banker, type `bank`, then click or drag an item
+    between the backpack and vault. Disconnect and reconnect to confirm the
+    bank contents persist.
+16. **Persistence:** disconnect, stop the server, restart it,
     log back in. All progress (XP, level, skills, inventory,
     quest log, equipped gear, letter) is preserved.
-16. **Tutorial:** log in with a brand-new account, dismiss the
+17. **Tutorial:** log in with a brand-new account, dismiss the
     banner once, log out, log back in. The banner shows again
     on the next `EnterWorld`.
+18. **Smooth movement:** hold an arrow key or `W`/`A`/`S`/`D` and confirm the
+    local player travels continuously between tile centers at five tiles per
+    second. Open a second browser session to confirm remote players and
+    creatures interpolate between tiles. Walk into a wall or locked door to
+    confirm the predicted step returns to the last accepted tile.
 
-To wipe progress: `make docker-down && docker volume rm project-rook-opencode-docs_rook_postgres_data && make docker-up`.
+To wipe local progress: `docker compose down -v && make docker-up`.
 
 ---
 
@@ -278,6 +286,10 @@ parameter (the same token returned by login).
   intents and renders snapshots/events (PRD §5.3, AGENTS.md §5.1).
 - **Realtime transport.** SignalR hub at `/gamehub` with automatic reconnect. See
   [`docs/decisions/0001-realtime-transport-signalr.md`](./docs/decisions/0001-realtime-transport-signalr.md).
+- **Movement presentation.** Players travel one server-authoritative orthogonal tile
+  every 200 ms. The local client animates a predicted step immediately and snaps
+  back only when the server rejects it; remote players and creatures interpolate
+  authoritative tile events. Creature movement cooldowns remain content-driven.
 - **Auth.** REST for register/login/character management; opaque session token
   (`sess-{guid}`) stored server-side; PBKDF2-HMAC-SHA256 password hashing
   (100k iterations, 16-byte salt, 32-byte derived key). See
@@ -291,6 +303,9 @@ parameter (the same token returned by login).
   Infrastructure and Contracts projects are added when their phases require them.
 - **Persistence.** PostgreSQL via EF Core 10. Inventory/equipment stored as JSON
   columns (`equipment_json`, `backpack_json`) — see ADR 0005 for why.
+- **Bank.** Each character has a persisted vault accessible from the Banker. It
+  uses the same item-stack model as the backpack and automatically consolidates
+  coin denominations when funds are deposited.
 - **Save strategy.** Save on disconnect, plus a periodic `CharacterSaveService`
   (default 30s) that flushes dirty sessions. The game loop never touches the database.
 - **One session per character.** `SessionStore.IsCharacterActive` rejects a second
