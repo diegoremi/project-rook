@@ -1,5 +1,5 @@
 import { computeDamage } from '../game/combat/CombatSystem';
-import { Dragons, type DragonEvent } from './dragons';
+import { Dragons, dragonStats, hasSight, type Walkable, type DragonEvent } from './dragons';
 import type { Tile } from './motion';
 
 export type { DragonEvent } from './dragons';
@@ -158,6 +158,7 @@ export class Training {
   private readonly dragons?: Dragons;
   private party: ReturnType<typeof createParty>;
   private now = 0;
+  private lastPartyTime = 0;
   private impacts: Impact[] = [];
   private readonly respawns: number[];
   private replyAt = Infinity;
@@ -167,19 +168,24 @@ export class Training {
     targets: readonly Tile[],
     readonly floor: Floor = 'surface',
     previous?: Training,
+    private readonly open: Walkable = () => true,
   ) {
     this.party = previous?.party ?? createParty();
+    this.lastPartyTime = this.party.now;
     this.respawns = targets.map(() => Infinity);
     this.targets = targets.map((tile, i) => {
       const hp = floor === 'cave' ? (i === 0 ? 260 : 440) : i === 0 ? 220 : 140;
       return { tile: { ...tile }, hp, maxHp: hp, respawnMs: 0 };
     });
-    if (floor === 'cave') this.dragons = new Dragons(this.targets, (damage) => this.hurt(damage));
+    if (floor === 'cave')
+      this.dragons = new Dragons(this.targets, (damage) => this.hurt(damage), this.open);
   }
 
   /** Call on entry to an existing floor. Shots and practice counters don't follow the party. */
   public resumeFrom(previous: Training): void {
     this.party = previous.party;
+    this.dragons?.away(this.now, this.party.now - this.lastPartyTime);
+    this.lastPartyTime = this.party.now;
     this.impacts.length = 0;
     this.replyAt = Infinity;
     this.events.length = 0;
@@ -196,20 +202,18 @@ export class Training {
     return this.dragons?.drain() ?? [];
   }
 
-  public restoreCorpse(index: number): void {
-    const target = this.targets[index];
-    if (!this.dragons || !target) return;
-    this.dragons.reset(index);
-    target.hp = 0;
+  public dragonMode(index: number) {
+    return this.dragons?.mode(index);
   }
 
-  public resetDragon(index: number): void {
-    const target = this.targets[index];
-    if (!this.dragons || !target) return;
-    this.dragons.reset(index);
-    target.hp = target.maxHp;
-    // A projectile launched against the previous dragon cannot strike its replacement.
-    for (const shot of this.impacts) shot.victims = shot.victims.filter((i) => i !== index);
+  public hasSight(from: Tile, to: Tile) {
+    return !this.dragons || hasSight(from, to, this.open);
+  }
+
+  public restoreRespawn(index: number, remaining: number) {
+    if (!this.dragons || !this.targets[index] || !Number.isFinite(remaining) || remaining <= 0)
+      return;
+    this.dragons.sleep(index, this.now, Math.min(remaining, dragonStats[index].respawn));
   }
 
   public get selected(): number {
@@ -254,10 +258,13 @@ export class Training {
     const reach = distance(from, aim);
     if (!(reach <= range)) return 'Objetivo fuera de alcance.';
 
-    // Commit cost and cooldown only after a valid cast. Targets stay on fixed tiles.
+    if (!self && !this.hasSight(from, aim)) return 'Objetivo fuera de la vista';
+    // Lock the targets at cast time. A fleeing dragon keeps incoming projectiles.
     const victims = radius
       ? this.targets.flatMap((enemy, i) =>
-          enemy.hp > 0 && distance(aim, enemy.tile) <= radius ? [i] : [],
+          enemy.hp > 0 && distance(aim, enemy.tile) <= radius && this.hasSight(aim, enemy.tile)
+            ? [i]
+            : [],
         )
       : [target];
     if (!victims.length) return 'No hay objetivos cercanos.';
@@ -285,7 +292,7 @@ export class Training {
     return null;
   }
 
-  public update(deltaMs: number, from: Tile): void {
+  public update(deltaMs: number, from: Tile, reserved: Tile | null = null): void {
     const end = this.now + deltaMs;
     if (!(deltaMs > 0) || !Number.isFinite(end)) return;
     // Resolve events in time order, even when a single frame includes several impacts.
@@ -295,12 +302,12 @@ export class Training {
         this.impacts[0]?.at ?? Infinity,
         this.replyAt,
         ...this.respawns,
-        this.dragons?.next(this.now, from) ?? Infinity,
+        this.dragons?.next(this.now) ?? Infinity,
       );
       this.advance(next);
       while (this.impacts.length && this.impacts[0].at <= this.now) this.hit(this.impacts.shift()!);
       if (this.replyAt <= this.now) this.counter(from);
-      this.dragons?.update(this.now, from);
+      this.dragons?.update(this.now, from, reserved);
     }
   }
 
@@ -308,6 +315,7 @@ export class Training {
     const elapsed = until - this.now;
     const before = this.party.now;
     this.party.now += elapsed;
+    this.lastPartyTime = this.party.now;
     const seconds = (start: number) =>
       Math.max(0, Math.floor((this.party.now - start) / 1000)) -
       Math.max(0, Math.floor((before - start) / 1000));
@@ -340,7 +348,7 @@ export class Training {
       enemy.hp -= amount;
       this.events.push({ type: 'hit', id, target, amount });
       if (this.dragons) {
-        if (!enemy.hp) this.dragons.defeat(target);
+        if (!enemy.hp) this.dragons.defeat(target, this.now);
         else if (id === 'ice') this.dragons.freeze(target, this.now, FREEZE_MS);
         continue;
       }

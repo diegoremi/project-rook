@@ -67,7 +67,8 @@ export class TrainingField {
   }
 
   feet(i: number) {
-    return this.figures[i].feet;
+    const { feet, body } = this.figures[i];
+    return { ...feet, body };
   }
 
   hit(i: number) {

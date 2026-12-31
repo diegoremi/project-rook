@@ -1,35 +1,89 @@
-import type { Tile } from './motion';
+import { routeTo, type Tile } from './motion';
 
 export type DragonEvent =
-  | { type: 'breath'; source: number; tiles: Tile[] }
-  | { type: 'burn'; source: number; tiles: Tile[] }
+  | { type: 'breath' | 'burn'; source: number; tiles: Tile[] }
   | { type: 'damage'; source: number; damage: number; absorbed: number }
-  | { type: 'defeat'; source: number };
+  | { type: 'melee' | 'respawn'; source: number }
+  | { type: 'defeat'; source: number; tile: Tile };
 
+export type Walkable = (x: number, y: number) => boolean;
+export type DragonMode = 'patrol' | 'chase' | 'return' | 'dead';
+type Target = { tile: Tile; hp: number; maxHp: number; respawnMs: number };
 type DamageResult = { damage: number; absorbed: number };
 type Warning = { source: number; tiles: Tile[]; remaining: number; duration: number };
 type Fire = { tile: Tile; remaining: number };
 type Dragon = {
-  target: { tile: Tile; hp: number };
+  target: Target;
+  home: Tile;
+  mode: DragonMode;
+  waypoint: number;
+  stepAt: number;
+  clawAt: number;
+  wakeAt: number;
+  frozenUntil: number;
+  lastSeen: Tile;
+  trackUntil: number;
   readyAt: number;
   breath?: { at: number; duration: number; tiles: Tile[] };
 };
 
 const RANGE = 7;
+const SIGHT = 8;
+const LEASH = 10;
 const BURN_INTERVAL = 600;
 const BURN_DURATION = 2800;
-const attacks = [
-  { warning: 950, rest: 2250, damage: 24, spread: 0.38 },
-  { warning: 1200, rest: 3050, damage: 38, spread: 0.52 },
+const THINK_MS = 50;
+export const dragonStats = [
+  {
+    warning: 950,
+    rest: 2250,
+    damage: 24,
+    spread: 0.38,
+    claw: 14,
+    swing: 1550,
+    step: 400,
+    respawn: 20000,
+  },
+  {
+    warning: 1200,
+    rest: 3050,
+    damage: 38,
+    spread: 0.52,
+    claw: 23,
+    swing: 1300,
+    step: 350,
+    respawn: 30000,
+  },
 ];
 
-function inRange(origin: Tile, aim: Tile) {
-  return Math.max(Math.abs(origin.x - aim.x), Math.abs(origin.y - aim.y)) <= RANGE;
+const distance = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+// Follow the ray through cell boundaries. A diagonal gap between two rocks is
+// closed to sight and contact attacks, just as it is to walking.
+export function hasSight(from: Tile, to: Tile, open: Walkable): boolean {
+  const dx = Math.abs(to.x - from.x),
+    dy = Math.abs(to.y - from.y);
+  const sx = Math.sign(to.x - from.x),
+    sy = Math.sign(to.y - from.y);
+  let x = from.x,
+    y = from.y;
+  for (let i = 0, j = 0; i < dx || j < dy; ) {
+    const crossing = (2 * i + 1) * dy - (2 * j + 1) * dx;
+    if (crossing === 0 && (!open(x + sx, y) || !open(x, y + sy))) return false;
+    if (crossing <= 0) {
+      x += sx;
+      i++;
+    }
+    if (crossing >= 0) {
+      y += sy;
+      j++;
+    }
+    if (!open(x, y)) return false;
+  }
+  return true;
 }
 
-// Lock the cone when the wind-up starts. The warning, impact and burning ground all
-// use exactly the same cells, even if the hero changes direction during the cast.
-function cone(origin: Tile, aim: Tile, spread: number): Tile[] {
+function cone(origin: Tile, aim: Tile, spread: number, open: Walkable): Tile[] {
   const dx = aim.x - origin.x;
   const dy = aim.y - origin.y;
   const tiles: Tile[] = [];
@@ -37,29 +91,70 @@ function cone(origin: Tile, aim: Tile, spread: number): Tile[] {
     for (let y = -RANGE; y <= RANGE; y++) {
       const forward = x * dx + y * dy;
       const sideways = Math.abs(x * dy - y * dx);
-      if (forward > 0 && sideways <= spread * forward)
-        tiles.push({ x: origin.x + x, y: origin.y + y });
+      const cell = { x: origin.x + x, y: origin.y + y };
+      if (forward > 0 && sideways <= spread * forward && hasSight(origin, cell, open))
+        tiles.push(cell);
     }
   }
   return tiles.sort((a, b) => (a.x - b.x) * dx + (a.y - b.y) * dy);
 }
 
-function contains(tiles: Tile[], hero: Tile) {
+function contains(tiles: readonly Tile[], hero: Tile) {
   return tiles.some(({ x, y }) => hero.x === x && hero.y === y);
 }
 
-/** Cave deadlines are measured in active time on this floor only. */
+// Offsets from the Tiled markers. The two routes have different rhythms.
+const routes = [
+  [
+    [2, 1],
+    [1, 3],
+    [-2, 2],
+    [-1, -1],
+    [2, -1],
+    [0, 0],
+  ],
+  [
+    [-2, -1],
+    [-3, 2],
+    [0, 3],
+    [2, 1],
+    [1, -2],
+    [0, 0],
+  ],
+];
+
+function resident(target: Target, home: Tile, index: number, now: number): Dragon {
+  return {
+    target,
+    home,
+    mode: 'patrol',
+    waypoint: 0,
+    stepAt: now + 650 + index * 350,
+    readyAt: now,
+    clawAt: now + 500,
+    frozenUntil: 0,
+    wakeAt: Infinity,
+    lastSeen: home,
+    trackUntil: 0,
+  };
+}
+
 export class Dragons {
   private readonly actors: Dragon[];
   private events: DragonEvent[] = [];
-  // Only Magno leaves fire. It expires before his next breath.
+  private thinkAt = 0;
   private fire?: { source: number; tiles: Tile[]; tick: number; until: number };
 
   constructor(
-    targets: { tile: Tile; hp: number }[],
+    targets: Target[],
     private readonly hurt: (damage: number) => DamageResult,
+    private readonly open: Walkable,
   ) {
-    this.actors = targets.map((target) => ({ target, readyAt: 0 }));
+    this.actors = targets.map((t, i) => resident(t, { ...t.tile }, i, 0));
+  }
+
+  mode(index: number) {
+    return this.actors[index].mode;
   }
 
   breaths(now: number): readonly Warning[] {
@@ -69,7 +164,6 @@ export class Dragons {
         : [],
     );
   }
-
   fires(now: number): readonly Fire[] {
     const fire = this.fire;
     return fire ? fire.tiles.map((tile) => ({ tile, remaining: fire.until - now })) : [];
@@ -83,34 +177,176 @@ export class Dragons {
 
   freeze(source: number, now: number, ms: number) {
     const dragon = this.actors[source];
+    dragon.frozenUntil = Math.max(dragon.frozenUntil, now) + ms;
     if (dragon.breath) {
       dragon.breath.at += ms;
       dragon.breath.duration += ms;
     } else dragon.readyAt = Math.max(dragon.readyAt, now) + ms;
   }
 
-  defeat(source: number) {
-    this.actors[source].breath = undefined;
-    this.events.push({ type: 'defeat', source });
+  defeat(source: number, now: number) {
+    const { tile } = this.actors[source].target;
+    this.sleep(source, now, dragonStats[source].respawn);
+    this.events.push({ type: 'defeat', source, tile: { ...tile } });
   }
 
-  reset(source: number) {
-    this.actors[source].readyAt = 0;
-    this.actors[source].breath = undefined;
-    if (this.fire?.source === source) this.fire = undefined;
+  sleep(source: number, now: number, remaining: number) {
+    const dragon = this.actors[source];
+    dragon.breath = undefined;
+    dragon.mode = 'dead';
+    dragon.wakeAt = now + remaining;
+    dragon.target.respawnMs = remaining;
+    dragon.target.hp = 0;
   }
 
-  next(now: number, hero: Tile): number {
-    let at = this.fire ? Math.min(this.fire.tick, this.fire.until) : Infinity;
-    for (const { target, breath, readyAt } of this.actors) {
-      if (!target.hp) continue;
-      if (breath) at = Math.min(at, breath.at);
-      else if (inRange(target.tile, hero)) at = Math.min(at, readyAt);
+  // Respawns keep advancing upstairs, without applying cave damage to town.
+  away(now: number, ms: number) {
+    if (ms <= 0) return;
+    this.fire = undefined;
+    for (const [source, d] of this.actors.entries()) {
+      if (d.mode === 'dead') {
+        d.wakeAt = Math.max(now, d.wakeAt - ms);
+        d.target.respawnMs = d.wakeAt - now;
+        if (d.wakeAt === now) this.spawn(d, source, now, null, null);
+      } else {
+        d.mode = 'return';
+        d.breath = undefined;
+        d.frozenUntil = 0;
+        d.stepAt = now;
+      }
     }
-    return Math.max(now, at);
   }
 
-  update(now: number, hero: Tile) {
+  next(now: number): number {
+    const fire = this.fire ? Math.min(this.fire.tick, this.fire.until) : Infinity;
+    return Math.max(now, Math.min(this.thinkAt, fire, ...this.actors.map((d) => d.wakeAt)));
+  }
+
+  private canEnter(d: Dragon, x: number, y: number) {
+    return (
+      distance(d.home, { x, y }) <= LEASH &&
+      this.open(x, y) &&
+      !this.actors.some(
+        (other) =>
+          other !== d && other.target.hp && other.target.tile.x === x && other.target.tile.y === y,
+      )
+    );
+  }
+
+  private spawn(d: Dragon, source: number, now: number, hero: Tile | null, reserved: Tile | null) {
+    const { home, target } = d;
+    // A player can be standing on the old spawn. Find the nearest clear spot.
+    for (let r = 0; r <= 3; r++) {
+      for (let dx = -r; dx <= r; dx++)
+        for (let dy = -r; dy <= r; dy++) {
+          const tile = { x: home.x + dx, y: home.y + dy };
+          if (
+            distance(tile, home) !== r ||
+            (hero && !distance(tile, hero)) ||
+            (reserved && !distance(tile, reserved))
+          )
+            continue;
+          if (!this.canEnter(d, tile.x, tile.y)) continue;
+          target.hp = target.maxHp;
+          target.tile = tile;
+          target.respawnMs = 0;
+          this.actors[source] = resident(target, home, source, now);
+          this.events.push({ type: 'respawn', source });
+          return;
+        }
+    }
+    d.wakeAt = now + 500;
+  }
+
+  private move(d: Dragon, source: number, now: number, hero: Tile, reserved: Tile | null) {
+    if (now < d.stepAt) return;
+    const { home, target, mode } = d;
+    const route = routes[source];
+    const [dx, dy] = route[d.waypoint];
+    const goal =
+      mode === 'chase' ? d.lastSeen : mode === 'return' ? home : { x: home.x + dx, y: home.y + dy };
+    const path = routeTo(target.tile, goal, (x, y) => this.canEnter(d, x, y));
+    const step = path?.pop();
+    if (!step) {
+      if (mode === 'patrol') d.waypoint = (d.waypoint + 1) % route.length;
+      else if (mode === 'return') d.mode = 'patrol';
+      d.stepAt = now + (mode === 'chase' ? 100 : 550);
+      return;
+    }
+    if (!distance(step, hero) || (reserved && !distance(step, reserved))) {
+      d.stepAt = now + 100;
+      return;
+    }
+    const diagonal = target.tile.x !== step.x && target.tile.y !== step.y;
+    const pace = mode === 'patrol' ? 650 + source * 100 : dragonStats[source].step;
+    target.tile = step;
+    d.stepAt = now + pace + (diagonal ? 150 : 0);
+    d.clawAt = Math.max(d.clawAt, now + 300);
+  }
+
+  private think(d: Dragon, source: number, now: number, hero: Tile, reserved: Tile | null) {
+    const { target, home } = d;
+    if (now < d.frozenUntil) return;
+    const stats = dragonStats[source];
+    const range = distance(target.tile, hero);
+    const local = distance(home, hero) <= LEASH;
+    const visible =
+      local &&
+      range <= (d.mode === 'chase' ? LEASH : SIGHT) &&
+      hasSight(target.tile, hero, this.open);
+    if (visible) {
+      if (d.mode !== 'chase') {
+        d.stepAt = now + 200;
+        d.clawAt = now + 400;
+      }
+      d.mode = 'chase';
+      d.lastSeen = { ...hero };
+      d.trackUntil = now + 2400;
+    } else if (d.mode === 'chase' && (!local || now >= d.trackUntil)) {
+      d.mode = 'return';
+      d.stepAt = now;
+    }
+
+    // The monster plants its feet to cast. The locked cone stays dodgeable.
+    if (d.breath) {
+      if (now < d.breath.at) return;
+      const { tiles } = d.breath;
+      d.breath = undefined;
+      d.readyAt = now + stats.rest;
+      d.stepAt = now + 250;
+      d.clawAt = Math.max(d.clawAt, now + 600);
+      this.events.push({ type: 'breath', source, tiles });
+      if (contains(tiles, hero))
+        this.events.push({ type: 'damage', source, ...this.hurt(stats.damage) });
+      if (source === 1)
+        this.fire = { source, tiles, tick: now + BURN_INTERVAL, until: now + BURN_DURATION };
+      return;
+    }
+    if (visible && range > 0 && range <= RANGE && now >= d.readyAt) {
+      // Flames stop at solid terrain and never reach the safe stair landing.
+      const tiles = cone(
+        target.tile,
+        hero,
+        stats.spread,
+        (x, y) => distance(home, { x, y }) <= LEASH && this.open(x, y),
+      );
+      d.breath = { at: now + stats.warning, duration: stats.warning, tiles };
+      return;
+    }
+    if (visible && range <= 1) {
+      if (range === 1 && now >= d.clawAt) {
+        d.clawAt = now + stats.swing;
+        this.events.push(
+          { type: 'melee', source },
+          { type: 'damage', source, ...this.hurt(stats.claw) },
+        );
+      }
+      return;
+    }
+    this.move(d, source, now, hero, reserved);
+  }
+
+  update(now: number, hero: Tile, reserved: Tile | null) {
     const fire = this.fire;
     if (fire && now >= fire.until) this.fire = undefined;
     else if (fire && now >= fire.tick) {
@@ -120,24 +356,13 @@ export class Dragons {
         this.events.push({ type: 'damage', source: fire.source, ...this.hurt(8) });
       }
     }
-    this.actors.forEach((dragon, source) => {
-      const { target, breath, readyAt } = dragon;
-      if (!target.hp) return;
-      const { warning, rest, damage, spread } = attacks[source];
-      if (!breath) {
-        if (now < readyAt || !inRange(target.tile, hero)) return;
-        const tiles = cone(target.tile, hero, spread);
-        dragon.breath = { at: now + warning, duration: warning, tiles };
-      } else if (now >= breath.at) {
-        const { tiles } = breath;
-        dragon.breath = undefined;
-        dragon.readyAt = now + rest;
-        this.events.push({ type: 'breath', source, tiles });
-        if (contains(tiles, hero))
-          this.events.push({ type: 'damage', source, ...this.hurt(damage) });
-        if (source === 1)
-          this.fire = { source, tiles, tick: now + BURN_INTERVAL, until: now + BURN_DURATION };
-      }
+    const think = now >= this.thinkAt;
+    if (think) this.thinkAt = now + THINK_MS;
+    this.actors.forEach((d, source) => {
+      if (!d.target.hp) {
+        d.target.respawnMs = Math.max(0, d.wakeAt - now);
+        if (now >= d.wakeAt) this.spawn(d, source, now, hero, reserved);
+      } else if (think) this.think(d, source, now, hero, reserved);
     });
   }
 }

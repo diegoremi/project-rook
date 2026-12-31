@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Loot, move, takeAll, type Item, type Pack } from '../src/explore/loot';
 import { Bags } from '../src/explore/bags';
+import { lairs } from '../src/explore/havenreach';
 
 const total = (pack: Pack, id: Item) =>
   pack.reduce((n, item) => n + (item?.id === id ? item.count : 0), 0);
@@ -110,19 +111,88 @@ describe('Dragon loot', () => {
     },
   );
 
-  it('adds repeated kills to unclaimed loot without overwriting it', () => {
+  it('gives every kill its own location, loot and harvest charges across reloads', () => {
     const loot = new Loot();
-    for (let i = 0; i < 15; i++) loot.drop(1, () => 0);
-    const body = loot.bodies[1]!;
-    expect(body.items.length).toBeGreaterThan(8);
-    expect(total(body.items, 'gold')).toBe(1800);
-    expect(total(body.items, 'pouch')).toBe(15);
-    expect(body.skin).toBe(15);
-    expect(body.carve).toBe(15);
-    for (let i = 0; i < 15; i++) expect(loot.harvest(1, 0, 'skin')).toBeNull();
-    expect(loot.harvest(1, 0, 'skin')).toBeTruthy();
-    expect(total(body.items, 'redScales')).toBe(75);
+    const tile = { x: 34, y: 16 };
+    const first = loot.drop(1, () => 0, tile);
+    expect(loot.harvest(first, 0, 'skin')).toBeNull();
+    tile.y++;
+    const second = loot.drop(1, () => 0.99, tile);
+    expect(second).not.toBe(first);
+    const resumed = new Loot(loot.serialize());
+    expect(resumed.corpses).toEqual([
+      { id: first, source: 1, tile: { x: 34, y: 16 } },
+      { id: second, source: 1, tile: { x: 34, y: 17 } },
+    ]);
+    expect(resumed.harvest(first, 0, 'skin')).toBeTruthy();
+    expect(resumed.harvest(second, 0, 'skin')).toBeNull();
+    expect(resumed.harvest(second, 0, 'carve')).toBeNull();
+    expect(total(resumed.bodies[first].items, 'gold')).toBe(120);
+    expect(total(resumed.bodies[first].items, 'ham')).toBe(0);
+    expect(total(resumed.bodies[second].items, 'gold')).toBe(200);
+    expect(total(resumed.bodies[second].items, 'ham')).toBe(4);
+    expect(total(resumed.bodies[second].items, 'redScales')).toBe(5);
+    expect(total(resumed.bodies[second].items, 'pouch')).toBe(0);
+    takeAll(resumed.bodies[second].items, resumed.packs[0]);
+    expect(resumed.hasCorpse(first)).toBe(true);
+    expect(resumed.looted(second)).toBe(true);
+    expect(resumed.corpses.map((c) => c.id)).toEqual([first]);
+  });
+
+  it('keeps stacked corpses on the same tile independent even after many respawns', () => {
+    const loot = new Loot();
+    const ids = Array.from({ length: 15 }, () => loot.drop(1, () => 0));
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) {
+      expect(loot.harvest(id, 0, 'skin')).toBeNull();
+      expect(loot.harvest(id, 0, 'skin')).toBeTruthy();
+    }
+    const sum = (item: Item) => ids.reduce((n, id) => n + total(loot.bodies[id].items, item), 0);
+    expect(sum('gold')).toBe(1800);
+    expect(sum('pouch')).toBe(15);
+    expect(sum('redScales')).toBe(75);
     expect(new Loot(loot.serialize()).serialize()).toEqual(loot.serialize());
+  });
+
+  it('loads old lair containers without changing remaining tools, gold or first-kill history', () => {
+    const packs = new Loot().packs;
+    packs[2][2]!.inside![1] = { id: 'ruby', count: 3 };
+    const items: Pack = Array(8).fill(null);
+    items[1] = { id: 'gold', count: 593 };
+    const bodies = [
+      { items: Array(8).fill(null), skin: 0, carve: 0 },
+      { items, skin: 2, carve: 1 },
+    ];
+    const loaded = new Loot(JSON.stringify({ packs, bodies }));
+    expect(loaded.packs).toEqual(packs);
+    expect(loaded.corpses).toEqual([{ id: 1, source: 1, tile: lairs[1] }]);
+    const loot = new Loot(loaded.serialize());
+    expect(loot.looted(0)).toBe(true);
+    expect(loot.bodies[1].items).toEqual(items);
+    expect(loot.harvest(1, 0, 'skin')).toBeNull();
+    expect(loot.harvest(1, 1, 'skin')).toBeNull();
+    expect(loot.harvest(1, 0, 'skin')).toBeTruthy();
+    expect(total(loot.bodies[1].items, 'redHide')).toBe(4);
+    expect(loot.bodies[1].carve).toBe(1);
+    const next = loot.drop(1, () => 0.99);
+    expect(total(loot.bodies[next].items, 'pouch')).toBe(0);
+    expect(total(loot.bodies[1].items, 'gold')).toBe(593);
+  });
+
+  it('removes spent containers from saves while retaining unique IDs and first Magno reward history', () => {
+    const loot = new Loot();
+    const id = loot.drop(1, () => 0.99);
+    loot.harvest(id, 2, 'carve');
+    loot.harvest(id, 2, 'skin');
+    takeAll(loot.bodies[id].items, loot.packs[2]);
+    const restored = new Loot(loot.serialize());
+    expect(Object.keys(restored.bodies)).toHaveLength(0);
+    expect(restored.looted(id)).toBe(true);
+    expect(total(restored.packs[2], 'pouch')).toBe(2);
+    const next = restored.drop(1, () => 0.99);
+    expect(next).toBeGreaterThan(id);
+    expect(total(restored.bodies[next].items, 'pouch')).toBe(0);
+    expect(restored.harvest(id, 2, 'carve')).toBeTruthy();
   });
 
   it('rejects malformed or overfilled nested saves', () => {
@@ -199,6 +269,33 @@ describe('Bags panel', () => {
     expect(bags.opened).toBe(false);
     bags.toggle();
     expect(pack(3).title).toContain('Monedas de oro');
+  });
+
+  it('keeps the open corpse distinct from the next kill and restores both positions', () => {
+    const first = bags.searching!;
+    click('skin');
+    const second = bags.drop(0, { x: 13, y: 15 });
+    expect(bags.searching).toBe(first);
+    expect(button('[data-act="skin"]').disabled).toBe(true);
+    bags.dispose();
+    bags = new Bags(() => {});
+    expect(bags.corpses).toEqual([
+      { id: first, source: 0, tile: lairs[0] },
+      { id: second, source: 0, tile: { x: 13, y: 15 } },
+    ]);
+    bags.openCorpse(second);
+    expect(button('[data-side="loot"]').getAttribute('aria-label')).toBe('Dragón');
+    expect(button('[data-act="skin"]').disabled).toBe(false);
+    click('skin');
+    click('carve');
+    click('take');
+    expect(pack(5).title).toContain('Escamas de dragón · 3');
+    expect(pack(7).title).toContain('Jamón de dragón · 2');
+    expect(bags.corpses.map((c) => c.id)).toEqual([first]);
+    bags.openCorpse(first);
+    expect(body(0).title).toContain('57');
+    expect(button('[data-act="skin"]').disabled).toBe(true);
+    expect(button('[data-act="carve"]').disabled).toBe(false);
   });
 
   it('accepts an internal drag only once and ignores drops from other windows', () => {

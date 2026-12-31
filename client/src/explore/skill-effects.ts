@@ -1,3 +1,5 @@
+import { Frost, type Aim } from './frost';
+import { spellFlight, spellImpact } from './sorcery';
 import type Phaser from 'phaser';
 import { FREEZE_MS, type SkillId, type TrainingEvent } from './training';
 
@@ -59,31 +61,24 @@ function arrow(g: Ink, x: number, y: number, angle: number, tint: Tint) {
   g.restore();
 }
 
-function missile(g: Ink, from: Point, to: Point, id: SkillId, t: number) {
+function arrowFlight(g: Ink, from: Point, to: Point, t: number) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const arc = Math.min(42, Math.hypot(dx, dy) * 0.21);
-  const tint = palette[id];
+  const tint = palette.arrow;
   // Sample the same parabola backwards for a continuous tail, even on slow frames.
   for (let i = 9; i >= 0; i--) {
     const u = t - i * 0.035;
     if (u < 0) continue;
     const x = from.x + u * dx;
     const y = from.y + u * dy - 4 * arc * u * (1 - u);
-    const radius = (10 - i) * (id === 'arrow' ? 0.4 : 0.9);
+    const radius = (10 - i) * 0.4;
     g.fillStyle(tint[0], 0.24).fillCircle(x, y, radius * 1.6);
     pixel(g, x, y, radius, tint[1], 1 - i * 0.09);
     if (i > 0) {
       if (i % 2) pixel(g, x + 5 * sin(i * 8), y - i, 3, tint[1]);
-    } else if (id === 'arrow') {
-      arrow(g, x, y, Math.atan2(dy - 4 * arc * (1 - 2 * u), dx), tint);
     } else {
-      star(g, x, y, 9, tint);
-      if (id === 'arcane') {
-        for (const sign of [-1, 1]) {
-          star(g, x + sign * 13 * cos(t * 10), y + sign * 10 * sin(t * 10), 4, tint);
-        }
-      }
+      arrow(g, x, y, Math.atan2(dy - 4 * arc * (1 - 2 * u), dx), tint);
     }
   }
 }
@@ -129,7 +124,7 @@ function swing(g: Ink, { x, y }: Point, to: Point, t: number, whirl: boolean) {
   star(g, x + reach * cos(end), y + reach * sin(end), 6, tint);
 }
 
-function burst(g: Ink, { x, y }: Point, tint: Tint, t: number, ice = false) {
+function burst(g: Ink, { x, y }: Point, tint: Tint, t: number) {
   const a = 1 - t;
   const radius = 5 + 23 * (1 - a * a);
   g.fillStyle(tint[0], 0.26 * a).fillCircle(x, y, radius);
@@ -140,12 +135,7 @@ function burst(g: Ink, { x, y }: Point, tint: Tint, t: number, ice = false) {
     const r = radius * (0.85 + (i % 3) * 0.21);
     const px = x + cos(angle) * r;
     const py = y + sin(angle) * r;
-    if (ice && i % 2 === 0) {
-      g.lineStyle(2, tint[1], a).lineBetween(x, y, px, py);
-      star(g, px, py, 5, tint, a);
-    } else {
-      pixel(g, px, py + 9 * t * t, 2 + 4 * a, i % 2 ? white : tint[1], a);
-    }
+    pixel(g, px, py + 9 * t * t, 2 + 4 * a, i % 2 ? white : tint[1], a);
   }
 }
 
@@ -156,18 +146,6 @@ function restore(g: Ink, { x, y }: Point, t: number, tint: Tint) {
     const px = x + (i % 2 ? 1 : -1) * (12 + ((7 * i) % 16));
     const py = y - ((i * 19) % 30) - 38 * t;
     star(g, px, py, i % 3 === 0 ? 7 : 4, tint, a);
-  }
-}
-
-function frost(g: Ink, { x, y }: Point, strength: number) {
-  g.fillStyle(palette.ice[0], strength * 0.35).fillEllipse(x, y - 3, 50, 13);
-  for (let i = -3; i <= 3; i++) {
-    const base = x + i * 6;
-    const tip = base + i * 1.6;
-    const top = y - (i % 2 ? 21 : 13);
-    g.fillStyle(palette.ice[0], strength * 0.83).fillTriangle(base - 5, y, base + 5, y, tip, top);
-    g.fillStyle(palette.ice[1], strength).fillTriangle(base - 4, y - 1, base, y - 4, tip, top);
-    pixel(g, tip, top + 1, 2, white, strength);
   }
 }
 
@@ -191,6 +169,7 @@ function bubble(g: Ink, x: number, y: number, shield: NonNullable<Shield>, phase
 export class SkillEffects {
   private readonly aura: Ink;
   private readonly ink: Ink;
+  private readonly frost: Frost;
   private readonly effects: Effect[] = [];
   private phase = 0;
   private shield: Shield = null;
@@ -199,9 +178,11 @@ export class SkillEffects {
     private readonly scene: Phaser.Scene,
     private readonly reduced: boolean,
     private readonly depth: number,
+    private readonly feet: (index: number) => Aim,
   ) {
     this.aura = scene.add.graphics().setDepth(depth);
     this.ink = scene.add.graphics().setDepth(depth + 1);
+    this.frost = new Frost(scene, depth + 0.5);
   }
 
   public incoming({ x, y }: Point, damage: number, absorbed: number) {
@@ -212,13 +193,21 @@ export class SkillEffects {
     if (damage) this.label(x, y - (absorbed ? 92 : 73), '−' + damage, '#ff907c');
   }
 
-  public play(event: TrainingEvent, origin: Point, target: Point): void {
+  public play(event: TrainingEvent, origin: Point): void {
     const g = this.ink;
     const hero = { x: origin.x, y: origin.y - 25 };
-    const enemy = {
-      x: target.x,
-      y: target.y - ('target' in event && event.target === 0 ? 26 : 16),
+    const index = 'target' in event ? event.target : -1;
+    const aim = () => this.feet(index);
+    const target = index >= 0 ? aim() : origin;
+    const center = () => {
+      if (index < 0) return hero;
+      const { x, y, body } = aim();
+      return {
+        x,
+        y: y - body.displayHeight * (body.displayHeight > 80 || index === 0 ? 0.43 : 0.25),
+      };
     };
+    const enemy = center();
     switch (event.type) {
       case 'cast': {
         const { id, delay } = event;
@@ -233,39 +222,32 @@ export class SkillEffects {
             swing(g, hero, enemy, t, id === 'whirl');
           } else if (id === 'rain') {
             area(g, target, t, true);
-          } else if (id === 'light') {
-            const { x, y } = enemy;
-            g.fillStyle(tint[1], 0.32).fillRect(x - 9, y - 88, 18, 100 * t);
-            g.fillStyle(white, 0.85).fillRect(x - 3, y - 88, 6, 88 * t);
-            star(g, x, y - 88 + t * 88, 14, tint);
+          } else if (id === 'light' || id === 'arcane' || id === 'fire') {
+            spellFlight(g, hero, center(), id, t);
+          } else if (id === 'ice') {
+            this.frost.flight(g, hero, center(), t);
           } else if (event.target < 0) {
             restore(g, origin, t, tint);
           } else {
-            missile(g, hero, enemy, id, t);
+            arrowFlight(g, hero, center(), t);
           }
         });
         break;
       }
       case 'hit': {
-        const tint = palette[event.id];
-        if (event.id === 'ice') {
-          this.animate(FREEZE_MS, (t) => frost(g, target, Math.min(1, 6 * (1 - t))));
+        const { id } = event;
+        if (id === 'ice') {
+          const ice = this.frost.freeze(aim, this.reduced);
+          this.animate(FREEZE_MS, ice.draw, ice.dispose);
+        } else if (id === 'fire' || id === 'arcane' || id === 'light') {
+          this.animate(680, (t) => spellImpact(g, center(), id, this.reduced ? 0.33 : t));
+        } else {
+          this.animate(360, (t) => burst(g, enemy, palette[id], this.reduced ? 0.4 : t));
         }
-        this.animate(event.id === 'ice' ? 680 : 360, (t) => {
-          burst(g, enemy, tint, this.reduced ? 0.4 : t, event.id === 'ice');
-          if (event.id === 'fire' && !this.reduced) {
-            for (let i = 0; i < 8; i++) {
-              const h = (14 + ((i * 7) % 21)) * (1 - t);
-              const x = enemy.x + (i - 3.5) * 5;
-              const y = enemy.y + 10 - 24 * t;
-              g.fillStyle(tint[0], 1 - t).fillTriangle(x - 5, y, x + 5, y, x + 4, y - h);
-              pixel(g, x, y, 6, tint[1], 1 - t);
-            }
-          }
-        });
+        const height = aim().body.displayHeight;
         this.label(
           target.x,
-          target.y - (event.target === 0 ? 84 : 40),
+          target.y - (height > 80 ? height * 0.64 : event.target === 0 ? 84 : 40),
           `−${event.amount}`,
           '#ffef92',
         );
@@ -301,6 +283,7 @@ export class SkillEffects {
   public update(x: number, y: number, shield: Shield, deltaMs: number): void {
     this.aura.clear();
     this.ink.clear();
+    this.frost.beginFrame();
     this.shield = shield;
     if (!this.reduced) this.phase += deltaMs / 850;
     if (shield) bubble(this.aura, x, y - 25, shield, this.phase);
@@ -321,6 +304,7 @@ export class SkillEffects {
     for (const effect of this.effects) effect.dispose?.();
     this.effects.length = 0;
     this.ink.clear();
+    this.frost.beginFrame();
     this.aura.clear();
     this.shield = null;
   }

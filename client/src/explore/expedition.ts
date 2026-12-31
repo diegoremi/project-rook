@@ -1,10 +1,24 @@
 import { cavern, lairs, practice, surface } from './havenreach';
 import { Motion, type Tile } from './motion';
 import { Encounter } from './encounter';
+import type { CorpseMarker } from './loot';
 
 function floor(world: typeof surface, targets: Tile[]) {
-  const motion = new Motion(world.spawn, (x, y) => world.terrain.canStandAt(x, y));
-  const encounter = new Encounter(motion, targets, world === cavern ? 'cave' : 'surface');
+  const open = (x: number, y: number) => world.terrain.canStandAt(x, y);
+  // Tiled marks the lairs, not permanent obstacles. Only a live actor blocks a tile.
+  const occupants: { tile: Tile; hp: number }[] = [];
+  const motion = new Motion(
+    world.spawn,
+    (x, y) => open(x, y) && !occupants.some((t) => t.hp && t.tile.x === x && t.tile.y === y),
+  );
+  const encounter = new Encounter(
+    motion,
+    targets,
+    world === cavern ? 'cave' : 'surface',
+    undefined,
+    open,
+  );
+  if (world === cavern) occupants.push(...encounter.battle.targets);
   return { world, motion, encounter };
 }
 
@@ -18,7 +32,9 @@ export class Expedition {
   );
   private caves = floor(cavern, lairs);
   active = this.town;
-  private pendingBody: number | null = null;
+  private pendingBody: CorpseMarker | null = null;
+
+  constructor(private readonly bodies: () => readonly CorpseMarker[] = () => []) {}
 
   get below() {
     return this.active === this.caves;
@@ -37,7 +53,6 @@ export class Expedition {
 
   atStairs() {
     const { motion, world } = this.active;
-    // Routes to another destination may cross the stair tile on the way.
     return !motion.target && distance(motion.tile, world.stair) === 0;
   }
 
@@ -49,37 +64,54 @@ export class Expedition {
     this.active.motion.reset(this.active.world.spawn);
   }
 
-  restoreCorpse(index: number) {
-    this.caves.encounter.battle.restoreCorpse(index);
+  restoreRespawn(source: number, ms: number) {
+    this.caves.encounter.battle.restoreRespawn(source, ms);
   }
 
-  withinReach(index: number) {
-    const target = this.active.encounter.battle.targets[index];
-    return this.below && target?.hp === 0 && distance(this.active.motion.tile, target.tile) <= 2;
+  closestBody(source: number) {
+    const hero = this.active.motion.tile;
+    let closest: CorpseMarker | undefined;
+    for (const body of this.bodies()) {
+      if (
+        body.source === source &&
+        (!closest || distance(body.tile, hero) <= distance(closest.tile, hero))
+      )
+        closest = body;
+    }
+    return closest;
   }
 
-  approachBody(index: number) {
-    const { encounter, motion } = this.active;
-    const target = encounter.battle.targets[index];
-    if (!this.below || target?.hp !== 0) return false;
+  withinReach(id: number) {
+    const body = this.bodies().find((b) => b.id === id);
+    return !!body && this.below && distance(this.active.motion.tile, body.tile) <= 2;
+  }
+
+  approachBody(id: number) {
+    const body = this.bodies().find((b) => b.id === id);
+    if (!this.below || !body) return false;
     this.cancel();
-    const { x, y } = target.tile;
+    const { motion } = this.active;
+    const { x, y } = body.tile;
     const spots: Tile[] = [];
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) spots.push({ x: x + i, y: y + j });
     const cost = (p: Tile) => Math.hypot(p.x - motion.tile.x, p.y - motion.tile.y);
     spots.sort((a, b) => cost(a) - cost(b));
     if (!spots.some((p) => motion.goTo(p.x, p.y))) return false;
-    this.pendingBody = index;
+    this.pendingBody = body;
     return true;
   }
 
   arrive() {
     const { motion } = this.active;
-    if (this.pendingBody === null || motion.target || motion.moving) return null;
-    const index = this.pendingBody;
+    if (!this.pendingBody || motion.target || motion.moving) return null;
+    const body = this.pendingBody;
     this.pendingBody = null;
-    if (!this.withinReach(index)) return null;
-    motion.face(lairs[index]);
-    return index;
+    if (!this.withinReach(body.id)) {
+      // A newly moving creature may have interrupted the original route.
+      if (this.bodies().some((b) => b.id === body.id)) this.approachBody(body.id);
+      return null;
+    }
+    motion.face(body.tile);
+    return body.id;
   }
 }

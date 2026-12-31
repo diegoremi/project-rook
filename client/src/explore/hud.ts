@@ -127,18 +127,20 @@ export class Hud {
       this.backpack.setAttribute('aria-expanded', String(opened));
   }
 
-  public route(index: number, alive: boolean, empty: boolean) {
-    const label = alive ? (index ? 'Magno' : 'Dragón') : empty ? 'Invocar' : 'Botín';
+  public route(index: number, remaining: number, loot: boolean) {
+    const seconds = Math.ceil(remaining / 1000);
+    const label = seconds ? (loot ? 'Botín · ' : '') + seconds + ' s' : index ? 'Magno' : 'Dragón';
     const button = this.sides[index];
     const span = button.querySelector('span')!;
-    if (span.textContent !== label) span.textContent = label;
-    const title =
-      (alive ? 'Atacar al ' : empty ? 'Volver a invocar al ' : 'Abrir el botín del ') +
-      (index ? 'dragón magno' : 'dragón');
-    if (button.title !== title) {
-      button.title = title;
-      button.setAttribute('aria-label', title);
-    }
+    if (span.textContent === label && button.hasAttribute('aria-label')) return;
+    span.textContent = label;
+    const name = index ? 'dragón magno' : 'dragón';
+    button.disabled = seconds > 0 && !loot;
+    const title = seconds
+      ? (loot ? 'Abrir el botín del ' + name + '. ' : '') + 'Reaparición en ' + seconds + ' s'
+      : 'Atacar al ' + name;
+    button.title = title;
+    button.setAttribute('aria-label', title);
   }
 
   public get paused(): boolean {

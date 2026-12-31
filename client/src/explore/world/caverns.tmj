@@ -2603,12 +2603,6 @@
                  "height":32,
                  "id":3,
                  "name":"Dragon",
-                 "properties":[
-                        {
-                         "name":"blocked",
-                         "type":"bool",
-                         "value":true
-                        }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
@@ -2620,12 +2614,6 @@
                  "height":32,
                  "id":4,
                  "name":"Magno",
-                 "properties":[
-                        {
-                         "name":"blocked",
-                         "type":"bool",
-                         "value":true
-                        }],
                  "rotation":0,
                  "type":"",
                  "visible":true,

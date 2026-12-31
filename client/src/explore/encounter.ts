@@ -1,3 +1,4 @@
+import type { Walkable } from './dragons';
 import type { Motion, Tile } from './motion';
 import { Training, type Floor } from './training';
 
@@ -14,8 +15,9 @@ export class Encounter {
     targets: readonly Tile[],
     floor: Floor = 'surface',
     previous?: Training,
+    walkable?: Walkable,
   ) {
-    this.battle = new Training(targets, floor, previous);
+    this.battle = new Training(targets, floor, previous, walkable);
   }
 
   select(index: number) {
@@ -68,16 +70,34 @@ export class Encounter {
 
   private approach(): string | null {
     const { battle, motion, pending, target } = this;
-    if (pending === null || motion.moving || motion.target) return null;
-    this.pending = null;
+    if (pending === null) return null;
+    if (battle.floor === 'surface' && (motion.moving || motion.target)) return null;
     const enemy = battle.targets[target];
-    if (!enemy.hp) return this.unavailable();
+    if (!enemy.hp) {
+      this.cancel();
+      return this.unavailable();
+    }
     const range = battle.skills[pending].range;
-    if (distance(motion.tile, enemy.tile) <= range) {
+    const canHit = (cell: Tile) => {
+      const gap = distance(cell, enemy.tile);
+      return gap > 0 && gap <= range && battle.hasSight(cell, enemy.tile);
+    };
+    // A closing dragon can put us in range well before the original destination.
+    // Keep the step already in progress and trim only the path after it.
+    const from = motion.nextTile ?? motion.tile;
+    if (canHit(from)) {
+      if (motion.moving) {
+        if (motion.target && distance(motion.target, from)) motion.goTo(from.x, from.y);
+        return null;
+      }
+      this.cancel();
       const feedback = battle.cast(pending, motion.tile, target);
       if (!feedback) motion.face(enemy.tile);
       return feedback;
     }
+    // The destination is still suitable. Motion checks the next step for new
+    // obstacles and clears its goal if blocked, prompting a fresh route here.
+    if (motion.target && canHit(motion.target)) return null;
     // If the closest edge is blocked, try another open tile. A frontal melee position
     // is particularly useful for hitting a whole row of practice targets at once.
     const candidates: Tile[] = [];
@@ -90,21 +110,19 @@ export class Encounter {
       }
     }
     const score = (cell: Tile) =>
-      Math.hypot(motion.tile.x - cell.x, motion.tile.y - cell.y) +
+      Math.hypot(from.x - cell.x, from.y - cell.y) +
       (range === 1 && cell.x !== enemy.tile.x && cell.y !== enemy.tile.y ? 1 : 0);
     candidates.sort((a, b) => score(a) - score(b));
     for (const p of candidates) {
-      if (motion.goTo(p.x, p.y)) {
-        this.pending = pending;
-        return null;
-      }
+      if (canHit(p) && motion.goTo(p.x, p.y)) return null;
     }
+    this.cancel();
     return 'No hay camino hasta el objetivo';
   }
 
   update(ms: number): string | null {
     this.motion.update(ms);
-    this.battle.update(ms, this.motion.tile);
+    this.battle.update(ms, this.motion.tile, this.motion.nextTile);
     return this.approach();
   }
 }

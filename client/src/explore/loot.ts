@@ -1,3 +1,6 @@
+import { lairs } from './havenreach';
+import type { Tile } from './motion';
+
 // Frames in the 4 × 4 item atlas. A container owns its contents, even when moved.
 export const goods = {
   pack: { name: 'Mochila', frame: 0, max: 1, size: 16 },
@@ -22,14 +25,24 @@ export type Item = keyof typeof goods;
 export type Knife = 'skin' | 'carve';
 export type Stack = { id: Item; count: number; inside?: Pack };
 export type Pack = (Stack | null)[];
-interface Corpse {
+export type CorpseMarker = Readonly<{ id: number; source: number; tile: Tile }>;
+interface Contents {
   items: Pack;
   skin: number;
   carve: number;
 }
+interface Corpse extends Contents {
+  source: number;
+  tile: Tile;
+}
 interface Save {
   packs: Pack[];
-  bodies: (Corpse | null)[];
+  bodies: Record<number, Corpse>;
+  next: number[];
+}
+interface LegacySave {
+  packs: Pack[];
+  bodies: (Contents | null)[];
 }
 
 function empty(size: number): Pack {
@@ -112,7 +125,7 @@ export function takeAll(from: Pack, to: Pack): number {
   return moved;
 }
 
-// The corpse can grow by full rows when another dragon dies before it is emptied.
+// Harvesting still works after players put other items in the corpse.
 function deposit(body: Corpse, ...drops: Stack[]) {
   const incoming: Pack = drops;
   takeAll(incoming, body.items);
@@ -139,29 +152,73 @@ function validPack(pack: unknown, size: number): pack is Pack {
   );
 }
 
+function validContents(b: Contents): boolean {
+  return (
+    Number.isSafeInteger(b?.skin) &&
+    b.skin >= 0 &&
+    Number.isSafeInteger(b.carve) &&
+    b.carve >= 0 &&
+    b.items?.length >= 8 &&
+    b.items.length % 4 === 0 &&
+    validPack(b.items, b.items.length)
+  );
+}
+
+function pending(body: Corpse) {
+  return body.skin > 0 || body.carve > 0 || body.items.some(Boolean);
+}
+
+// Original saves kept one shared container per lair, sometimes with multiple
+// harvest charges. Keep their IDs, contents and "first kill" history intact.
+function migrate({ packs, bodies }: LegacySave): Save | undefined {
+  if (!Array.isArray(bodies) || bodies.length !== lairs.length) return;
+  const next = [0, 1];
+  const migrated: Save = { packs, bodies: {}, next };
+  for (const [source, body] of bodies.entries()) {
+    if (body === null) continue;
+    if (!validContents(body)) return;
+    migrated.bodies[source] = { ...body, source, tile: lairs[source] };
+    next[source] += lairs.length;
+  }
+  return migrated;
+}
+
 function read(saved: string | null): Save | undefined {
   if (!saved) return;
   try {
-    const state: Save = JSON.parse(saved);
+    const state: Save | LegacySave = JSON.parse(saved);
     if (
-      Array.isArray(state?.packs) &&
-      state.packs.length === 4 &&
-      state.packs.every((p) => validPack(p, goods.pack.size)) &&
-      Array.isArray(state.bodies) &&
-      state.bodies.length === 2 &&
-      state.bodies.every(
-        (b) =>
-          b === null ||
-          (Number.isSafeInteger(b.skin) &&
-            b.skin >= 0 &&
-            Number.isSafeInteger(b.carve) &&
-            b.carve >= 0 &&
-            b.items?.length >= 8 &&
-            b.items.length % 4 === 0 &&
-            validPack(b.items, b.items.length)),
-      )
+      !Array.isArray(state?.packs) ||
+      state.packs.length !== 4 ||
+      !state.packs.every((p) => validPack(p, goods.pack.size))
     )
-      return state;
+      return;
+    if (!('next' in state)) return migrate(state);
+    const { bodies, next } = state;
+    if (
+      !Array.isArray(next) ||
+      next.length !== lairs.length ||
+      !next.every((n, i) => Number.isSafeInteger(n) && n >= i && n % lairs.length === i) ||
+      !bodies ||
+      typeof bodies !== 'object' ||
+      Array.isArray(bodies)
+    )
+      return;
+    for (const [key, body] of Object.entries(bodies)) {
+      const id = Number(key);
+      if (
+        !Number.isSafeInteger(id) ||
+        id < 0 ||
+        String(id) !== key ||
+        !validContents(body) ||
+        body.source !== id % lairs.length ||
+        id >= next[body.source] ||
+        !Number.isSafeInteger(body.tile?.x) ||
+        !Number.isSafeInteger(body.tile?.y)
+      )
+        return;
+    }
+    return state;
   } catch {
     // Invalid or truncated browser data must not prevent the game from launching.
   }
@@ -169,32 +226,54 @@ function read(saved: string | null): Save | undefined {
 
 export class Loot {
   readonly packs: Pack[];
-  readonly bodies: (Corpse | null)[];
+  readonly bodies: Record<number, Corpse>;
+  private readonly next: number[];
 
   constructor(saved: string | null = null) {
     const state = read(saved);
     this.packs = state?.packs ?? Array.from({ length: 4 }, starter);
-    this.bodies = state?.bodies ?? [null, null];
+    this.bodies = state?.bodies ?? {};
+    this.next = state?.next ?? [0, 1];
+  }
+
+  get corpses(): readonly CorpseMarker[] {
+    return Object.entries(this.bodies).flatMap(([key, body]) =>
+      pending(body) ? [{ id: Number(key), source: body.source, tile: body.tile }] : [],
+    );
   }
 
   serialize(): string {
-    return JSON.stringify({ packs: this.packs, bodies: this.bodies });
+    const bodies = Object.fromEntries(
+      Object.entries(this.bodies).filter(([, body]) => pending(body)),
+    );
+    return JSON.stringify({ packs: this.packs, bodies, next: this.next });
   }
 
-  hasCorpse(index: number): boolean {
-    const body = this.bodies[index];
-    return !!body && (body.skin > 0 || body.carve > 0 || body.items.some(Boolean));
+  hasCorpse(id: number): boolean {
+    return !!this.bodies[id] && pending(this.bodies[id]);
   }
 
-  drop(index: number, roll = Math.random): void {
-    if (index !== 0 && index !== 1) return;
-    const first = !this.bodies[index];
-    const body = this.bodies[index] ?? { items: empty(8), skin: 0, carve: 0 };
-    if (!this.hasCorpse(index)) body.items = empty(8);
-    this.bodies[index] = body;
-    body.skin++;
-    body.carve++;
-    const magno = index === 1;
+  looted(id: number): boolean {
+    return (
+      Number.isSafeInteger(id) &&
+      id >= 0 &&
+      id < this.next[id % lairs.length] &&
+      !this.hasCorpse(id)
+    );
+  }
+
+  drop(source: number, roll = Math.random, tile: Tile = lairs[source]): number {
+    if (source !== 0 && source !== 1) throw new RangeError('Invalid dragon');
+    // Use even and odd sequences so a looted ID cannot point at a new kill.
+    const id = this.next[source];
+    const first = id === source;
+    this.next[source] += lairs.length;
+    for (const key of Object.keys(this.bodies)) {
+      if (!this.hasCorpse(Number(key))) delete this.bodies[Number(key)];
+    }
+    const body: Corpse = { source, tile: { ...tile }, items: empty(8), skin: 1, carve: 1 };
+    this.bodies[id] = body;
+    const magno = source === 1;
     const gold = (magno ? 120 : 38) + Math.floor(roll() * (magno ? 81 : 38));
     deposit(body, stack('gold', gold), stack('fang', magno ? 3 : 1));
     if (magno) {
@@ -207,16 +286,17 @@ export class Loot {
         deposit(body, pouch);
       }
     } else if (roll() < 0.25) deposit(body, stack('sapphire'));
+    return id;
   }
 
-  harvest(index: number, hero: number, tool: Knife): string | null {
-    const body = this.bodies[index];
+  harvest(id: number, hero: number, tool: Knife): string | null {
+    const body = this.bodies[id];
     if (!body?.[tool]) return 'Ya usaste ese cuchillo en este cuerpo.';
     if (!this.packs[hero] || !owns(this.packs[hero], tool))
       return 'Necesitas el ' + goods[tool].name.toLowerCase() + '.';
     body[tool]--;
-    if (tool === 'carve') deposit(body, stack('ham', index === 1 ? 4 : 2));
-    else if (index === 1) deposit(body, stack('redScales', 5), stack('redHide', 2));
+    if (tool === 'carve') deposit(body, stack('ham', body.source === 1 ? 4 : 2));
+    else if (body.source === 1) deposit(body, stack('redScales', 5), stack('redHide', 2));
     else deposit(body, stack('scales', 3), stack('hide'));
     return null;
   }

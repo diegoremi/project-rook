@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Encounter } from '../src/explore/encounter';
 import { practice, spawn, terrain } from '../src/explore/havenreach';
 import { Motion } from '../src/explore/motion';
@@ -72,5 +72,104 @@ describe('Havenreach practice field', () => {
       { type: 'cast', id: 'arrow', target: 1 },
       { type: 'hit', id: 'arrow', target: 1 },
     ]);
+  });
+});
+
+describe('Approaching moving dragons', () => {
+  function cave() {
+    const walls = new Set<string>();
+    const open = (x: number, y: number) =>
+      x >= 0 && y >= 0 && x < 18 && y < 12 && !walls.has(x + ',' + y);
+    const motion = new Motion({ x: 2, y: 5 }, open);
+    const encounter = new Encounter(
+      motion,
+      [
+        { x: 1, y: 3 },
+        { x: 12, y: 5 },
+      ],
+      'cave',
+      undefined,
+      open,
+    );
+    const { battle } = encounter;
+    // Script patrol steps independently of the dragon's decision timer.
+    const simulation = vi.spyOn(battle, 'update').mockImplementation(() => {});
+    return { encounter, battle, simulation, motion, enemy: battle.targets[1], walls };
+  }
+
+  it('finishes only the reserved step, then shoots the selected approaching dragon exactly once', () => {
+    const { encounter, battle, simulation, motion, enemy } = cave();
+    encounter.select(3);
+    expect(encounter.request(0, 1)).toBeNull();
+    expect(motion.target).toEqual({ x: 6, y: 5 });
+    encounter.update(100);
+    expect(simulation).toHaveBeenLastCalledWith(100, { x: 2, y: 5 }, { x: 3, y: 5 });
+    enemy.tile = { x: 9, y: 5 };
+    encounter.update(20);
+    expect(motion.target).toEqual({ x: 3, y: 5 });
+    expect(motion.progress).toBeCloseTo(0.6);
+    expect(battle.drain()).toEqual([]);
+    encounter.update(120);
+    encounter.update(800);
+    expect(motion.tile).toEqual({ x: 3, y: 5 });
+    expect(motion.target).toBeNull();
+    expect(motion.moving).toBe(false);
+    expect(battle.drain()).toMatchObject([{ type: 'cast', target: 1, id: 'arrow' }]);
+  });
+
+  it('reroutes when a dragon sidesteps, without resetting a valid route each frame', () => {
+    const { encounter, battle, motion, enemy } = cave();
+    const go = vi.spyOn(motion, 'goTo');
+    encounter.request(0, 1);
+    expect(motion.target).toEqual({ x: 11, y: 5 });
+    encounter.update(100);
+    enemy.tile = { x: 9, y: 8 };
+    for (let frame = 0; frame < 5; frame++) encounter.update(10);
+    expect(go).toHaveBeenCalledTimes(2);
+    expect(motion.progress).toBeCloseTo(0.75);
+    expect(motion.target).not.toEqual({ x: 11, y: 5 });
+    encounter.update(2500);
+    expect(Math.max(Math.abs(motion.tile.x - 9), Math.abs(motion.tile.y - 8))).toBe(1);
+    expect(battle.drain()).toMatchObject([{ type: 'cast', id: 'slash', target: 1 }]);
+  });
+
+  it('finds another path if a step becomes blocked after planning', () => {
+    const { encounter, battle, motion, walls } = cave();
+    encounter.request(0, 1);
+    encounter.update(100);
+    walls.add('4,5');
+    encounter.update(101);
+    expect(motion.tile).toEqual({ x: 3, y: 5 });
+    expect(motion.target).not.toBeNull();
+    for (let frame = 0; frame < 40 && motion.target; frame++) {
+      encounter.update(100);
+      expect(motion.tile).not.toEqual({ x: 4, y: 5 });
+    }
+    expect(battle.drain()).toMatchObject([{ type: 'cast', id: 'slash', target: 1 }]);
+  });
+
+  it('repositions for an unobstructed shot even if the target is already in range', () => {
+    const { encounter, battle, motion, walls, enemy } = cave();
+    enemy.tile = { x: 7, y: 5 };
+    walls.add('4,5');
+    encounter.select(3);
+    expect(encounter.request(0, 1)).toBeNull();
+    expect(battle.drain()).toEqual([]);
+    expect(motion.target).not.toBeNull();
+    encounter.update(2000);
+    expect(battle.hasSight(motion.tile, enemy.tile)).toBe(true);
+    expect(battle.drain()).toMatchObject([{ type: 'cast', id: 'arrow', target: 1 }]);
+  });
+
+  it('cancels the remaining route if the selected dragon dies before arrival', () => {
+    const { encounter, battle, motion, enemy } = cave();
+    encounter.request(0, 1);
+    encounter.update(100);
+    enemy.hp = 0;
+    expect(encounter.update(10)).toMatch(/caído/);
+    expect(motion.target).toBeNull();
+    encounter.update(1000);
+    expect(motion.tile).toEqual({ x: 3, y: 5 });
+    expect(battle.drain()).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 import { Loot, goods, move, takeAll, type Item, type Knife, type Pack, type Stack } from './loot';
+import type { Tile } from './motion';
 import './bags.css';
 
 const KEY = 'project-rook.explore.loot.v1';
@@ -28,6 +29,7 @@ function loadLoot() {
 
 export class Bags {
   private readonly loot = loadLoot();
+  private markers = this.loot.corpses;
   private readonly root = document.createElement('div');
   private readonly events = new AbortController();
   private hero = 0;
@@ -112,16 +114,16 @@ export class Bags {
     return this.corpse === null ? null : this.loot.bodies[this.corpse];
   }
 
-  hasCorpse(index: number) {
-    return this.loot.hasCorpse(index);
+  get corpses() {
+    return this.markers;
   }
 
-  looted(index: number) {
-    return !!this.loot.bodies[index] && !this.hasCorpse(index);
+  hasCorpse(id: number) {
+    return this.loot.hasCorpse(id);
   }
 
-  canRespawn(index: number) {
-    return !this.hasCorpse(index);
+  looted(id: number) {
+    return this.loot.looted(id);
   }
 
   select(index: number) {
@@ -132,15 +134,17 @@ export class Bags {
     this.resetMode();
   }
 
-  drop(index: number) {
-    this.loot.drop(index);
-    this.save();
+  drop(source: number, tile?: Tile): number {
+    const id = this.loot.drop(source, Math.random, tile);
+    if (this.corpse !== null && !this.body) this.leaveCorpse();
+    this.save(false);
+    return id;
   }
 
-  openCorpse(index: number) {
-    if (!this.loot.bodies[index]) return;
+  openCorpse(id: number) {
+    if (!this.hasCorpse(id)) return;
     if (!this.opened) this.path = [this.loot.packs[this.hero]];
-    this.corpse = index;
+    this.corpse = id;
     this.folded = { pack: false, loot: false };
     this.resetMode();
   }
@@ -175,14 +179,15 @@ export class Bags {
     this.render();
   }
 
-  private save() {
+  private save(refresh = true) {
+    this.markers = this.loot.corpses;
     try {
       localStorage.setItem(KEY, this.loot.serialize());
     } catch {
       if (!this.warned) this.notify('Tu navegador solo conservará el botín durante esta partida.');
       this.warned = true;
     }
-    this.resetMode();
+    if (refresh) this.resetMode();
   }
 
   private side(element: Element): Pack | undefined {
@@ -355,7 +360,8 @@ export class Bags {
     const body = side === 'loot';
     const hidden = this.folded[side];
     const nested = !body && this.path.length > 1;
-    const title = body ? (this.corpse ? 'Dragón magno' : 'Dragón') : nested ? 'Bolsa' : 'Mochila';
+    const magno = this.body?.source === 1;
+    const title = body ? (magno ? 'Dragón magno' : 'Dragón') : nested ? 'Bolsa' : 'Mochila';
     const used = pack.filter(Boolean).length;
     const meta = body
       ? 'Botín'
@@ -366,7 +372,7 @@ export class Bags {
         pack.length;
     const left = nested
       ? command('back', 'Volver al contenedor anterior', 'M10 3L5 8l5 5')
-      : icon(body ? (this.corpse ? 'redScales' : 'scales') : 'pack');
+      : icon(body ? (magno ? 'redScales' : 'scales') : 'pack');
     return `<aside data-side="${side}" class="bag-window plaque" aria-label="${title}">
       <div class="bag-head">
         ${left}<div>${title}<small>${meta}</small></div>

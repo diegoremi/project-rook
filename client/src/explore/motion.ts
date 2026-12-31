@@ -45,7 +45,7 @@ function key(tile: Tile): string {
 }
 
 /** A* on the bounded collision map. Store the result backwards for constant-time pop. */
-function routeTo(start: Tile, goal: Tile, walkable: Walkable): Tile[] | null {
+export function routeTo(start: Tile, goal: Tile, walkable: Walkable): Tile[] | null {
   const open = new Map<string, Visit>();
   const best = new Map<string, number>();
   open.set(key(start), {
@@ -124,6 +124,10 @@ export class Motion {
     if (!this.step) return this.current;
     const t = this.progress;
     return { x: this.current.x + t * this.direction.x, y: this.current.y + t * this.direction.y };
+  }
+
+  public get nextTile(): Tile | null {
+    return this.step?.to ?? null;
   }
 
   public get moving(): boolean {

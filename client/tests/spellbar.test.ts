@@ -49,10 +49,14 @@ describe('Combat controls', () => {
     expect(backpack).toHaveBeenCalledOnce();
     document.querySelector<HTMLButtonElement>('#east')!.click();
     expect(dragon).toHaveBeenCalledWith(1);
-    hud.route(1, false, false);
-    expect(document.querySelector('#east')?.textContent).toBe('Botín');
-    hud.route(1, false, true);
-    expect(document.querySelector('#east')?.textContent).toBe('Invocar');
+    hud.route(1, 29950, true);
+    expect(document.querySelector('#east')?.textContent).toBe('Botín · 30 s');
+    hud.route(1, 4100, false);
+    expect(document.querySelector('#east')?.textContent).toBe('5 s');
+    expect(document.querySelector<HTMLButtonElement>('#east')!.disabled).toBe(true);
+    hud.route(1, 0, false);
+    expect(document.querySelector('#east')?.textContent).toBe('Magno');
+    expect(document.querySelector<HTMLButtonElement>('#east')!.disabled).toBe(false);
   });
   it('maps clicks and keys to the displayed abilities and does not cast on key repeat', () => {
     const buttons = () =>

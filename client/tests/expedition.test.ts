@@ -62,8 +62,8 @@ describe('Havenreach and the dragon caverns', () => {
   });
 
   it.each([0, 1])('walks into range and opens dragon %i after combat and on return', (index) => {
-    const game = new Expedition();
     const bags = new Bags(() => {});
+    const game = new Expedition(() => bags.corpses);
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     onTestFinished(() => {
       bags.dispose();
@@ -82,13 +82,15 @@ describe('Havenreach and the dragon caverns', () => {
       encounter.update(battle.skills[0].cooldown);
     }
     const defeats = battle.drainDragonEvents().filter((event) => event.type === 'defeat');
-    expect(defeats).toEqual([{ type: 'defeat', source: index }]);
-    bags.drop(defeats[0].source);
+    const location = battle.targets[index].tile;
+    expect(defeats).toEqual([{ type: 'defeat', source: index, tile: location }]);
+    expect(location).not.toEqual(lairs[index]);
+    const id = bags.drop(index, location);
+    expect(id).toBe(index);
 
     function openBody() {
-      expect(game.withinReach(index)).toBe(false);
       expect(game.approachBody(index)).toBe(true);
-      expect(game.arrive()).toBeNull();
+      if (game.active.motion.target) expect(game.arrive()).toBeNull();
       finishRoute(game);
       expect(game.withinReach(index)).toBe(true);
       const body = game.arrive();
@@ -102,13 +104,16 @@ describe('Havenreach and the dragon caverns', () => {
     takeStairs(game);
     expect(game.withinReach(index)).toBe(false);
     expect(game.approachBody(index)).toBe(false);
+    game.active.encounter.update(31000);
     takeStairs(game);
+    expect(battle.targets[index].hp).toBe(battle.targets[index].maxHp);
+    expect(bags.corpses[0].tile).toEqual(location);
     openBody();
   });
 
   it('forgets a cancelled search even if the player later walks to the same spot', () => {
-    const game = new Expedition();
-    game.restoreCorpse(1);
+    const game = new Expedition(() => [{ id: 1, source: 1, tile: lairs[1] }]);
+    game.restoreRespawn(1, 30000);
     takeStairs(game);
     const { motion, encounter } = game.active;
     expect(game.approachBody(1)).toBe(true);
