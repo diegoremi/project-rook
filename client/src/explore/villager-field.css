@@ -1,0 +1,79 @@
+.villager-label,
+#villager-caption {
+  position: fixed;
+  color: #ffe7a6;
+  background: linear-gradient(#321f18f5, #140f13f5);
+  border: 1px solid #c08947;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px #150905cc;
+  text-shadow: 0 1px 2px #000;
+}
+.villager-label {
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font:
+    bold clamp(12px, 1.1vw, 15px) Georgia,
+    serif;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.villager-label::before {
+  content: '';
+  width: 12px;
+  height: 11px;
+  background: #efc47b;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 75%,
+    52% 75%,
+    22% 100%,
+    22% 75%,
+    0 75%,
+    0 0,
+    12% 14%,
+    12% 61%,
+    87% 61%,
+    87% 14%,
+    12% 14%
+  );
+}
+.villager-label:is(:hover, :focus-visible) {
+  color: #fff5d9;
+  border-color: #ffdf86;
+  box-shadow: 0 0 8px #ffc765;
+}
+#villager-caption {
+  top: 5%;
+  z-index: 1;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(90vw, 350px);
+  padding: 6px 10px;
+  font:
+    bold 14px/1.35 Georgia,
+    serif;
+  text-align: center;
+  pointer-events: none;
+}
+@media (max-width: 720px) and (min-height: 501px) {
+  #villager-caption {
+    top: 168px;
+    width: max-content;
+    font-size: 13px;
+  }
+}
+@media (max-height: 500px) {
+  .villager-label {
+    padding: 2px 4px;
+    gap: 3px;
+  }
+  #villager-caption {
+    top: 5px;
+    max-width: 45vw;
+    font-size: 12px;
+  }
+}

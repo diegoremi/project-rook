@@ -1,6 +1,7 @@
 import type { Command, Frame } from './duo';
 import type { CommsEvent, CommsRequest } from './comms';
 import type { Action } from './inventory-actions';
+import type { VillagerEvent, VillagerRequest } from './villagers';
 
 export type Seat = 0 | 1;
 export type Join = {
@@ -13,6 +14,8 @@ export type Join = {
 export type ClientMessage =
   | Join
   | CommsRequest
+  | { type: 'npc-ready' }
+  | VillagerRequest
   | { type: 'command'; command: Command }
   | { type: 'inventory'; revision: number; action: Action }
   | { type: 'pong' };
@@ -21,7 +24,14 @@ type Snapshot = { inventory: string; revision: number };
 export type RoomError = 'full' | 'invalid' | 'expired' | 'replaced' | 'unavailable' | 'slow';
 export type ServerMessage =
   | CommsEvent
-  | ({ type: 'welcome'; seat: Seat; invite?: string; voiceAvailable?: boolean } & Snapshot)
+  | VillagerEvent
+  | ({
+      type: 'welcome';
+      seat: Seat;
+      invite?: string;
+      voiceAvailable?: boolean;
+      npcs?: boolean;
+    } & Snapshot)
   | { type: 'frame'; frame: Frame }
   | ({ type: 'inventory'; result?: 'ok' | 'invalid' | 'conflict' } & Snapshot)
   | { type: 'ping' }

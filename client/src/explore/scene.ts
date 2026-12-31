@@ -21,6 +21,8 @@ import atlasUrl from './art/heroes.png';
 import pointerUrl from './art/pointer.svg?no-inline';
 import { surface, cavern, practice, lairs } from './havenreach';
 
+import { VillagerField } from './villager-field';
+import villagersUrl from './art/villagers.png';
 import { Communications } from './communications';
 import { Hud } from './hud';
 import { HERO_FRAME, heroImage } from './frames';
@@ -78,6 +80,7 @@ export class Exploration extends Phaser.Scene {
   private readonly pose = new HeroPose();
   private hud!: Hud;
   private comms?: Communications;
+  private villagers!: VillagerField;
   private panel!: DuoPanel;
   private companion!: Companion;
   private frame?: Frame;
@@ -102,6 +105,10 @@ export class Exploration extends Phaser.Scene {
       frameHeight: STAIR_FRAME,
     });
     this.load.spritesheet('heroes', atlasUrl, { frameWidth: HERO_FRAME, frameHeight: HERO_FRAME });
+    this.load.spritesheet('villagers', villagersUrl, {
+      frameWidth: HERO_FRAME,
+      frameHeight: HERO_FRAME,
+    });
     this.load.svg('pointer', pointerUrl);
   }
 
@@ -110,6 +117,7 @@ export class Exploration extends Phaser.Scene {
     if (
       ![
         'heroes',
+        'villagers',
         'ground-gear',
         'ground-loot',
         'pointer',
@@ -140,6 +148,16 @@ export class Exploration extends Phaser.Scene {
       { follow, auto, support: () => this.focusSupport('ally') },
       this.duo.online,
     );
+    this.villagers = new VillagerField(
+      this.duo,
+      this.expedition,
+      () => {
+        this.hud.stop();
+        this.bags.close();
+      },
+      (message) => this.bar.notify(message),
+      this.reduced,
+    );
     if (this.duo.comms) this.comms = new Communications(this.duo.comms, () => this.hud.stop());
     this.hud = new Hud(this.motion, {
       follow,
@@ -147,6 +165,7 @@ export class Exploration extends Phaser.Scene {
       steer: this.duo.active
         ? (x, y) => {
             if (x || y) {
+              this.villagers.cancel();
               this.pendingGround = undefined;
               this.expedition.cancel();
             }
@@ -165,6 +184,7 @@ export class Exploration extends Phaser.Scene {
         this.bar.update(0, this.encounter.target, this.encounter.supportTarget);
       },
       cancel: () => {
+        this.villagers.cancel();
         this.duo.send({ type: 'stop' });
         this.pendingGround = undefined;
         this.expedition.cancel();
@@ -173,18 +193,34 @@ export class Exploration extends Phaser.Scene {
         this.fit();
         if (!this.hud.paused) this.bar.notify('Zoom ' + this.hud.zoom + ' %');
       },
+      talk: () => this.villagers.visit(),
       stairs: () => this.goStairs(),
       backpack: () => this.bags.toggle(),
       dragon: (i) => this.dragon(i),
     });
     this.mountFloor();
     this.scale.on('resize', this.fit, this);
+    // Mobile orientationchange can refresh Phaser with the old bounds before
+    // the dialog and viewport finish resizing. Follow the final layout.
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(([entry]) => {
+            const { width, height } = entry.contentRect;
+            const size = this.scale.gameSize;
+            if (width && height && (size.width !== width || size.height !== height)) {
+              this.scale.setParentSize(width, height);
+            }
+          })
+        : undefined;
+    observer?.observe(this.game.canvas.parentElement!);
     this.input.on('pointerdown', this.walkTo, this);
     this.events.once('shutdown', () => {
+      observer?.disconnect();
       this.scale.off('resize', this.fit, this);
       this.input.off('pointerdown', this.walkTo, this);
       this.comms?.dispose();
       this.hud.dispose();
+      this.villagers.dispose();
       this.panel.dispose();
       this.duo.close();
       this.ground.dispose();
@@ -213,6 +249,7 @@ export class Exploration extends Phaser.Scene {
       (message) => this.bar.notify(message),
     );
     this.ground.sync(this.store.loot.ground);
+    if (!this.expedition.below) this.villagers.mount(this);
     this.stair = new Stairway(this, this.world.stair, TILE, this.expedition.below);
     this.remains = this.expedition.below ? new Remains(this, this.height + 4) : undefined;
     this.field = this.expedition.below
@@ -247,6 +284,7 @@ export class Exploration extends Phaser.Scene {
     this.ground.dispose();
     this.bags.close();
     this.effects.clear();
+    this.villagers.unmount();
     for (const obj of this.children.getChildren().slice()) obj.destroy();
     this.expedition.changeFloor();
     this.mountFloor();
@@ -388,6 +426,8 @@ export class Exploration extends Phaser.Scene {
       return;
     }
     if (this.hud.selected === 1 && this.companion.pick(point)) return this.focusSupport('ally');
+    const npc = this.villagers.pick(point);
+    if (npc) return this.villagers.visit(npc);
     if (this.stair.pick(point)) return this.goStairs();
     const picked = this.field.pick(point);
     const loot = this.remains?.pick(point, picked !== -1) ?? -1;
@@ -575,7 +615,7 @@ export class Exploration extends Phaser.Scene {
     this.hud.update(tile);
     const camera = this.cameras.main;
     let focusX = x;
-    const focusY = y - 25 - (camera.height < 560 ? 45 : 0);
+    const focusY = y - (camera.height < 560 ? (this.expedition.below ? 70 : 10) : 25);
     // On narrow screens pan toward the combat target without changing scale.
     if (this.expedition.below && camera.width / camera.zoom < 650) {
       for (const [i, enemy] of battle.targets.entries()) {
@@ -585,6 +625,7 @@ export class Exploration extends Phaser.Scene {
       }
     }
     camera.centerOn(focusX, focusY);
+    this.villagers.render(camera, time, ally ? otherFeet : undefined);
     this.comms?.render(camera, origin, ally ? otherFeet : undefined);
     // On the world edges the camera stops. Move the HUD clear of the avatar.
     const distanceTop = (y - 55) * camera.zoom;

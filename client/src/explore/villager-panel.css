@@ -1,0 +1,189 @@
+#villager-panel {
+  --accent: #ffcf78;
+  --glow: #924226;
+  position: fixed;
+  inset: auto 0 max(4vh, env(safe-area-inset-bottom)) 0;
+  margin: auto;
+  width: min(460px, 100vw - 2 * var(--gap));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--gap));
+  padding: 0;
+  border: 0;
+  color: var(--paper);
+  background: none;
+  filter: drop-shadow(0 5px 8px #100906cc);
+  overscroll-behavior: contain;
+  scrollbar-color: #b98749 #171116;
+}
+#villager-panel::backdrop {
+  background: linear-gradient(#08040a2b, #0e060c66);
+}
+#villager-panel[data-speaker='maren'] {
+  --accent: #9cebd6;
+  --glow: #186a5c;
+}
+#villager-panel[data-speaker='guardian'] {
+  --accent: #b2d9ff;
+  --glow: #285080;
+}
+#villager-panel .plaque {
+  padding: 18px;
+  background: linear-gradient(#2c2023, #191620 46%, #100e15);
+}
+.villager-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.villager-identity {
+  flex: 1;
+  min-width: 0;
+  padding-left: 5px;
+  color: var(--accent);
+  font:
+    600 13px/1.2 system-ui,
+    sans-serif;
+}
+#villager-name {
+  margin: 0 0 2px;
+  color: var(--gold);
+  font:
+    bold 24px/1 Georgia,
+    serif;
+  text-shadow: 0 2px 1px #000;
+}
+.villager-bust {
+  position: relative;
+  width: 60px;
+  aspect-ratio: 1;
+  border: 2px solid #c29657;
+  border-radius: 50%;
+  background: radial-gradient(circle at center bottom, var(--glow) 12%, #0d090b 88%);
+  box-shadow:
+    0 0 0 2px #110b0a,
+    0 0 0 3px #876345;
+  overflow: hidden;
+}
+.villager-bust::before {
+  content: '';
+  position: absolute;
+  width: 450%;
+  height: 450%;
+  top: calc(-6% - 150% * var(--villager-row));
+  left: -25%;
+  background: url('./art/villagers.png') no-repeat center / 100% 100%;
+  image-rendering: pixelated;
+}
+#villager-panel button {
+  min-height: 42px;
+  border: 1px solid #775137;
+  border-radius: 5px;
+  background: linear-gradient(#392a29, #20171c);
+  box-shadow:
+    inset 0 1px #fff1b61a,
+    0 2px 2px #08040c99;
+  color: var(--gold);
+}
+#villager-panel .villager-heading button {
+  width: 38px;
+  min-height: 38px;
+  color: var(--paper);
+  display: grid;
+  place-items: center;
+}
+#villager-panel button:is(:hover, :focus-visible):enabled {
+  color: #ffedae;
+  border-color: #ffcf77;
+  background: linear-gradient(#68412c, #3d2421);
+  outline-offset: -2px;
+}
+#villager-panel button:active:enabled {
+  transform: translateY(1px);
+}
+#villager-panel svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#villager-panel button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#villager-mute[aria-pressed='false'] .villager-cross,
+#villager-mute[aria-pressed='true'] .villager-wave {
+  display: none;
+}
+#villager-line {
+  margin: 14px 0 12px;
+  padding: 10px 1px 0;
+  border-top: 1px solid #805937;
+  font:
+    16px/1.4 system-ui,
+    sans-serif;
+  min-height: calc(2.8em + 11px);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.villager-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.villager-choices button {
+  padding: 5px 8px;
+  font-weight: bold;
+}
+#villager-panel #villager-bye:not(:hover, :focus-visible) {
+  color: #ddcec0;
+  background: #211b23;
+  border-color: #57423d;
+}
+@media (max-height: 500px) and (min-width: 540px) {
+  #villager-panel {
+    inset: 0 max(var(--gap), env(safe-area-inset-right)) 0 auto;
+    width: clamp(296px, 47vw, 392px);
+  }
+}
+@media (max-width: 405px), (max-height: 500px) {
+  #villager-panel .plaque {
+    padding: 14px;
+  }
+  .villager-heading {
+    gap: 4px;
+  }
+  .villager-identity {
+    font-size: 12px;
+  }
+  #villager-name {
+    font-size: 19px;
+  }
+  .villager-bust {
+    width: 48px;
+  }
+  #villager-panel .villager-heading button {
+    width: 34px;
+    min-height: 36px;
+  }
+  #villager-line {
+    margin: 10px 0;
+    font-size: 15px;
+  }
+  .villager-choices button {
+    font-size: 15px;
+    padding: 4px;
+  }
+}
+@media (max-width: 310px) {
+  .villager-heading {
+    flex-wrap: wrap;
+  }
+  .villager-identity {
+    flex-basis: calc(100% - 56px);
+  }
+  .villager-heading button {
+    flex: 1;
+  }
+}

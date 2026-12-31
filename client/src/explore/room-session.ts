@@ -132,6 +132,10 @@ export class RoomSession {
     return id === undefined ? undefined : this.world.player(id);
   }
 
+  dragonDefeated(now: number) {
+    return this.save?.respawns.some((at) => at > now) ?? false;
+  }
+
   command(seat: Seat, raw: unknown) {
     const id = this.ids.get(seat);
     if (id === undefined || !this.save) return false;

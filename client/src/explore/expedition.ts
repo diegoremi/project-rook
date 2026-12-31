@@ -39,6 +39,10 @@ export class Expedition {
     return this.active === this.caves;
   }
 
+  get dragonDefeated() {
+    return this.caves.encounter.battle.targets.some((enemy) => enemy.respawnMs > 0);
+  }
+
   cancel() {
     this.active.encounter.cancel();
     this.pendingBody = null;

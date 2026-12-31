@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DuoWorld } from '../src/explore/duo';
-import { groundKey, type GroundRef } from '../src/explore/ground';
+import { groundKey, validGround, type GroundRef } from '../src/explore/ground';
 import { lairs, surface } from '../src/explore/havenreach';
 import { Loot } from '../src/explore/loot';
 import { RoomLoot } from '../src/explore/room-loot';
 import type { Seat } from '../src/explore/room-protocol';
+import { villagers } from '../src/explore/villagers';
 
 const pack = { side: 'pack', id: 0 };
 const ground: GroundRef = { side: 'ground', id: 0, tile: surface.spawn };
@@ -107,6 +108,37 @@ describe('Room inventory', () => {
     expect(view(restored, 0).ground).toEqual({});
     expect(view(restored, 1).packs[0][0]?.id).toBe('skin');
   });
+
+  it.each(villagers)(
+    'recovers both dropped bags from the former walkable tile under $id',
+    ({ tile }) => {
+      const { town } = players();
+      const room = new RoomLoot();
+      expect(room.apply(0, town, 0, place)).toBe('ok');
+      expect(room.apply(1, town, 1, place)).toBe('ok');
+      const saved = JSON.parse(room.serialize());
+      const world = JSON.parse(saved.world);
+      const ref = { ...ground, tile };
+      const { items } = world.ground[groundKey(ground)];
+      world.ground = { [groundKey(ref)]: { ref, items } };
+      saved.world = JSON.stringify(world);
+      const restored = RoomLoot.restore(JSON.stringify(saved));
+      const piles = view(restored, 0).ground;
+      expect(piles).toEqual(view(restored, 1).ground);
+      expect(Object.keys(piles)).toHaveLength(1);
+      const [pile] = Object.values(piles);
+      expect(validGround(ref)).toBe(false);
+      expect(validGround(pile.ref)).toBe(true);
+      expect(pile.items).toEqual(items);
+      expect(RoomLoot.restore(restored.serialize()).serialize()).toBe(restored.serialize());
+      const here = { ...town, tile: pile.ref.tile };
+      const recover = { ...transfer, item: 'pack', from: pile.ref, to: pack };
+      expect(restored.apply(0, here, 2, recover)).toBe('ok');
+      expect(restored.apply(1, here, 3, { ...recover, slot: 1 })).toBe('ok');
+      expect(view(restored, 1).ground).toEqual({});
+      expect(restored.apply(0, here, 4, { ...place, to: ref })).toBe('invalid');
+    },
+  );
 
   it('rejects forged kills, wrong classes, malformed locations and distant transfers without mutation', () => {
     const { town, cave } = players();

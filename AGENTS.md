@@ -234,11 +234,21 @@ Follow [PRD §22](PRD.md#22-chat-y-voz-de-proximidad) and [PLAN §3.7](PLAN.md#3
 
 - Derive identity and recipients on the server from authenticated seats, confirmed tiles, the same floor and Chebyshev distance. Use whisper 2, say 7 and shout 14. Sanitize plain text and limit each seat to 200 characters per 500 ms. Keep speech bubbles, a temporary chat log and system messages on the client. Suppress game shortcuts while typing.
 - Start voice off. Require both players to opt in within 7 tiles. Support listen-only without mic access, push-to-talk while holding `M` or the touch button, and sound-gated automatic transmission. Revoke links on range exit, floor change, opt-out, socket replacement or disconnect. Reject stale signals.
-- Route media exclusively through Cloudflare Realtime SFU. Never use P2P or carry audio on the game socket. Keep voice unavailable if either Worker secret (`SFU_APP_ID`, `SFU_APP_SECRET`) is missing. Keep both out of Git and `VITE_*`. Exclude chat content, audio and signaling from logs and saves.
+- Route player voice exclusively through Cloudflare Realtime SFU. Never use P2P or carry audio on the game socket. Keep player voice unavailable if either Worker secret (`SFU_APP_ID`, `SFU_APP_SECRET`) is missing. Keep both out of Git and `VITE_*`. Exclude chat content, audio and signaling from logs and saves.
 - Pan in stereo by horizontal offset. Use full gain at 1–2 tiles, then 0.85, 0.70, 0.50, 0.30 and 0.15 at 3–7 tiles. Apply a low-pass filter and multiply gain by 0.35 through walls. Add subtle cave echo. Test the cutoff separately from playback effects.
 - For the shared world, select recipients by entity ID and server-side area of interest. Bound SFU subscriptions per listener and measure dense areas. Keep pair-specific logic in duo mode.
 
-Future NPC stages start with subtitled ambient clips and cooldowns (4). Allow explicit, private speech-to-keyword input within one tile (5), preserving text input, server validation and confirmation for purchases and quest changes. Add contextual personality selectively (6). Never transcribe ambient speech or give generated dialogue authority over game state.
+### 5.9 Scripted NPC dialogue and voices
+
+Follow [PRD §17.2](PRD.md#172-habitantes-de-havenreach), [PRD §22.2](PRD.md#222-conversaciones-con-npc) and [PLAN §3.7](PLAN.md#37-chat-y-voz-de-proximidad) for phase 10 exploration. Reuse the same rules in local play and the online duo. Keep this feature separate from .NET quests, shops and keyword dialogue.
+
+- Use stable IDs in `villagers.json` and surface markers in `world/havenreach.tmj`. Keep Bran (`bran`), Maren (`maren`) and Aldren (`guardian`) consistent across the map, portraits, scripts and audio. Anchor the three 56 × 56 frames (idle, blink, speaking) per character like the heroes.
+- Treat new blocked markers as a save compatibility change. Verify legacy piles on those tiles can move intact to reachable empty ground and survive a reload. Keep normal drop validation in force.
+- In the duo, wait for `npc-ready` after `welcome.npcs` before sending cues. Keep one transient dialogue state per connection. Resolve the visitor from the validated seat. Check the confirmed floor, line of sight, Chebyshev distance and allowed action on the Worker. Send only the speaker and line IDs to that listener. Never broadcast dialogue or save visit counters with character progress.
+- Trigger ambient lines on approach within 4 tiles. Allow one speaker at a time, 45 seconds between ambient lines from the same speaker and a 10-second quiet period per listener. Suspend ambient lines during dialogue. Require adjacency for every exchange and close on range exit, floor change or disconnect.
+- Keep personality deterministic. Use the visitor's HP at or below 50% first, any dragon awaiting respawn second, then visit history. Alternate two replies per topic. Dialogue cannot trade, heal, advance quests or grant rewards.
+- Pair each Spanish subtitle with a pregenerated MP3 in the character's own synthetic voice at `art/voices/<id>-<line>.mp3`. Keep all 14 lines per speaker usable as text if audio fails. Replay locally and persist `project-rook.explore.villager-muted` independently of player voice. Never require SFU, microphone access, speech recognition or live AI for NPC playback. Never transcribe ambient speech.
+- Test both seats, forged actions, cooldowns, context priority, reconnection and playback without SFU. Check tap targets, keyboard focus, subtitles and portraits on desktop and both mobile orientations. Future speech input must be explicitly directed to the NPC and retain a text option. Require player confirmation and server validation for purchases and quest changes.
 
 ---
 

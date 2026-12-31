@@ -9578,6 +9578,57 @@
                  "width":0,
                  "x":752,
                  "y":432
+                },
+                {
+                 "height":32,
+                 "id":776,
+                 "name":"bran",
+                 "properties":[
+                        {
+                         "name":"blocked",
+                         "type":"bool",
+                         "value":true
+                        }],
+                 "rotation":0,
+                 "type":"npc",
+                 "visible":true,
+                 "width":32,
+                 "x":576,
+                 "y":512
+                },
+                {
+                 "height":32,
+                 "id":777,
+                 "name":"maren",
+                 "properties":[
+                        {
+                         "name":"blocked",
+                         "type":"bool",
+                         "value":true
+                        }],
+                 "rotation":0,
+                 "type":"npc",
+                 "visible":true,
+                 "width":32,
+                 "x":896,
+                 "y":544
+                },
+                {
+                 "height":32,
+                 "id":778,
+                 "name":"guardian",
+                 "properties":[
+                        {
+                         "name":"blocked",
+                         "type":"bool",
+                         "value":true
+                        }],
+                 "rotation":0,
+                 "type":"npc",
+                 "visible":true,
+                 "width":32,
+                 "x":672,
+                 "y":448
                 }],
          "opacity":0.3,
          "type":"objectgroup",
@@ -9586,7 +9637,7 @@
          "y":0
         }],
  "nextlayerid":12,
- "nextobjectid":776,
+ "nextobjectid":779,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.0",

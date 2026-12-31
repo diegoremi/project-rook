@@ -207,7 +207,7 @@ La simulación de exploración resuelve [PRD §11.5](PRD.md#115-elección-de-obj
 
 ### 3.7 Chat y voz de proximidad
 
-Las etapas de [PRD §22](PRD.md#22-chat-y-voz-de-proximidad) corresponden a la comunicación en el dúo en línea de la fase 10. Mantener separados el servidor .NET, la exploración local y los guardados de sala.
+Las etapas 1 a 3 de [PRD §22](PRD.md#22-chat-y-voz-de-proximidad) corresponden al dúo en línea de la fase 10. Las etapas 4 a 6 también se aplican a la exploración local. Mantener estas pruebas separadas del servidor .NET.
 
 1. **Chat local.** `room-comms.ts` toma la identidad de la conexión y comprueba el piso y la distancia de Chebyshev entre casillas confirmadas. Aplicar radios de 2 para susurrar, 7 para hablar y 14 para gritar. Limpiar el texto, limitarlo a 200 caracteres cada 500 ms y confirmar la entrega al emisor. Mostrar burbujas e historial temporal con avisos del sistema.
 2. **Voz opcional.** Empezar con la voz apagada. Autorizar el enlace cuando ambos la activen en el mismo piso a un máximo de 7 casillas. Revocarlo al salir del radio, usar escaleras, desactivar la voz, desconectarse o reemplazar la conexión. Ofrecer solo escucha sin micrófono, pulsación sostenida de `M` o del botón táctil y detección automática por umbral de sonido.
@@ -217,11 +217,24 @@ Las etapas de [PRD §22](PRD.md#22-chat-y-voz-de-proximidad) corresponden a la c
 
 **Prueba de regresión.** Ejecutar las pruebas de `client` y [verificar el dúo](README.md#verify-locally) con dos perfiles. Comprobar los bordes de cada radio, el cambio de piso, la reconexión y la escritura sin activar atajos. Revisar burbujas y controles en escritorio y móvil. Probar la ausencia de secretos y la denegación del micrófono. Con el SFU configurado, confirmar audio real en ambos sentidos, silencios, panorámica, paredes y eco.
 
-**Etapas futuras para NPC**
+**Habitantes de Havenreach**
 
-4. Reproducir clips ambientales con subtítulos y un intervalo mínimo por NPC.
-5. A una casilla, abrir un diálogo privado por elección del jugador. Convertir solo la frase dirigida al NPC en palabras clave. Mantener el texto y exigir confirmación y validación del servidor para compras y misiones.
-6. Incorporar personalidad y contexto en NPC seleccionados. El diálogo generado no decide acciones ni recompensas. Excluir siempre la transcripción ambiental.
+4. **Ambiente.** Usar los marcadores de superficie de `world/havenreach.tmj` y los identificadores de `villagers.json` para Bran (`bran`), Maren (`maren`) y Aldren (`guardian`). En `room-npcs.ts`, comprobar el movimiento confirmado y la línea de visión. Elegir al habitante más próximo entre los disponibles a 4 casillas o menos. Alternar dos frases y respetar 45 s de espera por habitante y 10 s de silencio general por oyente. No interrumpir una conversación.
+5. **Conversación.** Al tocar el nombre o la figura, o pulsar `N` para elegir al más cercano, caminar hasta una casilla adyacente. Comprobar el interlocutor, la acción, el piso, la visibilidad y la distancia de cada intercambio. Aceptar temas solo en la conversación abierta y espaciar las respuestas 250 ms, permitiendo despedirse de inmediato.
+6. **Guion y voz.** Mantener por habitante dos frases ambientales, dos saludos, una bienvenida de regreso, dos reacciones (heridas y victoria), dos respuestas por cada uno de los tres temas y una despedida. Priorizar vida al 50 % o menos, luego un dragón pendiente de reaparecer y después la secuencia de visitas. Preparar los 14 MP3 por voz en español antes de publicar. En `villager-audio.ts`, cargar el clip solicitado y conservar solo el último decodificado para repetirlo. Usar un canal local con atenuación, panorámica estéreo y silencio independiente. Conservar los subtítulos aunque falle el audio. No usar el micrófono ni servicios de generación en la partida.
+
+**Integración.** En línea, anunciar `npcs: true` en la bienvenida del Worker y esperar `npc-ready` antes de enviar eventos para mantener la compatibilidad con clientes anteriores. El Worker valida cada acción a partir de la conexión activa y envía al solicitante únicamente los identificadores del NPC y de la frase. Reiniciar el diálogo y los contadores al desconectar, sin cambiar el guardado de la sala. En local, aplicar las mismas reglas a la posición y vida del personaje y al estado de los dragones de la simulación local.
+
+**Compatibilidad de partidas.** Si una casilla ocupada por un habitante tenía objetos antes de la actualización, `Loot.restore` traslada la pila completa a la casilla libre y accesible más cercana. Preservar los huecos, las mochilas y su contenido, sin fusionar pilas. Comprobar que ambos jugadores pueden cargar la sala y recuperar sus pertenencias, y que siguen sin poder soltar objetos en casillas bloqueadas.
+
+**Prueba de regresión de NPC**
+
+1. Ejecutar `npm test` y `npm run check:duo` en `client` según el [README](README.md#verify-locally). Comprobar que se rechazan peticiones con identidad o posición inventadas, fuera de alcance, desde otro piso y sin conversación abierta para ese tema.
+2. Con dos perfiles, acercarse de 5 a 4 casillas, detenerse y volver a entrar antes y después de los plazos. Verificar subtítulos, distancia, obstáculos y silencio en las cavernas. Hablar ambos con el mismo NPC y comprobar que cada uno recibe solo sus propias respuestas.
+3. Probar los tres personajes con ratón, `N` y pantalla táctil en escritorio, móvil vertical y horizontal. Revisar nombres, retratos, lectura, selección de temas y cierre. Repetir una frase, silenciar y recargar. Comprobar que el texto funciona sin audio y que el silencio de los NPC no afecta a la voz entre jugadores.
+4. Repetir temas y visitas en local y en dúo. Probar el umbral de vida y la reaparición del dragón. Reconectar y verificar que no se recuperan conversaciones ni se altera el progreso.
+
+**Ampliaciones futuras.** Reservar la entrada de voz para una acción explícita dirigida al NPC, sin transcripción ambiental y con alternativa escrita. Mantener el comercio, la curación y las misiones fuera de este diálogo de prueba. Cualquier operación futura que cambie el progreso requiere validación del servidor y confirmación del jugador.
 
 ---
 

@@ -10,6 +10,7 @@ import { RoomSession, type RoomSave } from './room-session';
 import { RoomSfu } from './room-sfu';
 import type { CommsEvent } from './comms';
 import { RoomComms } from './room-comms';
+import { RoomNpcs } from './room-npcs';
 
 declare const WebSocketPair: typeof CF.WebSocketPair;
 declare const Response: typeof CF.Response;
@@ -43,6 +44,7 @@ const MAX_SFU_ANSWER_LENGTH = 8192;
 interface Connection {
   socket: CF.WebSocket;
   seat?: Seat;
+  npcs?: RoomNpcs;
   seen: number;
   reset: number;
   count: number;
@@ -160,7 +162,7 @@ export class HavenreachRoom {
       this.active.set(reply.seat, c);
       if (former) this.disconnect(former, 'replaced');
       this.away.delete(reply.seat);
-      this.send(c, { ...reply, voiceAvailable: this.comms.voiceAvailable });
+      this.send(c, { ...reply, voiceAvailable: this.comms.voiceAvailable, npcs: true });
       if (!this.interval) {
         this.previous = now;
         this.ping = now + PING;
@@ -172,6 +174,19 @@ export class HavenreachRoom {
     switch (message.type) {
       case 'pong':
         return;
+      case 'npc-ready':
+        // Older clients dispatch unknown events to voice. Don't send any
+        // ambient cues until this socket has acknowledged support.
+        c.npcs ??= new RoomNpcs();
+        return;
+      case 'npc': {
+        const player = this.room.player(seat);
+        if (player) {
+          const reply = c.npcs?.receive(player, message, now, this.room.dragonDefeated(now));
+          if (reply) this.send(c, reply);
+        }
+        return;
+      }
       case 'chat':
       case 'voice':
       case 'voice-signal':
@@ -240,6 +255,8 @@ export class HavenreachRoom {
         continue;
       c.lastFrame = encoded;
       c.socket.send(encoded);
+      const ambient = c.npcs?.sync(frame.me, now);
+      if (ambient) this.send(c, ambient);
     }
     this.comms.sync(frames, now);
   }

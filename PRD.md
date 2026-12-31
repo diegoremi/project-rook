@@ -550,6 +550,20 @@ NPC: Bring me five cave beetle shells.
 
 Los textos serán originales y configurables mediante archivos de datos.
 
+### 17.2 Habitantes de Havenreach
+
+En la exploración local y en dúo de la fase 10 hay tres habitantes en posiciones fijas de la superficie. En línea, ambos jugadores ven a los mismos personajes y pueden hablar con ellos por separado. Los diálogos usan temas seleccionables y guiones propios, independientemente del sistema de palabras clave del servidor .NET.
+
+| Habitante | Personalidad | Temas |
+| --- | --- | --- |
+| Bran, comerciante | Bromista y oportunista. Siempre busca la próxima venta. | Equipo, botín y rumores |
+| Maren, curandera | Serena y protectora. Le preocupa que los dos aventureros vuelvan a salvo. | Heridas, compañero y su historia |
+| Aldren, guardián de las cavernas | Veterano de pocas palabras. Advierte del peligro con órdenes breves. | La cueva, el Magno y su guardia |
+
+Al iniciar la conversación, el habitante reacciona primero a las heridas del visitante si le queda la mitad de la vida o menos. En caso contrario, comenta la caída de un dragón hasta que este reaparezca. Si no se cumple ninguna condición, alterna saludos y reconoce las visitas repetidas durante la sesión. Cada tema tiene dos respuestas que se alternan.
+
+Los habitantes aconsejan y cuentan historias. En esta prueba no comercian, curan, conceden recompensas ni modifican misiones o progreso. Las conversaciones y el recuerdo de visitas se descartan al desconectar.
+
 ---
 
 ## 18. Tiendas y economía
@@ -666,15 +680,17 @@ En la prueba en dúo, dos jugadores pueden comunicarse según su distancia en el
 2. **Voz cercana.** Desactivada al entrar. Ambos jugadores deben activarla y estar a 7 casillas o menos. **Solo escuchar** no pide micrófono. Para hablar, mantener `M` o el botón táctil en **Pulsar para hablar**, o elegir **Detección de voz**. Esta última abre el micrófono según el nivel de sonido y puede transmitir ruido de fondo. Cada jugador controla su volumen y puede silenciar texto y voz por separado.
 3. **Sonido espacial.** La voz se desplaza en estéreo hacia el interlocutor. A 1–2 casillas se oye al 100 %. A 3, 4, 5, 6 y 7 se oye al 85 %, 70 %, 50 %, 30 % y 15 %, respectivamente. Una pared aplica un filtro de paso bajo y multiplica la ganancia por 0,35. La cueva añade un eco leve. Al alejarse más, cambiar de piso, desactivar la voz o salir se corta el enlace.
 
-La voz pasa exclusivamente por **Cloudflare Realtime SFU**. Queda inhabilitada si falta cualquiera de los secretos del Worker `SFU_APP_ID` o `SFU_APP_SECRET`. Nunca exponerlos en `VITE_*` ni Git. No establecer conexiones P2P ni grabar conversaciones. Los diagnósticos deben excluir el contenido del chat y el audio.
+La voz entre jugadores pasa exclusivamente por **Cloudflare Realtime SFU**. Queda inhabilitada si falta cualquiera de los secretos del Worker `SFU_APP_ID` o `SFU_APP_SECRET`. Nunca exponerlos en `VITE_*` ni Git. No establecer conexiones P2P ni grabar conversaciones. Los diagnósticos deben excluir el contenido del chat y el audio.
 
 En el mundo compartido, el servidor seleccionará destinatarios y suscripciones de audio por entidad y área de interés (§21), con un límite de voces cercanas simultáneas. La cantidad de jugadores del mundo no debe determinar cuántas voces recibe cada uno.
 
-### 22.2 Conversaciones con NPC en etapas futuras
+### 22.2 Conversaciones con NPC
 
-4. **Frases ambientales.** Reproducir clips breves con subtítulos y una pausa mínima entre repeticiones.
-5. **Diálogo privado.** A una casilla del NPC, permitir que el jugador active expresamente el micrófono para convertir una frase en palabras clave del diálogo (§17.1). Mantener la opción escrita. El servidor valida la interacción y exige confirmación antes de una compra o un cambio de misión.
-6. **Personalidad.** Dar a NPC seleccionados respuestas acordes al contexto. Las respuestas no autorizan acciones ni otorgan objetos o progreso. Nunca transcribir conversaciones ambientales.
+4. **Frases ambientales.** Al acercarse a un habitante visible a un máximo de 4 casillas en el mismo piso, el jugador puede oír una frase y leerla sobre el personaje. El sonido se atenúa con la distancia. Quedarse quieto no dispara repeticiones. Cada oyente tiene una pausa de 45 segundos por habitante y de 10 segundos entre frases ambientales. Durante el diálogo privado se suspenden estos avisos.
+5. **Diálogo privado.** Tocar al personaje o su nombre, o pulsar `N` para acercarse al más cercano. A una casilla y con línea de visión, elegir temas, repetir la frase actual, despedirse o cerrar con `Esc`. Solo el interlocutor recibe las respuestas. El diálogo termina al perder el alcance o cambiar de piso.
+6. **Personalidad por reglas.** Cada habitante de [§17.2](#172-habitantes-de-havenreach) tiene una voz sintética original en español y 14 frases pregrabadas. Las 42 frases se distribuyen como archivos MP3 y se reproducen en el navegador con subtítulos. La preferencia de silenciar a los habitantes se guarda en ese navegador y es independiente de la voz entre jugadores. El texto sigue disponible sin audio.
+
+La reproducción funciona sin micrófono, SFU, transcripción ni generación de voz o diálogo en tiempo real. Si en el futuro se admiten preguntas habladas, convertir en palabras clave solo la frase dirigida expresamente al NPC y conservar la alternativa escrita. Nunca transcribir el sonido ambiental. Exigir confirmación del jugador y validación del servidor antes de una compra o un cambio de misión.
 
 ---
 

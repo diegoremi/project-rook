@@ -1,5 +1,12 @@
 import type { CommsRequest, CommsEvent } from './comms';
 import type { Command, Frame } from './duo';
+import type { VillagerEvent, VillagerRequest } from './villagers';
+
+export interface NpcChannel {
+  send: (request: VillagerRequest) => boolean;
+  onEvent?: (event: VillagerEvent) => void;
+  onDisconnect?: () => void;
+}
 
 export interface CommsChannel {
   voiceAvailable: boolean;
@@ -19,6 +26,7 @@ function recent<T>(previous: T[], next: T[]) {
 
 /** Keep transitions and hits when several simulation ticks arrive between renders. */
 export abstract class DuoClient {
+  npcs?: NpcChannel;
   comms?: CommsChannel;
   online?: { invitation?: string };
   private pending?: Frame;

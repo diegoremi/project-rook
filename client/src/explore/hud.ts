@@ -42,6 +42,7 @@ export class Hud {
       select: (index: number) => void;
       cancel: () => void;
       stairs: () => void;
+      talk?: () => void;
       backpack: () => void;
       dragon: (index: number) => void;
       support?: (recipient: 'self' | 'partner' | 'toggle') => void;
@@ -141,6 +142,7 @@ export class Hud {
         if (e.code === 'KeyJ') this.actions?.auto?.();
         if (/^Digit[1-4]$/.test(e.code)) this.choose(Number(e.code[5]) - 1);
         if (e.code === 'KeyB') this.actions?.backpack();
+        if (e.code === 'KeyN') this.actions?.talk?.();
         if (e.code === 'KeyV') this.actions?.stairs();
         if (e.code === 'KeyG') this.toggleGrid();
         if (e.code === 'KeyF' && !expand.hidden) expand.click();

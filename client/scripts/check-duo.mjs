@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
+import { readFileSync } from 'node:fs';
 
 const port = Number(process.argv[2] ?? 8787);
 assert.ok(Number.isInteger(port) && port > 0 && port < 65536, 'Expected a local port number');
@@ -20,6 +21,7 @@ function connect(token, options = {}) {
     transfer: (action) => send({ type: 'inventory', revision: client.revision, action }),
     defeats: [],
     chat: [],
+    npcs: [],
     system: [],
   };
   clients.push(client);
@@ -28,8 +30,12 @@ function connect(token, options = {}) {
     const message = JSON.parse(data);
     if (message.type === 'ping') return send({ type: 'pong' });
     if (message.type === 'error') client.error = message.reason;
-    if (message.type === 'welcome') client.welcome = message;
+    if (message.type === 'welcome') {
+      client.welcome = message;
+      if (message.npcs) send({ type: 'npc-ready' });
+    }
     if (message.type === 'chat') client.chat.push(message);
+    if (message.type === 'npc') client.npcs.push(message);
     if (message.type === 'system') client.system.push(message);
     if (message.type === 'voice-link') client.link = message.link;
     if (message.type === 'voice-signal') client.error = 'unrequested voice negotiation';
@@ -126,6 +132,61 @@ try {
     assert.equal(guest.link, undefined);
   }
 
+  // The guest cannot impersonate a nearby player or overhear their dialogue.
+  assert.ok(host.welcome.npcs && guest.welcome.npcs);
+  const map = JSON.parse(
+    readFileSync(new URL('../src/explore/world/havenreach.tmj', import.meta.url), 'utf8'),
+  );
+  const bran = map.layers
+    .flatMap((layer) => layer.objects ?? [])
+    .find((obj) => obj.name === 'bran');
+  const tile = {
+    x: Math.floor(bran.x / map.tilewidth) + 1,
+    y: Math.floor(bran.y / map.tileheight),
+  };
+  const spawn = host.frame.me.tile;
+  const reached = (player, { x, y }) =>
+    player.frame.me.tile.x === x && player.frame.me.tile.y === y;
+  host.command({ type: 'go', tile });
+  await waitFor(
+    'Bran approach',
+    () =>
+      reached(host, tile) &&
+      host.npcs.some((event) => event.id === 'bran' && event.line === 'ambient1'),
+  );
+  const talk = { type: 'npc', id: 'bran', action: 'talk' };
+  guest.send({ ...talk, tile, seat: 0 });
+  guest.send(talk);
+  host.send(talk);
+  await waitFor('private greeting', () =>
+    host.npcs.some((event) => event.id === 'bran' && event.line === 'hello1'),
+  );
+  host.send({ ...talk, action: 'bye' });
+  await waitFor('private goodbye', () => host.npcs.at(-1)?.line === 'bye');
+  assert.deepEqual(guest.npcs, []);
+
+  // Two simultaneous visitors get different greetings at the same speaker.
+  guest.command({ type: 'go', tile });
+  await waitFor('second visitor', () => reached(guest, tile));
+  host.send(talk);
+  guest.send(talk);
+  await waitFor(
+    'independent conversations',
+    () =>
+      host.npcs.some((event) => event.line === 'return') &&
+      guest.npcs.some((event) => event.line === 'hello1'),
+  );
+  for (const player of [host, guest]) player.command({ type: 'go', tile: spawn });
+  await waitFor('return from Bran', () => reached(host, spawn) && reached(guest, spawn));
+  assert.deepEqual(
+    host.npcs.map((event) => event.line),
+    ['ambient1', 'hello1', 'bye', 'return'],
+  );
+  assert.deepEqual(
+    guest.npcs.map((event) => event.line),
+    ['ambient1', 'hello1'],
+  );
+
   guest.command({ type: 'follow' });
   await waitFor('follow', () => guest.frame.following);
   host.command({ type: 'stairs' });
@@ -179,11 +240,12 @@ try {
   assert.equal(resumed.welcome.seat, 0);
   assert.deepEqual(resumed.loot, host.loot);
   assert.deepEqual(resumed.chat, []);
+  assert.deepEqual(resumed.npcs, []);
   assert.equal(resumed.link, undefined);
   console.log(
     'PASS: invitation, local chat, voice ' +
       (available ? 'pairing' : 'unavailable fallback') +
-      ', two-player combat, aggro, shared loot, private bags and reconnect.',
+      ', private NPC dialogue, two-player combat, aggro, shared loot, private bags and reconnect.',
   );
 } finally {
   for (const client of clients) client.socket.close();

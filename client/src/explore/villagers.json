@@ -1,0 +1,68 @@
+[
+  {
+    "id": "bran",
+    "name": "Bran",
+    "title": "Comerciante",
+    "topics": ["Equipo", "Botín", "Rumores"],
+    "lines": {
+      "ambient1": "¡Escudos, espadas y consejos gratis!",
+      "ambient2": "¡Acércate! Mirar todavía es gratis.",
+      "hello1": "Soy Bran. ¿Vienes a curiosear o a gastar?",
+      "hello2": "¡Vaya! Por fin alguien con buen gusto.",
+      "return": "Otra vez tú. Empiezo a encariñarme.",
+      "wounded": "Con esas heridas, mejor busca a Maren.",
+      "victory": "¿Cayó un dragón? ¡Hoy sí habrá negocio!",
+      "topic1a": "El mejor escudo es el que llevas puesto.",
+      "topic1b": "Abre tu mochila y toca la pieza para equiparla.",
+      "topic2a": "¿Dejaste el botín en la cueva? ¡Vuelve por él!",
+      "topic2b": "Desuella al dragón antes de irte. Esa piel vale oro.",
+      "topic3a": "Dicen que el guardián duerme con un ojo abierto.",
+      "topic3b": "Maren nunca me cobra los consejos. Eso me preocupa.",
+      "bye": "¡Vuelve con los bolsillos llenos!"
+    }
+  },
+  {
+    "id": "maren",
+    "name": "Maren",
+    "title": "Curandera",
+    "topics": ["Heridas", "Compañero", "Su historia"],
+    "lines": {
+      "ambient1": "¿Todo bien por ahí?",
+      "ambient2": "Hay sombra aquí, por si quieres descansar.",
+      "hello1": "Soy Maren. Ven, cuéntame qué te pasa.",
+      "hello2": "Acércate. Aquí puedes bajar la guardia.",
+      "return": "Me alegra volver a verte.",
+      "wounded": "Estás perdiendo mucha sangre. Ponte a salvo.",
+      "victory": "Ha caído un dragón. ¿Están todos bien?",
+      "topic1a": "Si ves fuego bajo tus pies, sal de ahí.",
+      "topic1b": "El fuego del Magno sigue quemando. Aléjate de las brasas.",
+      "topic2a": "Si eres sacerdote, elige a tu compañero antes de sanar.",
+      "topic2b": "Una barrera a tiempo puede salvar a tu compañero.",
+      "topic3a": "Mi madre me enseñó a curar en este mismo puente.",
+      "topic3b": "De niña le tenía miedo al agua. Ahora me calma.",
+      "bye": "Cuídate mucho, ¿sí?"
+    }
+  },
+  {
+    "id": "guardian",
+    "name": "Aldren",
+    "title": "Guardián de las cavernas",
+    "topics": ["La cueva", "El Magno", "Su guardia"],
+    "lines": {
+      "ambient1": "¡Cuidado con la escalera!",
+      "ambient2": "¿Oyes eso? Algo se mueve ahí abajo.",
+      "hello1": "Soy Aldren. Vigilo la entrada a las cavernas.",
+      "hello2": "Antes de bajar, escucha un consejo.",
+      "return": "Otra vez por aquí. Tienes agallas.",
+      "wounded": "Ni un paso más. Primero, esas heridas.",
+      "victory": "Un dragón menos. No durará mucho.",
+      "topic1a": "Abajo, el dragón está al oeste. El Magno, al este.",
+      "topic1b": "Para volver, busca el arco entre las dos guaridas.",
+      "topic2a": "Cuando el Magno tome aire, sal de la zona marcada.",
+      "topic2b": "Si percibe a tu compañero, usa Torbellino.",
+      "topic3a": "Llevo tantos años aquí que reconozco cada rugido.",
+      "topic3b": "Una vez bajé solo. Desde entonces, hago guardia.",
+      "bye": "Vuelve con vida. Es una orden."
+    }
+  }
+]

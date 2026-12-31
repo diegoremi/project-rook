@@ -1,7 +1,8 @@
-import { lairs } from './havenreach';
-import { GROUND_SLOTS, groundKey, validGround, type Pile } from './ground';
+import { lairs, surface } from './havenreach';
+import { GROUND_SLOTS, groundKey, validGround, type GroundRef, type Pile } from './ground';
 import { dropsFor, equipment, gear, slots, type GearStats } from './equipment';
-import type { Tile } from './motion';
+import { distance, routeTo, type Tile } from './motion';
+import { villagers } from './villagers';
 
 // Frames in the 4 × 4 item atlas. A container owns its contents, even when moved.
 export const goods = {
@@ -203,6 +204,31 @@ function droppedPacks(owner: Loadout) {
   return owner.packs.filter((p) => p.length === 0).length;
 }
 
+// Before villagers arrived their tiles could hold loot. Move the whole pile,
+// including nested bags and empty slots, without relaxing live drop checks.
+function relocateVillagerPile(ground: Save['ground'], key: string, { ref, items }: Pile) {
+  if (
+    ref.side !== 'ground' ||
+    ref.id !== 0 ||
+    !villagers.some(({ tile }) => tile.x === ref.tile.x && tile.y === ref.tile.y)
+  )
+    return false;
+  const { map, terrain, spawn } = surface;
+  const free: GroundRef[] = [];
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const next = { ...ref, tile: { x, y } };
+      if (validGround(next) && !Object.hasOwn(ground, groundKey(next))) free.push(next);
+    }
+  }
+  free.sort((a, b) => distance(a.tile, ref.tile) - distance(b.tile, ref.tile));
+  const next = free.find(({ tile }) => routeTo(spawn, tile, (x, y) => terrain.canStandAt(x, y)));
+  if (!next) return false;
+  delete ground[key];
+  ground[groundKey(next)] = { ref: next, items };
+  return true;
+}
+
 function read(saved: string | null, guest?: Loadout): Save | undefined {
   if (!saved) return;
   try {
@@ -240,10 +266,11 @@ function read(saved: string | null, guest?: Loadout): Save | undefined {
     let backpacks = 0;
     for (const [key, pile] of Object.entries(ground)) {
       if (
-        !validGround(pile?.ref) ||
+        !pile?.ref ||
         pile.ref.path !== undefined ||
         key !== groundKey(pile.ref) ||
-        !validPack(pile.items, GROUND_SLOTS, true)
+        !validPack(pile.items, GROUND_SLOTS, true) ||
+        (!validGround(pile.ref) && !relocateVillagerPile(ground, key, pile))
       )
         return;
       backpacks += pile.items.filter((s) => s?.id === 'pack').length;

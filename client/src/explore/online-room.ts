@@ -77,6 +77,7 @@ export class OnlineRoom extends DuoClient {
   private timer?: number;
   private ready = false;
   private supportsComms = false;
+  private supportsNpcs = false;
   private attempts = 0;
   private lastMessage = 0;
   private readonly lifecycle = new AbortController();
@@ -132,6 +133,13 @@ export class OnlineRoom extends DuoClient {
       this.join = { type: 'join', version: 1, token: this.join.token };
       this.ready = true;
       this.attempts = 0;
+      this.supportsNpcs = data.npcs === true;
+      if (this.supportsNpcs) {
+        this.npcs ??= {
+          send: (message) => this.ready && this.supportsNpcs && this.write(message),
+        };
+        this.write({ type: 'npc-ready' });
+      }
       this.supportsComms = typeof data.voiceAvailable === 'boolean';
       if (this.supportsComms && !this.comms) {
         this.comms = {
@@ -146,6 +154,7 @@ export class OnlineRoom extends DuoClient {
       return;
     }
     if (!this.ready) return;
+    if (data.type === 'npc') return this.npcs?.onEvent?.(data);
     if (data.type === 'frame') {
       const frame = data.frame;
       this.state = frame.peer ? 'connected' : 'waiting';
@@ -173,6 +182,7 @@ export class OnlineRoom extends DuoClient {
 
   private release() {
     this.ready = false;
+    this.npcs?.onDisconnect?.();
     if (this.comms) {
       this.comms.frame = undefined;
       this.comms.onDisconnect?.();

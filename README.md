@@ -33,6 +33,26 @@ opens the mic automatically above a sound threshold, including loud background n
 Voice pans left or right, fades with distance, sounds muffled through walls and
 echoes in caves. It cuts out beyond 7 tiles or on different floors.
 
+### Talk to Havenreach's villagers
+
+In local exploration or the online duo, tap a villager or their name, or press `N` to approach the
+nearest one. When you are one tile away with a clear line of sight, choose a
+topic in the private dialogue. Use **Repetir frase** to hear the line again,
+**Despedirme** to say goodbye or `Esc` to close.
+
+| Villager | Surface tile (X, Y) | Topics |
+| --- | --- | --- |
+| Bran, merchant | (18, 16) | Equipment, loot and rumors |
+| Maren, healer | (28, 17) | Injuries, your companion and her story |
+| Aldren, cave guard | (21, 14) | The cave, the Magno and his watch |
+
+As you approach within 4 tiles, you may hear a subtitled remark. Villagers
+notice injuries, a recent dragon defeat and repeat visits during your session.
+They offer advice only. Each has 14 scripted Spanish lines in a distinct
+pregenerated synthetic voice. The browser plays static MP3s without using a
+microphone, live AI or Cloudflare Realtime. The speaker button mutes all
+villagers in this browser and keeps subtitles and player voice available.
+
 ### Cloudflare Workers
 
 Create a Worker with the Cloudflare GitHub integration. Select only this repository,
@@ -56,8 +76,9 @@ See [ADR 0014](docs/decisions/0014-exploration-duo.md) for the protocol and save
 
 ### Enable voice on Cloudflare
 
-Voice uses Cloudflare Realtime SFU exclusively. If either Worker secret is
-missing, voice stays unavailable and chat and gameplay continue. There is no P2P fallback.
+Player voice uses Cloudflare Realtime SFU exclusively. If either Worker secret is
+missing, player voice stays unavailable. Chat, NPC audio and gameplay continue.
+There is no P2P fallback.
 
 1. In the Cloudflare dashboard, open **Realtime → Serverless SFU** and
    [create an SFU app](https://developers.cloudflare.com/realtime/sfu/get-started/#create-an-sfu-app).
@@ -83,14 +104,19 @@ publishing, run `npm run build:duo` and `npx wrangler deploy --dry-run`.
    confirm the same class and belongings. Use H and **Salir al inicio** to leave.
 4. Test chat at each range and one step beyond it. Verify bubbles, the local log,
    mute and keyboard focus. With secrets absent, verify that chat still works and
-   voice controls are unavailable.
+   player voice controls are unavailable.
+5. On the surface, approach each villager, check the subtitle and choose the same
+   topic twice to hear alternating replies. Use the second profile to confirm
+   private dialogue and independent choices. Check replay, mute across reloads,
+   and captions with audio blocked. Repeat on a phone in portrait and landscape.
 
 Run `npm test` in `client` for automated coverage. The SFU tests use simulated
 responses. `npm run check:duo` exercises the room protocol without transmitting audio.
 
-**Live SFU verification remains pending.** With a configured Worker, use two devices
-and headphones. Start with one listener and one speaker, then swap. Check hold and
-release, automatic detection, denied mic access, mute and stereo movement. Cross
+**Live SFU check.** Player voice was reported working on the deployed Worker.
+Full two-device coverage across networks remains unverified. To repeat the check,
+use two devices and headphones. Start with one listener and one speaker, then swap.
+Check hold and release, automatic detection, denied mic access, mute and stereo movement. Cross
 a wall, enter the cave and move from 7 to 8 tiles apart. Verify silence on separate
 floors, after opt-out and after disconnect. Rejoin and confirm voice starts off.
 
@@ -115,6 +141,7 @@ requires the services described below. Its protocol and saved characters are unc
 | Move a tile, or keep walking | Tap or hold WASD, arrow keys or the numeric keypad |
 | Walk diagonally | Hold two directions, use Q/E/Z/C or use numpad 7/9/1/3 |
 | Follow a route | Click or tap an open tile. Esc or movement input cancels the route |
+| [Talk to villagers](#talk-to-havenreachs-villagers) | Press N for the nearest villager or tap a villager or their name |
 | Use the stairs | V or click the entrance |
 | Open the backpack | B or the backpack icon |
 | Inspect blocked tiles | Click the coordinates or press G |
