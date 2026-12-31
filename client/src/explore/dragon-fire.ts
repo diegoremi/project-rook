@@ -74,6 +74,7 @@ const opacity = [0, 0.24, 0.77, 0.94, 0.98, 1, 1, 1];
 class Jet {
   elapsed = 0;
   private readonly stops;
+  private readonly origin: Point;
   private readonly axis: Point;
   private readonly left: number;
   private readonly top: number;
@@ -81,9 +82,11 @@ class Jet {
   private readonly heat: Uint8Array;
 
   constructor(
-    private readonly mouth: Point,
+    private readonly nozzle: () => Point,
     tiles: readonly Tile[],
   ) {
+    const mouth = nozzle();
+    this.origin = mouth;
     const xs = [mouth.x, ...tiles.map((t) => cell(t.x))];
     const ys = [mouth.y, ...tiles.map((t) => cell(t.y))];
     this.left = round(min(...xs)) - 48;
@@ -138,16 +141,31 @@ class Jet {
 
   draw(g: Ink, sparks: Ink, reduced: boolean) {
     const ms = reduced ? 175 : this.elapsed;
-    const { x, y } = this.mouth;
+    const at = this.nozzle();
+    // Keep the jet attached while the neck lunges. The far end always
+    // lands on the original telegraphed tiles, even as the head moves.
+    const attached = max(0, min(1, (370 - ms) / 80));
+    const sx = (at.x - this.origin.x) * attached;
+    const sy = (at.y - this.origin.y) * attached;
+    const x = this.origin.x + sx;
+    const y = this.origin.y + sy;
     this.heat.fill(0);
     // Keep a white-hot stream connected to the muzzle while the wider plume rolls out.
     const tail = max(0, (ms - 230) / 145);
     const front = min(1, ms / 165);
     for (let t = tail; t < front; t += 0.024) {
       const wave = 15 * t - ms / 26;
-      const px = x + this.axis.x * t + 7 * t * cos(wave);
-      const py = y + this.axis.y * t - 44 * t * (1 - t) + 8 * t * sin(wave);
+      const px = x + (this.axis.x - sx) * t + 7 * t * cos(wave);
+      const py = y + (this.axis.y - sy) * t - 44 * t * (1 - t) + 8 * t * sin(wave);
       this.puff(px, py, 10 + t * (14 + 6 * cos(wave)), 9 - 4 * t);
+      // The first part of the flame passes in front of the far wing.
+      if (t < 0.45) {
+        const a = min(1, (0.45 - t) * 6);
+        const r = round(4 + t * 11 + sin(wave));
+        sparks.fillStyle(orange, 0.84 * a).fillCircle(px, py, r + 2);
+        sparks.fillStyle(gold, a).fillCircle(px, py, r);
+        sparks.fillStyle(white, a).fillCircle(px, py, r * 0.52);
+      }
     }
     for (const stop of this.stops) {
       const { dx, dy, travel, seed } = stop;
@@ -157,8 +175,8 @@ class Jet {
         const t = (ms - wave * 64 - 16 * (1 + sin(p))) / travel;
         if (t < 0 || t > 1) continue;
         const arc = 4 * t * (1 - t);
-        const px = x + dx * t + arc * 11 * sin(p + 7 * t);
-        const py = y + dy * t - arc * (13 + 9 * cos(p + 5 * t));
+        const px = x + (dx - sx) * t + arc * 11 * sin(p + 7 * t);
+        const py = y + (dy - sy) * t - arc * (13 + 9 * cos(p + 5 * t));
         this.puff(px, py, 11 + t * (11 + 5 * sin(p)), 7 - t * (1.7 + 1.2 * cos(p)));
         if (!reduced && wave % 2 === 0) spark(sparks, px + sin(p) * 18, py - 17, 0.86, wave === 0);
       }
@@ -176,7 +194,7 @@ class Jet {
     this.paint(g);
     const flash = min(1, max(0, (320 - ms) / 120));
     if (flash > 0) {
-      const r = round((14 + 3 * sin(ms / 30)) * flash);
+      const r = round((7 + 2 * sin(ms / 30)) * flash);
       sparks.fillStyle(orange, 0.26 * flash).fillCircle(x, y, r + 7);
       sparks.fillStyle(gold, 0.8 * flash).fillRect(x - 7, y - 7, 14, 14);
       sparks
@@ -198,13 +216,13 @@ export class DragonFire {
     depth: number,
     private readonly reduced: boolean,
   ) {
-    // Solid fire stays above terrain but behind actors. Only embers cross their silhouettes.
+    // Ground fires stay behind actors. The jet core and embers cross their silhouettes.
     this.ground = scene.add.graphics().setDepth(0);
     this.sparks = scene.add.graphics().setDepth(depth);
   }
 
-  breath(mouth: Point, tiles: readonly Tile[]): void {
-    if (tiles.length) this.jets.push(new Jet({ ...mouth }, tiles));
+  breath(nozzle: () => Point, tiles: readonly Tile[]): void {
+    if (tiles.length) this.jets.push(new Jet(nozzle, tiles));
   }
 
   update(ms: number, battle: Training): void {

@@ -157,6 +157,10 @@ export class Dragons {
     return this.actors[index].mode;
   }
 
+  frozen(index: number, now: number) {
+    return this.actors[index].frozenUntil > now;
+  }
+
   breaths(now: number): readonly Warning[] {
     return this.actors.flatMap(({ breath }, source) =>
       breath

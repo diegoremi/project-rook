@@ -202,6 +202,10 @@ export class Training {
     return this.dragons?.drain() ?? [];
   }
 
+  public dragonFrozen(index: number) {
+    return this.dragons?.frozen(index, this.now) ?? false;
+  }
+
   public dragonMode(index: number) {
     return this.dragons?.mode(index);
   }

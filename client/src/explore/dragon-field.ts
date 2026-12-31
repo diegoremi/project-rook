@@ -2,13 +2,16 @@ import type Phaser from 'phaser';
 import { tileToPixelX, tileToPixelY } from '../game/movement/TileMath';
 import type { Encounter } from './encounter';
 import type { Tile } from './motion';
+import { talonTrail } from './talon-trail';
+import { jawOpen, paintDragon, RIG } from './dragon-rig';
 import { DragonFire } from './dragon-fire';
 import { cavern, lairs } from './havenreach';
 
 type Point = { x: number; y: number };
 const TILE = cavern.map.tilewidth;
 const STEP_MS = 230;
-const STRIKE_MS = 320;
+const STRIKE_MS = 480;
+const ROAR_MS = 540;
 const ARRIVAL_MS = 640;
 const ALERT_MS = 1150;
 const { sin, cos, round, min, max, abs, PI } = Math;
@@ -22,11 +25,17 @@ function figure(scene: Phaser.Scene, tile: Tile, index: number, depth: number) {
     .graphics()
     .setPosition(x, y)
     .setDepth(y - 0.5);
+  // Reuse the canvas on floor changes. It is the single animated sprite
+  // used by the depth sorter, hit feedback and ice snapshot.
+  const key = 'live-dragon-' + index;
+  const surface = scene.textures.exists(key)
+    ? (scene.textures.get(key) as Phaser.Textures.CanvasTexture)
+    : scene.textures.createCanvas(key, RIG.width, RIG.height)!;
   const body = scene.add
-    .image(x, y + 10, 'wyrms', index)
+    .image(x, y + 11, key)
     .setDepth(y)
-    .setOrigin(0.5, 1)
-    .setDisplaySize(size, size)
+    .setOrigin(0.5, RIG.anchor / RIG.height)
+    .setScale(size / RIG.scale)
     .setFlipX(index === 1);
   const bar = scene.add.graphics().setDepth(depth);
   const label = scene.add
@@ -44,6 +53,12 @@ function figure(scene: Phaser.Scene, tile: Tile, index: number, depth: number) {
   const sparks = scene.add.graphics().setDepth(depth - 1);
   return {
     body,
+    surface,
+    phase: 0,
+    frameMs: 0,
+    open: false,
+    nozzle: { x: 0, y: 0 },
+    emit: null as readonly Tile[] | null,
     label,
     x,
     y,
@@ -67,11 +82,12 @@ function figure(scene: Phaser.Scene, tile: Tile, index: number, depth: number) {
 
 type Figure = ReturnType<typeof figure>;
 
-function mouth({ body, size }: Figure, i: number) {
-  return {
-    x: body.x + (body.flipX ? -1 : 1) * size * (i ? 0.32 : 0.345),
-    y: body.y - size * (i ? 0.68 : 0.56),
-  };
+function mouth({ body, nozzle }: Figure) {
+  const dx = nozzle.x * body.scaleX * (body.flipX ? -1 : 1),
+    dy = nozzle.y * body.scaleY;
+  const c = cos(body.rotation),
+    s = sin(body.rotation);
+  return { x: body.x + dx * c - dy * s, y: body.y + dx * s + dy * c };
 }
 
 // Follow the authoritative tile without shifting a hitbox or camera during a lunge.
@@ -86,7 +102,7 @@ function walk(fig: Figure, tile: Tile, ms: number, snap: boolean) {
     stride.toX = x;
     stride.toY = y;
     stride.elapsed = snap ? STEP_MS : 0;
-    stride.foot *= -1;
+    if (!snap) stride.foot *= -1;
   }
   stride.elapsed = min(STEP_MS, stride.elapsed + ms);
   const t = stride.elapsed / STEP_MS;
@@ -94,35 +110,6 @@ function walk(fig: Figure, tile: Tile, ms: number, snap: boolean) {
   fig.x = stride.fromX + (x - stride.fromX) * progress;
   fig.y = stride.fromY + (y - stride.fromY) * progress;
   return t === 1 ? 0 : sin(t * PI);
-}
-
-// Draw curved, tapered talon trails at the point of contact, even if the hero
-// steps away before the last embers fade.
-const CLAW_LAYERS = [
-  { color: 0xc52908, alpha: 0.86, width: 4 },
-  { color: 0xff9013, alpha: 1, width: 2.7 },
-  { color: 0xfff7b2, alpha: 1, width: 1.35 },
-];
-function claws({ strike, sparks, body }: Figure, reduced: boolean) {
-  const t = strike.elapsed / STRIKE_MS;
-  const side = body.flipX ? -1 : 1;
-  const fade = min(1, (1 - t) * 2);
-  const head = reduced ? 1 : min(1, t * 3.2);
-  const tail = reduced ? 0 : max(0, (t - 0.36) * 1.55);
-  const first = Math.ceil(tail * 24);
-  const last = Math.floor(head * 24);
-  for (const { color, alpha, width } of CLAW_LAYERS) {
-    sparks.fillStyle(color, alpha * fade);
-    for (let j = first; j <= last; j++) {
-      const q = j / 24;
-      const edge = sin(PI * q);
-      const x = round(strike.x + side * ((q - 0.5) * 42 + edge * 8));
-      const y = round(strike.y - 26 + (q - 0.5) * 55);
-      const r = max(1, round(width * edge));
-      for (let claw = -1; claw <= 1; claw++)
-        sparks.fillRect(x + side * 10 * claw - r, y - 6 * claw - r, 2 * r, 2 * r + 1);
-    }
-  }
 }
 
 function arrival({ light, sparks, size, arrival, x, y }: Figure, color: number) {
@@ -148,6 +135,7 @@ function arrival({ light, sparks, size, arrival, x, y }: Figure, color: number) 
 
 export class DragonField {
   private figures: Figure[];
+  private readonly atlas: Parameters<CanvasRenderingContext2D['drawImage']>[0];
   private fire: DragonFire;
   private time = 0;
 
@@ -156,6 +144,7 @@ export class DragonField {
     depth: number,
     private reduced: boolean,
   ) {
+    this.atlas = scene.textures.get('dragon-parts').getSourceImage() as typeof this.atlas;
     this.figures = lairs.map((tile, i) => figure(scene, tile, i, depth));
     this.fire = new DragonFire(scene, depth - 2, reduced);
   }
@@ -170,8 +159,8 @@ export class DragonField {
   }
 
   feet(i: number) {
-    const { x, y, body } = this.figures[i];
-    return { x, y, body };
+    const { x, y, body, size } = this.figures[i];
+    return { x, y, body, size };
   }
 
   hit(i: number) {
@@ -180,8 +169,8 @@ export class DragonField {
 
   breathe(i: number, tiles: readonly Tile[]) {
     const fig = this.figures[i];
-    fig.roar = 480;
-    this.fire.breath(mouth(fig, i), tiles);
+    fig.roar = ROAR_MS;
+    fig.emit = tiles;
   }
 
   melee(i: number, hero: Point) {
@@ -214,11 +203,11 @@ export class DragonField {
         .fillRect(round(px), round(py), s, s);
     }
     if (charge > 0) {
-      const m = mouth(fig, i);
+      const m = mouth(fig);
       for (let k = 4; k >= 1; k--)
         sparks
           .fillStyle(k === 1 ? 0xffff95 : 0xff5206, k === 1 ? 0.94 : 0.18)
-          .fillCircle(m.x, m.y, k * (1.5 + charge * 4));
+          .fillCircle(m.x, m.y, k * (0.75 + charge * 1.5));
       for (let k = 0; k < 10; k++) {
         const a = k * 2.4 + t * 0.006,
           d = 35 * ((k * 0.54 + t * 0.001) % 1);
@@ -226,12 +215,21 @@ export class DragonField {
       }
     }
     if (fig.arrival) arrival(fig, color);
-    if (fig.strike.elapsed < STRIKE_MS) claws(fig, this.reduced);
+    if (fig.strike.elapsed < STRIKE_MS)
+      talonTrail(
+        sparks,
+        fig.strike.x,
+        fig.strike.y,
+        fig.body.flipX ? -1 : 1,
+        fig.strike.elapsed / STRIKE_MS,
+        i === 1,
+        this.reduced,
+      );
   }
 
   private health(fig: Figure, i: number, hp: number, maxHp: number, hero: Point) {
     const { x, y, bar, label, size } = fig;
-    const baseY = y - size - 4;
+    const baseY = y - size - 12;
     const w = i ? 146 : 116;
     const behind = abs(hero.x - x) < w / 2 + 22 && abs(hero.y - 25 - baseY + 12) < 40;
     label.setVisible(!behind);
@@ -268,7 +266,6 @@ export class DragonField {
 
   update(ms: number, encounter: Encounter, hero: Point) {
     if (!this.reduced) this.time += ms;
-    this.fire.update(ms, encounter.battle);
     const preparations = encounter.battle.breaths;
     this.figures.forEach((fig, i) => {
       const { body, shadow, label, bar, light, sparks, strike, stride, size } = fig;
@@ -285,11 +282,13 @@ export class DragonField {
           fig.shake = fig.roar = fig.arrival = 0;
           fig.charging = fig.chasing = false;
           fig.alert = 0;
+          fig.emit = null;
           strike.elapsed = STRIKE_MS;
         }
         return;
       }
       const entering = !fig.alive || !fig.initialized;
+      const frozen = encounter.battle.dragonFrozen(i);
       const lift = walk(fig, tile, ms, entering || this.reduced);
       const { x, y } = fig;
       if (!fig.alive) {
@@ -309,17 +308,38 @@ export class DragonField {
       const chase = encounter.battle.dragonMode(i) === 'chase';
       fig.alert = chase && !fig.chasing ? ALERT_MS : max(0, fig.alert - ms);
       fig.chasing = chase;
-      if (!fig.charging && !fig.roar && !attacking) {
+      if (!frozen && !fig.charging && !fig.roar && !attacking) {
         const dx = wind || chase ? hero.x - x : stride.toX - stride.fromX;
         if (abs(dx) > 4) body.setFlipX(dx < 0);
       }
       fig.charging = !!wind;
       const side = body.flipX ? -1 : 1;
-      const idle = this.reduced ? 0 : sin(this.time / 510 + i * 1.64);
+
       const recoil = this.reduced ? 0 : sin(fig.shake / 33) * fig.shake * 0.043;
-      const surge = this.reduced ? 0 : sin((PI * fig.roar) / 480);
+      const surge = this.reduced ? 0 : sin((PI * fig.roar) / ROAR_MS);
       const t = strike.elapsed / STRIKE_MS;
       const lunge = attacking && !this.reduced ? sin(PI * Math.sqrt(t)) : 0;
+      // The previous paint is also the exact pose captured by the frost effect.
+      if (!frozen || entering) {
+        if (!this.reduced) fig.phase += ms;
+        fig.frameMs += ms;
+        const breath = 1 - fig.roar / ROAR_MS;
+        const open = jawOpen(charge, breath);
+        const moving = !this.reduced && (fig.emit || attacking || fig.frameMs >= 1000 / 30);
+        if (entering || moving || open !== fig.open) {
+          fig.open = open;
+          fig.nozzle = paintDragon(fig.surface.getContext(), this.atlas, i === 1, {
+            time: fig.phase,
+            step: stride.elapsed / STEP_MS,
+            foot: stride.foot,
+            charge,
+            breath,
+            strike: t,
+            reduced: this.reduced,
+          });
+          fig.frameMs %= 1000 / 30;
+        }
+      }
       const behind = hero.y < y && hero.y > y - size && abs(hero.x - x) < size * 0.45;
       const fade = 1 - 0.75 * max(0, 1 - (ARRIVAL_MS - fig.arrival) / 250);
       if (body.depth !== y) {
@@ -330,20 +350,22 @@ export class DragonField {
       body
         .setPosition(
           x + recoil + side * surge * 5 + strike.dx * lunge * 14,
-          y + 11 + idle * 2 - charge * 4 - lift * 5 + strike.dy * lunge * 10,
+          y + 11 + strike.dy * lunge * 8,
         )
-        .setRotation(
-          side * (idle * 0.011 + surge * 0.04 - charge * 0.04 + lunge * 0.083) +
-            lift * stride.foot * 0.024,
-        )
+        .setRotation(side * (surge * 0.018 + lunge * 0.075))
         .setAlpha(fade * (behind ? 0.44 : fig.shake > 120 ? 0.72 : 1));
       shadow
         .setPosition(x, y)
         .setScale(1 - lift * 0.075)
         .setAlpha(fade);
       light.setPosition(x, y);
-      this.illuminate(fig, i, charge);
+      if (fig.emit) {
+        this.fire.breath(() => mouth(fig), fig.emit);
+        fig.emit = null;
+      }
+      this.illuminate(fig, i, frozen ? 0 : charge);
       this.health(fig, i, hp, maxHp, hero);
     });
+    this.fire.update(ms, encounter.battle);
   }
 }

@@ -303,12 +303,15 @@ describe('Hunting, melee and automatic respawns', () => {
     b.update(950, west);
     b.cast(2, west, 0);
     b.update(400, west);
+    expect(b.dragonFrozen(0)).toBe(true);
+    expect(b.dragonFrozen(1)).toBe(false);
     const pos = b.targets[0].tile;
     b.drainDragonEvents();
     b.update(1900, west);
     expect(b.targets[0].tile).toEqual(pos);
     expect(b.drainDragonEvents()).toEqual([]);
     b.update(1500, west);
+    expect(b.dragonFrozen(0)).toBe(false);
     expect(b.targets[0].tile).not.toEqual(pos);
     expect(b.drainDragonEvents().some((e) => e.type === 'melee')).toBe(true);
   });

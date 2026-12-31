@@ -185,10 +185,11 @@ export class SkillEffects {
     this.frost = new Frost(scene, depth + 0.5);
   }
 
-  public incoming({ x, y }: Point, damage: number, absorbed: number) {
+  public incoming({ x, y }: Point, damage: number, absorbed: number, swipe = false) {
     const hero = { x, y: y - 25 };
     const tint = absorbed ? palette[this.shield ?? 'mana'] : crimson;
-    this.animate(350, (t) => burst(this.ink, hero, tint, this.reduced ? 0.55 : t));
+    if (!swipe || absorbed)
+      this.animate(350, (t) => burst(this.ink, hero, tint, this.reduced ? 0.55 : t));
     if (absorbed) this.label(x, y - 73, String(absorbed), '#8afaff');
     if (damage) this.label(x, y - (absorbed ? 92 : 73), '−' + damage, '#ff907c');
   }
@@ -201,10 +202,10 @@ export class SkillEffects {
     const target = index >= 0 ? aim() : origin;
     const center = () => {
       if (index < 0) return hero;
-      const { x, y, body } = aim();
+      const { x, y, body, size = body.displayHeight } = aim();
       return {
         x,
-        y: y - body.displayHeight * (body.displayHeight > 80 || index === 0 ? 0.43 : 0.25),
+        y: y - size * (size > 80 || index === 0 ? 0.43 : 0.25),
       };
     };
     const enemy = center();
@@ -244,7 +245,8 @@ export class SkillEffects {
         } else {
           this.animate(360, (t) => burst(g, enemy, palette[id], this.reduced ? 0.4 : t));
         }
-        const height = aim().body.displayHeight;
+        const dest = aim();
+        const height = dest.size ?? dest.body.displayHeight;
         this.label(
           target.x,
           target.y - (height > 80 ? height * 0.64 : event.target === 0 ? 84 : 40),

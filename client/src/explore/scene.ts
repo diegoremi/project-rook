@@ -5,6 +5,7 @@ import { DragonField } from './dragon-field';
 import { Stairway } from './stairway';
 import stairUrl from './art/stairs.png';
 import dragonUrl from './art/wyrms.png';
+import partsUrl from './art/dragon-parts.webp';
 import { SkillEffects } from './skill-effects';
 import { TrainingField } from './training-field';
 import { Spellbar } from './spellbar';
@@ -63,6 +64,7 @@ export class Exploration extends Phaser.Scene {
 
   public preload(): void {
     preloadWorld(this);
+    this.load.image('dragon-parts', partsUrl);
     this.load.spritesheet('wyrms', dragonUrl, { frameWidth: 224, frameHeight: 224 });
     this.load.spritesheet('stairs', stairUrl, { frameWidth: 96, frameHeight: 96 });
     this.load.spritesheet('heroes', atlasUrl, { frameWidth: FRAME, frameHeight: FRAME });
@@ -76,6 +78,7 @@ export class Exploration extends Phaser.Scene {
         'heroes',
         'pointer',
         'wyrms',
+        'dragon-parts',
         'stairs',
         ...[...surface.atlases, ...cavern.atlases].map((set) => set.name),
       ].every((key) => this.textures.exists(key))
@@ -291,12 +294,14 @@ export class Exploration extends Phaser.Scene {
       this.effects.play(event, origin);
     }
     if (this.field instanceof DragonField) {
+      let swipe = false;
       for (const event of battle.drainDragonEvents()) {
         if (event.type === 'breath') this.field.breathe(event.source, event.tiles);
         if (event.type === 'damage') {
           if (event.damage) this.hurt = 165;
-          this.effects.incoming(origin, event.damage, event.absorbed);
+          this.effects.incoming(origin, event.damage, event.absorbed, swipe);
         }
+        swipe = event.type === 'melee';
         if (event.type === 'melee') this.field.melee(event.source, origin);
         if (event.type === 'respawn')
           this.bar.notify(event.source ? 'El Magno ha vuelto' : 'El dragón ha vuelto');

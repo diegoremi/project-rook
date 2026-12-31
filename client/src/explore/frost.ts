@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 type Ink = Phaser.GameObjects.Graphics;
 type Sprite = Phaser.GameObjects.Image;
 type Point = { x: number; y: number };
-export type Aim = Point & { body: Sprite };
+export type Aim = Point & { body: Sprite; size?: number };
 const { min, max, round, cos, sin, PI, abs } = Math;
 const clamp = (n: number) => max(0, min(1, n));
 const white = 0xf4ffff;
@@ -36,15 +36,18 @@ function mistTexture(scene: Phaser.Scene) {
   tex.refresh();
 }
 
-// Phaser's Canvas renderer has no sprite tint. Cache a blue luminance ramp per
-// frame so the frozen creature retains its eyes, scales and silhouette.
-function iceShell(scene: Phaser.Scene, sprite: Sprite) {
+// Canvas has no sprite tint. Cache the practice targets, but take a new
+// snapshot of the articulated pose each time a living dragon freezes.
+function iceShell(scene: Phaser.Scene, sprite: Sprite, animated: boolean) {
   const { frame } = sprite;
   const key = 'rime-' + sprite.texture.key + '-' + frame.name;
-  if (!scene.textures.exists(key)) {
+  if (animated || !scene.textures.exists(key)) {
     const { cutX, cutY, cutWidth: w, cutHeight: h } = frame;
-    const tex = scene.textures.createCanvas(key, w, h)!;
+    const tex = scene.textures.exists(key)
+      ? (scene.textures.get(key) as Phaser.Textures.CanvasTexture)
+      : scene.textures.createCanvas(key, w, h)!;
     const ctx = tex.getContext();
+    ctx.clearRect(0, 0, w, h);
     ctx.drawImage(
       frame.source.image as Parameters<typeof ctx.drawImage>[0],
       cutX,
@@ -168,13 +171,12 @@ export class Frost {
   }
 
   freeze(aim: () => Aim, reduced: boolean) {
-    const { body } = aim();
-    const shell = iceShell(this.scene, body);
+    const { body, size = body.displayHeight } = aim();
+    const shell = iceShell(this.scene, body, body.texture.key.startsWith('live-dragon-'));
     // Draw the ice at the creature's depth. A hero on the same row walks in
     // front of the crystals, and can still be seen through a nearer dragon.
     const g = this.scene.add.graphics();
     let shatteredAt: number | undefined;
-    const size = body.displayHeight;
     const w = size * 0.36 + 6;
     const draw = (progress: number) => {
       if (!body.visible) {
