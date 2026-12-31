@@ -1,4 +1,5 @@
 import { lairs } from './havenreach';
+import { GROUND_SLOTS, groundKey, validGround, type Pile } from './ground';
 import { dropsFor, equipment, gear, slots, type GearStats } from './equipment';
 import type { Tile } from './motion';
 
@@ -40,6 +41,7 @@ interface Save {
   stash: Pack;
   packs: Pack[];
   bodies: Record<number, Corpse>;
+  ground: Record<string, Pile>;
   next: number[];
 }
 
@@ -123,7 +125,10 @@ export function move(from: Pack, slot: number, to: Pack, dest?: number, quantity
 
 export function takeAll(from: Pack, to: Pack): number {
   let moved = 0;
-  for (let slot = 0; slot < from.length; slot++) moved += move(from, slot, to);
+  // A hero's backpack must be worn explicitly. A pouch is ordinary cargo.
+  for (let slot = 0; slot < from.length; slot++) {
+    if (from[slot]?.id !== 'pack') moved += move(from, slot, to);
+  }
   return moved;
 }
 
@@ -140,13 +145,14 @@ function deposit(body: Corpse, ...drops: Stack[]) {
   }
 }
 
-function validPack(pack: unknown, size: number): pack is Pack {
+function validPack(pack: unknown, size: number, onGround = false): pack is Pack {
   return (
     Array.isArray(pack) &&
     pack.length === size &&
     pack.every((s: Stack | null) => {
       if (s === null) return true;
       if (!s || typeof s.id !== 'string' || !Object.hasOwn(goods, s.id)) return false;
+      if (s.id === 'pack' && !onGround) return false;
       const spec = goods[s.id];
       if (!Number.isInteger(s.count) || s.count < 1 || s.count > spec.max) return false;
       return 'size' in spec ? validPack(s.inside, spec.size) : s.inside === undefined;
@@ -177,7 +183,7 @@ function read(saved: string | null): Save | undefined {
     if (
       !Array.isArray(state?.packs) ||
       state.packs.length !== 4 ||
-      !state.packs.every((p) => validPack(p, goods.pack.size))
+      !state.packs.every((p) => validPack(p, goods.pack.size) || validPack(p, 0))
     )
       return;
     const { bodies, next, equipped, stash } = state;
@@ -219,6 +225,22 @@ function read(saved: string | null): Save | undefined {
       )
         return;
     }
+    // Existing v2 worlds have four worn backpacks and no ground field yet.
+    if (state.ground === undefined) state.ground = {};
+    const { ground } = state;
+    if (!ground || typeof ground !== 'object' || Array.isArray(ground)) return;
+    let backpacks = 0;
+    for (const [key, pile] of Object.entries(ground)) {
+      if (
+        !validGround(pile?.ref) ||
+        pile.ref.path !== undefined ||
+        key !== groundKey(pile.ref) ||
+        !validPack(pile.items, GROUND_SLOTS, true)
+      )
+        return;
+      backpacks += pile.items.filter((s) => s?.id === 'pack').length;
+    }
+    if (backpacks !== state.packs.filter((p) => p.length === 0).length) return;
     const seen = new Set<Item>();
     function unique(pack: Pack): boolean {
       for (const item of pack) {
@@ -231,9 +253,9 @@ function read(saved: string | null): Save | undefined {
       return true;
     }
     if (
-      ![...state.packs, ...equipped, stash, ...Object.values(bodies).map((b) => b.items)].every(
-        unique,
-      )
+      ![...state.packs, ...equipped, stash].every(unique) ||
+      !Object.values(bodies).every((body) => unique(body.items)) ||
+      !Object.values(ground).every((pile) => unique(pile.items))
     )
       return;
     return state;
@@ -247,6 +269,7 @@ export class Loot {
   readonly stash: Pack;
   readonly packs: Pack[];
   readonly bodies: Record<number, Corpse>;
+  readonly ground: Record<string, Pile>;
   private readonly next: number[];
 
   constructor(saved: string | null = null, state = read(saved)) {
@@ -254,6 +277,7 @@ export class Loot {
     this.stash = state?.stash ?? empty(60);
     this.packs = state?.packs ?? Array.from({ length: 4 }, starter);
     this.bodies = state?.bodies ?? {};
+    this.ground = state?.ground ?? {};
     this.next = state?.next ?? [0, 1];
   }
 
@@ -294,6 +318,9 @@ export class Loot {
       equipped: this.equipped,
       stash: this.stash,
       bodies,
+      ground: Object.fromEntries(
+        Object.entries(this.ground).filter(([, pile]) => pile.items.some(Boolean)),
+      ),
       next: this.next,
     });
   }

@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { createRequire } from 'node:module';
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { groundKey, type GroundRef } from '../src/explore/ground';
+import { cavern } from '../src/explore/havenreach';
 import { goods, Loot } from '../src/explore/loot';
 import { worldInventory } from '../src/explore/world-inventory';
 
@@ -98,6 +100,79 @@ it('prevents two tabs from collecting the same unique item into different packs'
   const final = Loot.restore((await (await get()).json()).inventory)!;
   expect(final.bodies[body].items[slot]).toBeNull();
   expect(final.packs.flat().filter((item) => item?.id === 'sunSword')).toHaveLength(1);
+});
+
+const caveFloor: GroundRef = { side: 'ground', id: 1, tile: drop.tile };
+
+function worldBeforeGroundItems() {
+  const server = world();
+  const loot = new Loot();
+  const body = loot.drop(1);
+  const slot = loot.bodies[body].items.findIndex((item) => item?.id === 'sunSword');
+  const legacy = JSON.parse(loot.serialize());
+  delete legacy.ground;
+  const revision = 8;
+  server.sqlite
+    .prepare('INSERT INTO world_inventory VALUES (1, ?, ?)')
+    .run(revision, JSON.stringify(legacy));
+  const action = {
+    type: 'move',
+    from: { side: 'loot', id: body },
+    slot,
+    item: 'sunSword',
+    count: 1,
+    to: caveFloor,
+  };
+  return { ...server, revision, action };
+}
+
+it('upgrades a v2 world without resetting its loot or losing an item on a rejected placement', async () => {
+  const { get, post, sqlite, revision, action } = worldBeforeGroundItems();
+  const before = await (await get()).json();
+  const original = Loot.restore(before.inventory)!;
+  expect(original.ground).toEqual({});
+  expect(original.bodies[action.from.id].items[action.slot]?.id).toBe('sunSword');
+  const stairs = { ...caveFloor, tile: cavern.stair };
+  expect((await post({ revision, action: { ...action, to: stairs } })).status).toBe(422);
+  sqlite.exec(`CREATE TRIGGER fail_placement BEFORE UPDATE ON world_inventory
+    BEGIN SELECT RAISE(ABORT, 'save unavailable'); END`);
+  expect((await post({ revision, action })).status).toBe(503);
+  expect(await (await get()).json()).toEqual(before);
+  sqlite.exec('DROP TRIGGER fail_placement');
+  expect((await post({ revision, action })).status).toBe(200);
+  const after = await (await get()).json();
+  expect(after.revision).toBe(revision + 1);
+  const saved = Loot.restore(after.inventory)!;
+  expect(saved.bodies[action.from.id].items[action.slot]).toBeNull();
+  expect(saved.ground[groundKey(caveFloor)].items.filter(Boolean)).toEqual([
+    { id: 'sunSword', count: 1 },
+  ]);
+  expect(saved.packs).toEqual(original.packs);
+  expect(saved.nextBody(1)).toBe(original.nextBody(1));
+});
+
+it('delivers a unique item on the ground once across concurrent pickups, retries and reloads', async () => {
+  const { get, post, revision, action } = worldBeforeGroundItems();
+  expect((await post({ revision, action })).status).toBe(200);
+  const placed = await (await get()).json();
+  const saved = Loot.restore(placed.inventory)!;
+  const slot = saved.ground[groundKey(caveFloor)].items.findIndex((s) => s?.id === 'sunSword');
+  const pickup = (hero: number, version = placed.revision) =>
+    post({
+      revision: version,
+      action: { ...action, from: caveFloor, slot, to: { side: 'pack', id: hero } },
+    });
+  const writes = await Promise.all([pickup(0), pickup(1)]);
+  expect(writes.map((r) => r.status).sort()).toEqual([200, 409]);
+  const final = await (await get()).json();
+  expect(final.revision).toBe(revision + 2);
+  for (const response of writes) expect(await response.json()).toEqual(final);
+  const loot = Loot.restore(final.inventory)!;
+  expect(loot.ground).toEqual({});
+  expect(loot.packs.flat().filter((s) => s?.id === 'sunSword')).toHaveLength(1);
+  expect((await pickup(2)).status).toBe(409);
+  expect((await pickup(2, final.revision)).status).toBe(422);
+  expect(await (await get()).json()).toEqual(final);
 });
 
 it('rejects cross-site writes, forged snapshots and invalid actions without committing', async () => {

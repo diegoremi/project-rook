@@ -1,4 +1,7 @@
 import { Remains } from './remains';
+import { GroundField, preloadGround } from './ground-field';
+import { GroundInput, withinReach } from './ground-input';
+import type { GroundRef } from './ground';
 import { Expedition } from './expedition';
 import type { InventoryStore } from './inventory-store';
 import { Bags } from './bags';
@@ -38,6 +41,8 @@ export class Exploration extends Phaser.Scene {
 
   private expedition = new Expedition(() => this.bags.corpses);
   private remains?: Remains;
+  private ground!: GroundInput;
+  private pendingGround?: { ref: GroundRef; inspect: boolean };
   private get motion() {
     return this.expedition.active.motion;
   }
@@ -75,6 +80,7 @@ export class Exploration extends Phaser.Scene {
 
   public preload(): void {
     preloadWorld(this);
+    preloadGround(this);
     this.load.image('dragon-parts', partsUrl);
     this.load.spritesheet('wyrms', dragonUrl, { frameWidth: 224, frameHeight: 224 });
     this.load.spritesheet('stairs', stairUrl, { frameWidth: 96, frameHeight: 96 });
@@ -87,6 +93,8 @@ export class Exploration extends Phaser.Scene {
     if (
       ![
         'heroes',
+        'ground-gear',
+        'ground-loot',
         'pointer',
         'wyrms',
         'dragon-parts',
@@ -100,7 +108,10 @@ export class Exploration extends Phaser.Scene {
     this.bags = new Bags(
       (message) => this.bar.notify(message),
       this.store,
-      () => this.syncGear(),
+      () => {
+        this.syncGear();
+        this.ground.sync(this.store.loot.ground);
+      },
     );
     lairs.forEach((_, i) => {
       try {
@@ -120,7 +131,10 @@ export class Exploration extends Phaser.Scene {
         this.pose = this.hurt = 0;
         this.bar.update(0);
       },
-      cancel: () => this.expedition.cancel(),
+      cancel: () => {
+        this.pendingGround = undefined;
+        this.expedition.cancel();
+      },
       stairs: () => this.goStairs(),
       backpack: () => this.bags.toggle(),
       dragon: (i) => this.dragon(i),
@@ -132,6 +146,7 @@ export class Exploration extends Phaser.Scene {
       this.scale.off('resize', this.fit, this);
       this.input.off('pointerdown', this.walkTo, this);
       this.hud.dispose();
+      this.ground.dispose();
       this.bags.dispose();
     });
     this.ready = true;
@@ -146,6 +161,17 @@ export class Exploration extends Phaser.Scene {
     this.syncGear();
     this.bar = new Spellbar(this.encounter.battle, (i) => this.cast(i));
     this.reveal = buildWorld(this, this.world);
+    const floor = Number(this.expedition.below);
+    this.ground = new GroundInput(
+      this,
+      this.bags,
+      new GroundField(this, floor),
+      floor,
+      (ref) => withinReach(this.world, this.motion.tile, ref),
+      (ref, inspect) => this.visitGround(ref, inspect),
+      (message) => this.bar.notify(message),
+    );
+    this.ground.sync(this.store.loot.ground);
     this.stair = new Stairway(this, this.world.stair, this.expedition.below);
     this.remains = this.expedition.below ? new Remains(this, this.height + 4) : undefined;
     this.field = this.expedition.below
@@ -172,6 +198,7 @@ export class Exploration extends Phaser.Scene {
 
   private changeFloor() {
     this.hud.stop();
+    this.ground.dispose();
     this.bags.close();
     this.effects.clear();
     for (const obj of this.children.getChildren().slice()) obj.destroy();
@@ -201,6 +228,32 @@ export class Exploration extends Phaser.Scene {
   private collect(id: number) {
     this.hud.stop();
     if (!this.expedition.approachBody(id)) this.bar.notify('No hay ruta al cadáver');
+  }
+
+  private visitGround(ref: GroundRef, inspect: boolean) {
+    this.hud.stop();
+    if (withinReach(this.world, this.motion.tile, ref)) {
+      this.motion.face(ref.tile);
+      this.bags.openGround(ref, inspect);
+      return;
+    }
+    // Approach an adjacent accessible square instead of standing on the item.
+    const { x, y } = ref.tile;
+    const spots = [];
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++) {
+        const spot = { x: x + dx, y: y + dy };
+        if (
+          withinReach(this.world, spot, ref) &&
+          (spot.x !== this.world.stair.x || spot.y !== this.world.stair.y)
+        )
+          spots.push(spot);
+      }
+    const cost = (p: typeof ref.tile) =>
+      Math.hypot(p.x - this.motion.tile.x, p.y - this.motion.tile.y);
+    spots.sort((a, b) => cost(a) - cost(b));
+    if (spots.some((p) => this.motion.goTo(p.x, p.y))) this.pendingGround = { ref, inspect };
+    else this.bar.notify('No hay ruta al objeto.');
   }
 
   private fit(): void {
@@ -264,6 +317,14 @@ export class Exploration extends Phaser.Scene {
   private walkTo(pointer: Phaser.Input.Pointer): void {
     if (this.hud.paused || pointer.rightButtonDown()) return;
     const point = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    if (this.bags.placing) {
+      this.ground.place({
+        side: 'ground',
+        id: Number(this.expedition.below),
+        tile: { x: pixelToTileX(point.x, TILE), y: pixelToTileY(point.y, TILE) },
+      });
+      return;
+    }
     if (this.stair.pick(point)) return this.goStairs();
     const picked = this.field.pick(point);
     const loot = this.remains?.pick(point, picked !== -1) ?? -1;
@@ -295,8 +356,19 @@ export class Exploration extends Phaser.Scene {
     if (searched !== null && !this.expedition.withinReach(searched)) this.bags.leaveCorpse();
     const corpse = this.expedition.arrive();
     if (corpse !== null) this.bags.openCorpse(corpse);
+    const viewing = this.bags.viewingGround;
+    if (viewing && !withinReach(this.world, this.motion.tile, viewing)) this.bags.leaveGround();
+    if (this.pendingGround && !this.motion.moving && !this.motion.target) {
+      const { ref, inspect } = this.pendingGround;
+      this.pendingGround = undefined;
+      if (withinReach(this.world, this.motion.tile, ref)) {
+        this.motion.face(ref.tile);
+        this.bags.openGround(ref, inspect);
+      } else this.bar.notify('No se pudo llegar al objeto.');
+    }
     this.hud.inventory(this.bags.opened);
     const { position, facing, progress, tile, target } = this.motion;
+    this.ground.showRange(tile);
     const x = tileToPixelX(position.x, TILE);
     const y = tileToPixelY(position.y, TILE);
     const origin = { x, y };
