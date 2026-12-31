@@ -192,6 +192,19 @@ Coordenadas actuales para comprobar el recorrido, en orden X, Y, Z. Los marcador
 4. En dos navegadores, activar seguimiento con `P`, cruzar, combatir y volver. Comprobar que el zoom de un jugador no cambia la vista del otro y que al reconectar dentro del plazo de gracia de la sala activa (15 segundos) se conservan el piso y la posición confirmados.
 5. En las cavernas, probar 667 × 375 y 844 × 390 en horizontal. Comparar la invitación y el panel de compañero mientras patrullan ambos dragones. Verificar que los controles no tapen el nombre, la vida ni el aviso de ataque de cada dragón visible y que tocar su nombre siga seleccionando el objetivo correcto. Repetir al girar la pantalla y al cambiar el zoom.
 
+### 3.6 Aggro en las cavernas
+
+La simulación de exploración resuelve [PRD §11.5](PRD.md#115-elección-de-objetivo-de-los-dragones-aggro) en local y en el servidor de dúo. Cada dragón conserva su propio estado temporal en `client/src/explore/dragon-aggro.ts`. El campo opcional `BattleView.aggro` comunica el ID del personaje perseguido por cada dragón o `null`. Solo la interfaz de dúo traduce al otro jugador como **Aliado**.
+
+- **Detección.** El dragón detecta jugadores visibles a 8 casillas y puede seguirlos a una distancia de hasta 10. La guarida abarca 10 casillas alrededor del punto de aparición. Si pierde de vista al objetivo y no hay otro candidato, recuerda la última casilla vista durante 2,4 s. Salir de la guarida o del piso corta la persecución.
+- **Revisión.** Cada 2 s para el Dragón y 1,5 s para el Magno, sumar el daño efectivo desde la última decisión, restar 12 puntos por casilla de distancia y dar 12 puntos extra al objetivo actual. Conservarlo en empate. Las diagonales cuentan como una casilla.
+- **Provocación.** Un impacto de Torbellino con daño da prioridad al guerrero durante 2,5 s mientras siga visible y dentro de la guarida. Al vencer el plazo, volver a evaluar a los candidatos. Desde el pasillo, si el guerrero no tiene un ataque en curso ni eligió otro objetivo, se acerca al dragón que persigue al compañero.
+
+**Prueba de regresión**
+
+1. En dúo, bajar con `V` y dejar que el sacerdote ataque primero al Dragón. Comprobar **Tú** para el sacerdote y **Aliado** para el guerrero. Pulsar `T` desde el pasillo como guerrero y comprobar que al golpear se invierten los indicadores sin mover el cono ya marcado. Repetir con el Magno.
+2. Retirarse ambos a la escalera y comprobar el regreso del dragón. En local, ordenar a la arquera que ataque al Magno desde el pasillo y verificar que entra en la guarida antes de disparar. Tras derrotarlo, comprobar que reaparece sin heredar el objetivo anterior.
+
 ---
 
 ## 4. Estructura inicial del repositorio

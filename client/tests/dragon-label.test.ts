@@ -2,10 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { placeDragonLabel } from '../src/explore/dragon-label';
 import { cameraZoom } from '../src/explore/zoom';
 
-describe('Dragon names in landscape', () => {
+describe('Dragon names and target alerts', () => {
   const view = { width: 844, height: 390, scrollX: 330, scrollY: 295, zoom: 1 };
   const dragon = { x: 336, y: 528, size: 155 };
   const magno = { x: 1200, y: 528, size: 192 };
+
+  it('moves the Magno alert clear of the target indicator on desktop', () => {
+    const zoom = cameraZoom(1366, 768, 100);
+    const camera = { width: 1366, height: 768, scrollX: 320, scrollY: 160, zoom };
+    const paths = { left: 514, right: 852, top: 18, bottom: 77 };
+    const anchor = placeDragonLabel(camera, [paths], magno, 200, 35)!;
+    const top = 384 + (anchor.y - camera.scrollY - 384 - 35) * zoom;
+    expect(top).toBeGreaterThan(paths.bottom + 4);
+  });
 
   it('keeps a clear name centered above its dragon even when the camera has scrolled', () => {
     const camera = { ...view, scrollX: 108, zoom: 0.8 };

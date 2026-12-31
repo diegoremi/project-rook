@@ -16,7 +16,9 @@ export class Hud {
   private backpack = document.querySelector<HTMLButtonElement>('#backpack')!;
   private sides = ['west', 'east'].map((id) => {
     const button = document.getElementById(id) as HTMLButtonElement;
-    return { button, span: button.querySelector('span')!, label: '' };
+    const badge = document.createElement('small');
+    badge.setAttribute('aria-hidden', 'true');
+    return { button, badge, span: button.querySelector('span')!, label: '' };
   });
   private keys: WalkingKeys;
   private location = document.querySelector<HTMLButtonElement>('#location')!;
@@ -214,6 +216,7 @@ export class Hud {
     this.invalidateBounds();
     this.zone.textContent = cave ? 'Cavernas' : 'Havenreach';
     this.paths.hidden = !cave;
+    if (!cave) this.sides.forEach((_, index) => this.route(index, 0, false));
     document.body.dataset.floor = cave ? 'cave' : 'surface';
     this.update(motion.tile);
   }
@@ -223,21 +226,34 @@ export class Hud {
       this.backpack.setAttribute('aria-expanded', String(opened));
   }
 
-  public route(index: number, remaining: number, loot: boolean) {
+  public route(index: number, remaining: number, loot: boolean, aggro?: 'self' | 'ally') {
     const seconds = Math.ceil(remaining / 1000);
     const label = seconds ? (loot ? 'Botín · ' : '') + seconds + ' s' : index ? 'Magno' : 'Dragón';
     const side = this.sides[index];
-    if (side.label === label) return;
+    const { button, badge } = side;
+    const focus = seconds ? undefined : aggro;
+    if (side.label === label && button.dataset.aggro === focus) return;
     side.label = label;
     side.span.textContent = label;
-    const { button } = side;
     const name = index ? 'dragón magno' : 'dragón';
     button.disabled = seconds > 0 && !loot;
     const title = seconds
       ? (loot ? 'Abrir el botín del ' + name + '. ' : '') + 'Reaparición en ' + seconds + ' s'
       : 'Atacar al ' + name;
-    button.title = title;
     button.setAttribute('aria-label', title);
+    if (focus) {
+      const description = focus === 'self' ? 'Te persigue.' : 'Persigue a tu aliado.';
+      button.dataset.aggro = focus;
+      button.title = title + '. ' + description;
+      button.setAttribute('aria-description', description);
+      badge.textContent = focus === 'self' ? 'Tú' : 'Aliado';
+      button.append(badge);
+    } else {
+      button.title = title;
+      button.removeAttribute('aria-description');
+      delete button.dataset.aggro;
+      badge.remove();
+    }
   }
 
   public get paused(): boolean {
@@ -251,6 +267,7 @@ export class Hud {
     this.stop();
     this.events.abort();
     this.observer?.disconnect();
+    this.sides.forEach((_, index) => this.route(index, 0, false));
   }
 
   public update(tile: Tile): void {

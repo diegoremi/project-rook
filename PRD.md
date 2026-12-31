@@ -378,6 +378,15 @@ Una criatura podrá:
 - Morir.
 - Reaparecer.
 
+### 11.5 Elección de objetivo de los dragones (aggro)
+
+En la exploración local y en dúo de la fase 10, cada dragón decide a quién perseguir en su propia guarida.
+
+- Al detectar jugadores, elige al más cercano que pueda ver. Después reconsidera su objetivo según la distancia y el daño reciente que le haya causado cada jugador. En caso de empate mantiene la persecución. Curar y proteger a un compañero no generan amenaza.
+- El guerrero puede atraer al dragón durante 2,5 segundos si lo daña con **Torbellino** a su lado. Cambiar de objetivo nunca redirige un aliento ya marcado. Quienes sigan dentro del cono recibirán el ataque.
+- Si pierde de vista a su objetivo, el dragón puede perseguir a otro jugador visible. Si no encuentra a nadie, busca brevemente en la última posición conocida y luego regresa. El pasillo de la escalera permite retirarse y prestar apoyo. Para atacar hay que entrar en la guarida.
+- Bajo el nombre de cada dragón, **Tú** o **Aliado** indica a quién persigue desde la perspectiva de cada jugador. La indicación desaparece cuando termina la persecución o muere el dragón.
+
 ---
 
 ## 12. Experiencia y niveles

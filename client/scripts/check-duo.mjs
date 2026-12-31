@@ -92,6 +92,12 @@ try {
   await waitFor('both players descending', () => host.frame.me.below && guest.frame.me.below);
   host.command({ type: 'auto', target: 0 });
   await waitFor('dragon damage', () => host.frame.me.hero.hp < host.frame.me.hero.maxHp);
+  await waitFor(
+    'shared dragon target',
+    () =>
+      host.frame.battle.aggro?.[0] === host.frame.me.id &&
+      guest.frame.battle.aggro?.[0] === host.frame.me.id,
+  );
   guest.command({ type: 'cast', slot: 1 });
   await waitFor('shared healing event', () => host.heal > 0 && guest.heal > 0);
   assert.equal(host.heal, guest.heal);
@@ -109,6 +115,8 @@ try {
   assert.equal(host.defeats.length, 1);
   assert.deepEqual(host.defeats, guest.defeats);
   assert.equal(host.defeats[0].source, 0);
+  assert.deepEqual(host.frame.battle.aggro, [null, null]);
+  assert.deepEqual(guest.frame.battle.aggro, [null, null]);
   assert.equal(Object.keys(host.loot.bodies).length, 1);
   assert.deepEqual(host.loot.bodies, guest.loot.bodies);
 
@@ -130,7 +138,9 @@ try {
   await waitFor('reconnection', () => resumed.welcome && resumed.frame?.peer);
   assert.equal(resumed.welcome.seat, 0);
   assert.deepEqual(resumed.loot, host.loot);
-  console.log('PASS: invitation, two-player combat, shared loot, private bags and reconnect.');
+  console.log(
+    'PASS: invitation, two-player combat, aggro, shared loot, private bags and reconnect.',
+  );
 } finally {
   for (const client of clients) client.socket.close();
 }

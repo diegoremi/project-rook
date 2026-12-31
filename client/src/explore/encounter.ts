@@ -123,7 +123,12 @@ export class Encounter {
     const range = skill.range;
     const canHit = (cell: Tile) => {
       const gap = distance(cell, enemy.tile);
-      return (gap > 0 || target === ALLY) && gap <= range && battle.canAim(skill, cell, enemy.tile);
+      return (
+        (gap > 0 || target === ALLY) &&
+        gap <= range &&
+        (skill.targeting !== 'attack' || battle.inTerritory(target, cell)) &&
+        battle.canAim(skill, cell, enemy.tile)
+      );
     };
     // A closing dragon can put us in range well before the original destination.
     // Keep the step already in progress and trim only the path after it.

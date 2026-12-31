@@ -520,9 +520,16 @@ export class Exploration extends Phaser.Scene {
         }
       }
       this.remains?.update(this.bags.corpses);
-      battle.targets.forEach((enemy, i) =>
-        this.hud.route(i, enemy.respawnMs, !enemy.hp && !!this.expedition.closestBody(i)),
-      );
+      battle.targets.forEach((enemy, i) => {
+        const focus = battle.dragonFocus(i);
+        const aggro =
+          focus === (this.frame?.me.id ?? 0)
+            ? 'self'
+            : ally && focus === ally.id
+              ? 'ally'
+              : undefined;
+        this.hud.route(i, enemy.respawnMs, !enemy.hp && !!this.expedition.closestBody(i), aggro);
+      });
     }
     if (!this.duo.active && this.expedition.atStairs()) {
       this.changeFloor();
@@ -589,8 +596,7 @@ export class Exploration extends Phaser.Scene {
       this.hud.invalidateBounds();
     }
     if (this.field instanceof DragonField) {
-      const compact = camera.height <= 560 && camera.width > camera.height;
-      this.field.drawHealth(this.encounter, origin, compact ? this.hud.controlBounds : undefined);
+      this.field.drawHealth(this.encounter, origin, this.hud.controlBounds);
     }
     this.pointer.setVisible(
       !this.stair.pick({ x, y: y - 66 }) &&
