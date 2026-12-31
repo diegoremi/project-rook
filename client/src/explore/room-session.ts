@@ -127,6 +127,11 @@ export class RoomSession {
     this.ids.delete(seat);
   }
 
+  player(seat: Seat) {
+    const id = this.ids.get(seat);
+    return id === undefined ? undefined : this.world.player(id);
+  }
+
   command(seat: Seat, raw: unknown) {
     const id = this.ids.get(seat);
     if (id === undefined || !this.save) return false;
@@ -141,14 +146,13 @@ export class RoomSession {
   }
 
   inventory(seat: Seat, revision: number, action: unknown): Result {
-    const id = this.ids.get(seat);
-    if (id === undefined || !this.save) return 'invalid';
-    const player = this.world.player(id)!;
+    const player = this.player(seat);
+    if (!player || !this.save) return 'invalid';
     const result = this.loot.apply(seat, player, revision, action);
     if (result === 'ok') {
       this.save.loot = this.loot.serialize();
       this.persist(this.save);
-      this.world.command(id, { type: 'gear', gear: this.loot.stats(seat, player.selected) });
+      this.world.command(player.id, { type: 'gear', gear: this.loot.stats(seat, player.selected) });
     }
     return result;
   }

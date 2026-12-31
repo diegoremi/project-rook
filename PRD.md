@@ -656,22 +656,25 @@ El PvP estará deshabilitado durante el MVP.
 
 ---
 
-## 22. Chat
+## 22. Chat y voz de proximidad
 
-Tipos iniciales:
+En la prueba en dúo, dos jugadores pueden comunicarse según su distancia en el **mismo piso**. Se cuentan casillas confirmadas por el servidor. Una diagonal vale una casilla (distancia de Chebyshev). El juego y el chat siguen disponibles sin micrófono.
 
-- Local chat.
-- System messages.
+### 22.1 Comunicación entre jugadores
 
-El chat local solo llegará a jugadores cercanos.
+1. **Chat local.** Abrir con `Enter` o **Chat**. Elegir **Susurrar** (2 casillas), **Hablar** (7) o **Gritar** (14). Mostrar burbujas sobre el personaje y un historial temporal con mensajes del sistema. El emisor puede ver si nadie lo oyó. El servidor identifica al autor, limpia el texto y admite hasta 200 caracteres cada 500 ms.
+2. **Voz cercana.** Desactivada al entrar. Ambos jugadores deben activarla y estar a 7 casillas o menos. **Solo escuchar** no pide micrófono. Para hablar, mantener `M` o el botón táctil en **Pulsar para hablar**, o elegir **Detección de voz**. Esta última abre el micrófono según el nivel de sonido y puede transmitir ruido de fondo. Cada jugador controla su volumen y puede silenciar texto y voz por separado.
+3. **Sonido espacial.** La voz se desplaza en estéreo hacia el interlocutor. A 1–2 casillas se oye al 100 %. A 3, 4, 5, 6 y 7 se oye al 85 %, 70 %, 50 %, 30 % y 15 %, respectivamente. Una pared aplica un filtro de paso bajo y multiplica la ganancia por 0,35. La cueva añade un eco leve. Al alejarse más, cambiar de piso, desactivar la voz o salir se corta el enlace.
 
-El sistema deberá incluir:
+La voz pasa exclusivamente por **Cloudflare Realtime SFU**. Queda inhabilitada si falta cualquiera de los secretos del Worker `SFU_APP_ID` o `SFU_APP_SECRET`. Nunca exponerlos en `VITE_*` ni Git. No establecer conexiones P2P ni grabar conversaciones. Los diagnósticos deben excluir el contenido del chat y el audio.
 
-- Límite de longitud.
-- Rate limiting.
-- Sanitización básica.
-- Registro de mensajes relevantes para diagnóstico.
-- Posibilidad de silenciar temporalmente a un jugador en fases futuras.
+En el mundo compartido, el servidor seleccionará destinatarios y suscripciones de audio por entidad y área de interés (§21), con un límite de voces cercanas simultáneas. La cantidad de jugadores del mundo no debe determinar cuántas voces recibe cada uno.
+
+### 22.2 Conversaciones con NPC en etapas futuras
+
+4. **Frases ambientales.** Reproducir clips breves con subtítulos y una pausa mínima entre repeticiones.
+5. **Diálogo privado.** A una casilla del NPC, permitir que el jugador active expresamente el micrófono para convertir una frase en palabras clave del diálogo (§17.1). Mantener la opción escrita. El servidor valida la interacción y exige confirmación antes de una compra o un cambio de misión.
+6. **Personalidad.** Dar a NPC seleccionados respuestas acordes al contexto. Las respuestas no autorizan acciones ni otorgan objetos o progreso. Nunca transcribir conversaciones ambientales.
 
 ---
 

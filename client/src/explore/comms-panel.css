@@ -1,0 +1,303 @@
+#comms {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding: 7px;
+  pointer-events: auto;
+  color: var(--gold);
+  font-weight: bold;
+  font-size: 15px;
+}
+#comms button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  min-height: 36px;
+  padding: 0 8px;
+}
+#comms svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#comms button:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: #52341e;
+  outline-offset: -2px;
+}
+#comms b {
+  min-width: 18px;
+  padding: 1px 4px;
+  border: 1px solid #ffe5a2;
+  border-radius: 10px;
+  font:
+    bold 11px system-ui,
+    sans-serif;
+  background: #a03523;
+  text-shadow: none;
+  color: white;
+}
+#voice-toggle {
+  border-left: 1px solid #7e5435;
+  color: var(--paper);
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#comms:is([data-mode='listen'], .hearing) #voice-toggle {
+  color: #87e5ff;
+}
+#comms:is([data-mode='push'], [data-mode='auto']) .mic-off {
+  display: none;
+}
+#comms[data-mode='auto'] #voice-toggle {
+  color: #93efae;
+}
+#comms.hearing #chat-toggle {
+  background: #173945;
+  color: #94ecff;
+}
+#comms.speaking #voice-toggle,
+#comms-panel #voice-hold.speaking {
+  background: #14503d;
+  color: #9affcf;
+}
+#comms-panel {
+  position: fixed;
+  z-index: 3;
+  right: max(var(--gap), env(safe-area-inset-right));
+  top: calc(142px + var(--gap));
+  width: min(354px, 100vw - 2 * var(--gap));
+  height: min(360px, 100dvh - 190px);
+  padding: 13px;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  color: var(--paper);
+  box-shadow: var(--frame);
+}
+#comms-panel:not([hidden]),
+#chat-pane:not([hidden]),
+#voice-pane:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#chat-pane,
+#voice-pane {
+  min-height: 0;
+  flex: 1;
+}
+#comms-panel button,
+#comms-panel select,
+#comms-panel input {
+  color: inherit;
+  border-radius: 4px;
+  border: 1px solid #856241;
+  padding: 5px 8px;
+  font: inherit;
+  min-height: 36px;
+  min-width: 0;
+  touch-action: manipulation;
+}
+#comms-panel button {
+  font:
+    bold 15px Georgia,
+    serif;
+  color: var(--gold);
+  background: linear-gradient(#3a2d30, #18141c);
+}
+#comms-panel :is(button, select, input):is(:focus-visible, :hover) {
+  border-color: #ffdf93;
+  outline-offset: -2px;
+}
+.comms-tabs,
+.comms-options,
+#comms-panel form,
+.comms-options label {
+  display: flex;
+  gap: 6px;
+}
+.comms-options,
+.comms-options label {
+  align-items: center;
+}
+.comms-tabs button[aria-controls],
+.comms-options label,
+#comms-panel input,
+#comms-panel select {
+  flex: 1;
+  min-width: 0;
+}
+#comms-panel button[aria-pressed='true'],
+#comms-panel button[type='submit'] {
+  background: linear-gradient(#734626, #36211c);
+  border-color: #f1bb62;
+  color: #ffedaf;
+}
+#comms-panel #comms-close {
+  width: 36px;
+  font-size: 20px;
+  line-height: 1;
+}
+#comms-panel input,
+#comms-panel select,
+#comms-panel [role='log'] {
+  background: #0b0c12;
+  accent-color: #ffcf7b;
+}
+#comms-panel :disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+#comms-panel #chat-input {
+  font-size: 16px;
+  user-select: text;
+}
+#comms-panel [role='log'],
+#voice-pane {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #b98749 #171116;
+}
+#comms-panel [role='log'] {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid #493627;
+  border-radius: 4px;
+  padding: 8px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#comms-panel [role='log']:empty::before {
+  content: 'Escribe para hablar con quienes estén cerca en este piso.';
+  color: #cabaa1;
+}
+#comms-panel p {
+  margin: 0;
+}
+#comms-panel p + p {
+  margin-top: 6px;
+}
+#comms-panel strong {
+  color: var(--gold);
+  padding-right: 4px;
+}
+#comms-panel [data-range='shout'] strong {
+  color: #ff9d70;
+}
+#comms-panel [data-range='whisper'] strong {
+  color: #b9b1ff;
+}
+#comms-panel [data-range='system'],
+#comms-panel [data-range='system'] strong {
+  color: #86e5db;
+}
+#voice-pane p,
+#voice-pane [role='status'] {
+  font-size: 13px;
+}
+#voice-pane p {
+  color: #e2d0b9;
+}
+#voice-pane [role='status'] {
+  color: #9cffe2;
+}
+#comms-panel #voice-hold {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#comms-panel .comms-options button[aria-pressed='true'] {
+  background: #50271e;
+  color: #ffb29d;
+  border-color: #cf785a;
+}
+#comms-panel .comms-options button[aria-pressed='true']::before {
+  content: '✓ ';
+}
+body[data-edge='north'] header #comms {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+body[data-edge='south'] header #comms {
+  top: calc(100dvh - 2 * var(--gap));
+  transform: translateY(-100%);
+}
+body:has(.bag-window, .place-prompt) #comms {
+  visibility: hidden;
+}
+@media (max-width: 760px) and (min-height: 501px) {
+  body[data-floor='cave'] #comms {
+    top: calc(100% + 56px);
+  }
+  body[data-floor='cave'] #comms-panel {
+    top: 172px;
+  }
+}
+@media (max-width: 760px), (max-height: 560px) {
+  #comms button {
+    gap: 2px;
+    min-width: 38px;
+    padding: 0 5px;
+  }
+  #comms :is(span, kbd) {
+    display: none;
+  }
+  #comms b {
+    position: absolute;
+    top: 4px;
+    left: 29px;
+  }
+}
+@media (max-height: 560px) {
+  body[data-edge='south'] header #comms {
+    top: calc(100dvh - 127px - var(--gap));
+  }
+  #comms-panel,
+  body[data-floor='cave'] #comms-panel {
+    top: var(--gap);
+    width: min(320px, 100vw - 2 * var(--gap));
+    height: min(360px, 100dvh - 2 * var(--gap));
+  }
+}
+.speech {
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  max-width: min(238px, 52vw);
+  padding: 5px 10px;
+  border: 1px solid #7fcac2;
+  border-radius: 8px;
+  background: #101e21f5;
+  color: #bcf3ed;
+  box-shadow: 0 2px 5px #120c06a6;
+  font:
+    600 14px/1.3 system-ui,
+    sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.speech.mine {
+  background: #20180df5;
+  border-color: #e5bd70;
+  color: #ffe8ae;
+}
+.speech[data-range='whisper'] {
+  font-style: italic;
+  font-size: 13px;
+}
+.speech[data-range='shout'] {
+  font-weight: 800;
+  border-width: 2px;
+}
+.speech.talking::before {
+  content: '● ';
+  color: #82ffb7;
+}

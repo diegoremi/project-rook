@@ -7,11 +7,16 @@ import {
   type ServerMessage,
 } from './room-protocol';
 import { RoomSession, type RoomSave } from './room-session';
+import { RoomSfu } from './room-sfu';
+import type { CommsEvent } from './comms';
+import { RoomComms } from './room-comms';
 
 declare const WebSocketPair: typeof CF.WebSocketPair;
 declare const Response: typeof CF.Response;
 interface Bindings {
   ROOMS: CF.DurableObjectNamespace;
+  SFU_APP_ID?: string;
+  SFU_APP_SECRET?: string;
 }
 
 export default {
@@ -33,6 +38,7 @@ const TIMEOUT = 35_000;
 const GRACE = 15_000;
 const MAX_MESSAGES = 50;
 const MAX_MESSAGE_LENGTH = 4096;
+const MAX_SFU_ANSWER_LENGTH = 8192;
 
 interface Connection {
   socket: CF.WebSocket;
@@ -50,11 +56,28 @@ export class HavenreachRoom {
   private readonly active = new Map<Seat, Connection>();
   private readonly away = new Map<Seat, number>();
   private room?: RoomSession;
+  private readonly comms: RoomComms;
   private interval?: ReturnType<typeof setInterval>;
   private previous = 0;
   private ping = 0;
 
-  constructor(private readonly ctx: CF.DurableObjectState) {}
+  constructor(
+    private readonly ctx: CF.DurableObjectState,
+    env: Bindings,
+  ) {
+    const send = (seat: Seat, message: CommsEvent) => {
+      if (message.type === 'voice-signal' && !this.comms.isActive(message.link)) return;
+      const c = this.active.get(seat);
+      if (c) this.send(c, message);
+    };
+    const app = env.SFU_APP_ID?.trim();
+    const secret = env.SFU_APP_SECRET?.trim();
+    this.comms = new RoomComms(
+      (seat) => (this.active.has(seat) ? this.room?.player(seat) : undefined),
+      send,
+      app && secret ? new RoomSfu(app, secret, send) : undefined,
+    );
+  }
 
   fetch() {
     if (this.sockets.size >= 6) return new Response(null, { status: 429 });
@@ -83,6 +106,7 @@ export class HavenreachRoom {
     const seat = c.seat;
     if (seat !== undefined && this.active.get(seat) === c) {
       this.active.delete(seat);
+      this.comms.disconnect(seat);
       this.room?.command(seat, { type: 'stop' });
       this.away.set(seat, Date.now() + GRACE);
     }
@@ -100,7 +124,7 @@ export class HavenreachRoom {
       c.count = 0;
     }
     if (++c.count > MAX_MESSAGES) return this.disconnect(c, 'slow');
-    if (typeof raw !== 'string' || raw.length > MAX_MESSAGE_LENGTH)
+    if (typeof raw !== 'string' || raw.length > MAX_SFU_ANSWER_LENGTH)
       return this.disconnect(c, 'invalid');
     let message: ClientMessage;
     try {
@@ -111,6 +135,17 @@ export class HavenreachRoom {
     if (!message || typeof message !== 'object') return this.disconnect(c, 'invalid');
     c.seen = now;
     const seat = c.seat;
+    // Only a negotiated SFU answer has both publishing and receiving media lines.
+    if (
+      raw.length > MAX_MESSAGE_LENGTH &&
+      !(
+        seat !== undefined &&
+        this.comms.expectsSfuAnswer(seat) &&
+        message.type === 'voice-signal' &&
+        message.signal?.type === 'answer'
+      )
+    )
+      return this.disconnect(c, 'invalid');
     if (seat === undefined) {
       if (message.type !== 'join') return this.disconnect(c, 'invalid');
       const storage = this.ctx.storage.kv;
@@ -121,10 +156,11 @@ export class HavenreachRoom {
       if (typeof reply === 'string') return this.disconnect(c, reply);
       c.seat = reply.seat;
       const former = this.active.get(reply.seat);
+      if (former) this.comms.disconnect(reply.seat);
       this.active.set(reply.seat, c);
       if (former) this.disconnect(former, 'replaced');
       this.away.delete(reply.seat);
-      this.send(c, reply);
+      this.send(c, { ...reply, voiceAvailable: this.comms.voiceAvailable });
       if (!this.interval) {
         this.previous = now;
         this.ping = now + PING;
@@ -135,6 +171,11 @@ export class HavenreachRoom {
     if (!this.room || this.active.get(seat) !== c) return this.disconnect(c, 'replaced');
     switch (message.type) {
       case 'pong':
+        return;
+      case 'chat':
+      case 'voice':
+      case 'voice-signal':
+        this.comms.receive(seat, message, now);
         return;
       case 'command':
         if (!this.room.command(seat, message.command)) this.disconnect(c, 'invalid');
@@ -200,5 +241,6 @@ export class HavenreachRoom {
       c.lastFrame = encoded;
       c.socket.send(encoded);
     }
+    this.comms.sync(frames, now);
   }
 }

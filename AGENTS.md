@@ -228,6 +228,18 @@ Follow [PRD §24.1](PRD.md#241-escala-visual-y-escaleras) and [PLAN §3.5](PLAN.
 - Derive `world.landing` from the destination stair marker and its facing. Validate the step and adjacent landing against terrain. Reserve `world.spawn` for spawning. Use the same landing rule for local and authoritative transitions, including followers. Keep confirmed positions when reconnecting within the active room’s grace period.
 - Cover changes with regression tests and the visual round trip in PLAN §3.5. Compare like-sized windows at the same zoom and check both players independently before deploying.
 
+### 5.8 Local chat and proximity voice
+
+Follow [PRD §22](PRD.md#22-chat-y-voz-de-proximidad) and [PLAN §3.7](PLAN.md#37-chat-y-voz-de-proximidad) for the online duo. Keep these channels transient and independent of the .NET server.
+
+- Derive identity and recipients on the server from authenticated seats, confirmed tiles, the same floor and Chebyshev distance. Use whisper 2, say 7 and shout 14. Sanitize plain text and limit each seat to 200 characters per 500 ms. Keep speech bubbles, a temporary chat log and system messages on the client. Suppress game shortcuts while typing.
+- Start voice off. Require both players to opt in within 7 tiles. Support listen-only without mic access, push-to-talk while holding `M` or the touch button, and sound-gated automatic transmission. Revoke links on range exit, floor change, opt-out, socket replacement or disconnect. Reject stale signals.
+- Route media exclusively through Cloudflare Realtime SFU. Never use P2P or carry audio on the game socket. Keep voice unavailable if either Worker secret (`SFU_APP_ID`, `SFU_APP_SECRET`) is missing. Keep both out of Git and `VITE_*`. Exclude chat content, audio and signaling from logs and saves.
+- Pan in stereo by horizontal offset. Use full gain at 1–2 tiles, then 0.85, 0.70, 0.50, 0.30 and 0.15 at 3–7 tiles. Apply a low-pass filter and multiply gain by 0.35 through walls. Add subtle cave echo. Test the cutoff separately from playback effects.
+- For the shared world, select recipients by entity ID and server-side area of interest. Bound SFU subscriptions per listener and measure dense areas. Keep pair-specific logic in duo mode.
+
+Future NPC stages start with subtitled ambient clips and cooldowns (4). Allow explicit, private speech-to-keyword input within one tile (5), preserving text input, server validation and confirmation for purchases and quest changes. Add contextual personality selectively (6). Never transcribe ambient speech or give generated dialogue authority over game state.
+
 ---
 
 ## 6. Repository conventions

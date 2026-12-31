@@ -1,4 +1,15 @@
+import type { CommsRequest, CommsEvent } from './comms';
 import type { Command, Frame } from './duo';
+
+export interface CommsChannel {
+  voiceAvailable: boolean;
+  send: (message: CommsRequest) => boolean;
+  frame?: Frame;
+  onFrame?: (frame: Frame) => void;
+  onEvent?: (event: CommsEvent) => void;
+  onDisconnect?: () => void;
+  onReconnect?: () => void;
+}
 
 function recent<T>(previous: T[], next: T[]) {
   if (!previous.length && next.length <= 32) return next;
@@ -8,6 +19,7 @@ function recent<T>(previous: T[], next: T[]) {
 
 /** Keep transitions and hits when several simulation ticks arrive between renders. */
 export abstract class DuoClient {
+  comms?: CommsChannel;
   online?: { invitation?: string };
   private pending?: Frame;
   state: 'waiting' | 'connected' | 'unsupported' | 'full' | 'solo' = 'solo';

@@ -15,9 +15,12 @@ function connect(token, options = {}) {
   const send = (message) => socket.send(JSON.stringify(message));
   const client = {
     socket,
+    send,
     command: (command) => send({ type: 'command', command }),
     transfer: (action) => send({ type: 'inventory', revision: client.revision, action }),
     defeats: [],
+    chat: [],
+    system: [],
   };
   clients.push(client);
   socket.onopen = () => send({ type: 'join', version: 1, token, ...options });
@@ -26,6 +29,10 @@ function connect(token, options = {}) {
     if (message.type === 'ping') return send({ type: 'pong' });
     if (message.type === 'error') client.error = message.reason;
     if (message.type === 'welcome') client.welcome = message;
+    if (message.type === 'chat') client.chat.push(message);
+    if (message.type === 'system') client.system.push(message);
+    if (message.type === 'voice-link') client.link = message.link;
+    if (message.type === 'voice-signal') client.error = 'unrequested voice negotiation';
     if (message.type === 'welcome' || message.type === 'inventory') {
       client.loot = JSON.parse(message.inventory);
       client.revision = message.revision;
@@ -86,6 +93,39 @@ try {
   assert.equal(extra.error, 'full');
   extra.finished = true;
 
+  // Only the server knows who sent the message and who could hear it.
+  host.send({
+    type: 'chat',
+    text: '  Hola\n  equipo  ',
+    range: 'whisper',
+    from: guest.frame.me.id,
+  });
+  await waitFor('local chat', () => host.chat.length && guest.chat.length);
+  assert.deepEqual(host.chat, guest.chat);
+  assert.deepEqual(guest.chat[0], {
+    type: 'chat',
+    from: host.frame.me.id,
+    selected: host.frame.me.selected,
+    text: 'Hola equipo',
+    range: 'whisper',
+    delivered: 1,
+  });
+  const available = host.welcome.voiceAvailable;
+  assert.equal(typeof available, 'boolean');
+  assert.equal(available, guest.welcome.voiceAvailable);
+  host.send({ type: 'voice', enabled: true });
+  if (available) {
+    guest.send({ type: 'voice', enabled: true });
+    await waitFor('nearby voice link', () => host.link && host.link === guest.link);
+    host.send({ type: 'voice', enabled: false });
+    await waitFor('voice opt-out', () => host.link === null && guest.link === null);
+    guest.send({ type: 'voice', enabled: false });
+  } else {
+    await waitFor('voice unavailable', () => host.system.length);
+    assert.equal(host.link, undefined);
+    assert.equal(guest.link, undefined);
+  }
+
   guest.command({ type: 'follow' });
   await waitFor('follow', () => guest.frame.following);
   host.command({ type: 'stairs' });
@@ -138,8 +178,12 @@ try {
   await waitFor('reconnection', () => resumed.welcome && resumed.frame?.peer);
   assert.equal(resumed.welcome.seat, 0);
   assert.deepEqual(resumed.loot, host.loot);
+  assert.deepEqual(resumed.chat, []);
+  assert.equal(resumed.link, undefined);
   console.log(
-    'PASS: invitation, two-player combat, aggro, shared loot, private bags and reconnect.',
+    'PASS: invitation, local chat, voice ' +
+      (available ? 'pairing' : 'unavailable fallback') +
+      ', two-player combat, aggro, shared loot, private bags and reconnect.',
   );
 } finally {
   for (const client of clients) client.socket.close();

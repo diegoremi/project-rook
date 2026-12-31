@@ -76,6 +76,7 @@ export class OnlineRoom extends DuoClient {
   private socket?: WebSocket;
   private timer?: number;
   private ready = false;
+  private supportsComms = false;
   private attempts = 0;
   private lastMessage = 0;
   private readonly lifecycle = new AbortController();
@@ -131,13 +132,30 @@ export class OnlineRoom extends DuoClient {
       this.join = { type: 'join', version: 1, token: this.join.token };
       this.ready = true;
       this.attempts = 0;
+      this.supportsComms = typeof data.voiceAvailable === 'boolean';
+      if (this.supportsComms && !this.comms) {
+        this.comms = {
+          voiceAvailable: data.voiceAvailable === true,
+          send: (message) => this.ready && this.supportsComms && this.write(message),
+        };
+      } else if (this.comms) {
+        this.comms.voiceAvailable = data.voiceAvailable === true;
+        this.comms.onReconnect?.();
+      }
       this.status('connected');
-    } else if (data.type === 'frame' && this.ready) {
+      return;
+    }
+    if (!this.ready) return;
+    if (data.type === 'frame') {
       const frame = data.frame;
       this.state = frame.peer ? 'connected' : 'waiting';
       if (frame.peer) this.online.invitation = undefined;
       this.receive(frame);
-    }
+      if (this.comms) {
+        this.comms.frame = frame;
+        this.comms.onFrame?.(frame);
+      }
+    } else this.comms?.onEvent?.(data);
   }
 
   override send(command: Command) {
@@ -155,6 +173,10 @@ export class OnlineRoom extends DuoClient {
 
   private release() {
     this.ready = false;
+    if (this.comms) {
+      this.comms.frame = undefined;
+      this.comms.onDisconnect?.();
+    }
     this.online.invitation = undefined;
     this.take();
     this.store.disconnect();

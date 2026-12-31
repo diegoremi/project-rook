@@ -29,7 +29,7 @@ export class Hud {
   private events = new AbortController();
   private controls = Array.from(
     document.querySelectorAll<HTMLElement>(
-      '#location, #paths, .tools, #duo, #dock, #support, #notice, #buff',
+      '#location, #paths, .tools, #comms, #comms-panel, #duo, #dock, #support, #notice, #buff',
     ),
   );
   private bounds?: DOMRect[];

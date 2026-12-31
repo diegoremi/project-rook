@@ -205,6 +205,24 @@ La simulación de exploración resuelve [PRD §11.5](PRD.md#115-elección-de-obj
 1. En dúo, bajar con `V` y dejar que el sacerdote ataque primero al Dragón. Comprobar **Tú** para el sacerdote y **Aliado** para el guerrero. Pulsar `T` desde el pasillo como guerrero y comprobar que al golpear se invierten los indicadores sin mover el cono ya marcado. Repetir con el Magno.
 2. Retirarse ambos a la escalera y comprobar el regreso del dragón. En local, ordenar a la arquera que ataque al Magno desde el pasillo y verificar que entra en la guarida antes de disparar. Tras derrotarlo, comprobar que reaparece sin heredar el objetivo anterior.
 
+### 3.7 Chat y voz de proximidad
+
+Las etapas de [PRD §22](PRD.md#22-chat-y-voz-de-proximidad) corresponden a la comunicación en el dúo en línea de la fase 10. Mantener separados el servidor .NET, la exploración local y los guardados de sala.
+
+1. **Chat local.** `room-comms.ts` toma la identidad de la conexión y comprueba el piso y la distancia de Chebyshev entre casillas confirmadas. Aplicar radios de 2 para susurrar, 7 para hablar y 14 para gritar. Limpiar el texto, limitarlo a 200 caracteres cada 500 ms y confirmar la entrega al emisor. Mostrar burbujas e historial temporal con avisos del sistema.
+2. **Voz opcional.** Empezar con la voz apagada. Autorizar el enlace cuando ambos la activen en el mismo piso a un máximo de 7 casillas. Revocarlo al salir del radio, usar escaleras, desactivar la voz, desconectarse o reemplazar la conexión. Ofrecer solo escucha sin micrófono, pulsación sostenida de `M` o del botón táctil y detección automática por umbral de sonido.
+3. **Mezcla local.** Interpolar el volumen según la distancia y orientar la voz en estéreo. Usar ganancia 1 a 1–2 casillas y 0,85 / 0,70 / 0,50 / 0,30 / 0,15 a 3 / 4 / 5 / 6 / 7. Tras una pared, aplicar paso bajo y multiplicar por 0,35. Añadir eco leve bajo tierra. La interpolación no modifica el alcance autorizado.
+
+**Transporte y crecimiento.** El WebSocket lleva texto y señalización. `room-sfu.ts` gestiona las sesiones de Cloudflare Realtime SFU fuera del bucle de simulación. El audio viaja exclusivamente por WebRTC al SFU, sin P2P. Si falta `SFU_APP_ID` o `SFU_APP_SECRET` como secreto del Worker, deshabilitar la voz. Mantener ambos fuera de Git y de `VITE_*`. No registrar conversaciones ni señalización. Al ampliar el mundo (§3.4), filtrar por zona, piso y área de interés, suscribir solo a las voces cercanas por ID y medir ancho de banda, latencia y coste antes de fijar un máximo simultáneo por oyente.
+
+**Prueba de regresión.** Ejecutar las pruebas de `client` y [verificar el dúo](README.md#verify-locally) con dos perfiles. Comprobar los bordes de cada radio, el cambio de piso, la reconexión y la escritura sin activar atajos. Revisar burbujas y controles en escritorio y móvil. Probar la ausencia de secretos y la denegación del micrófono. Con el SFU configurado, confirmar audio real en ambos sentidos, silencios, panorámica, paredes y eco.
+
+**Etapas futuras para NPC**
+
+4. Reproducir clips ambientales con subtítulos y un intervalo mínimo por NPC.
+5. A una casilla, abrir un diálogo privado por elección del jugador. Convertir solo la frase dirigida al NPC en palabras clave. Mantener el texto y exigir confirmación y validación del servidor para compras y misiones.
+6. Incorporar personalidad y contexto en NPC seleccionados. El diálogo generado no decide acciones ni recompensas. Excluir siempre la transcripción ambiental.
+
 ---
 
 ## 4. Estructura inicial del repositorio

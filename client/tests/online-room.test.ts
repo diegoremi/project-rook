@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Communications } from '../src/explore/communications';
 import { DuoPanel } from '../src/explore/duo-panel';
 import { Loot } from '../src/explore/loot';
 import { openLobby } from '../src/explore/online-lobby';
@@ -125,6 +126,58 @@ describe('Private online duo', () => {
     expect(lobby().textContent).toContain('otra pestaña');
     vi.advanceTimersByTime(60_000);
     expect(sockets.length).toBe(2);
+  });
+
+  it('keeps nearby chat transient and follows the worker capability on reconnect', () => {
+    openLobby(start);
+    first().click();
+    const s = sockets[0];
+    s.join();
+    s.emit({ type: 'welcome', seat: 0, voiceAvailable: false, ...snapshot });
+    const room = start.mock.calls[0][0];
+    const channel = room.comms!;
+    const world = new DuoWorld();
+    const me = world.join()!;
+    const peer = world.join()!;
+    s.emit({ type: 'frame', frame: world.tick(50).get(me)! });
+    vi.spyOn(performance, 'now').mockImplementation(() => Date.now());
+    const comms = new Communications(channel, vi.fn());
+    const input = document.querySelector<HTMLInputElement>('#chat-input')!;
+    const mode = document.querySelector<HTMLSelectElement>('#voice-mode')!;
+    const bubble = document.querySelector<HTMLElement>('.speech:not(.mine)')!;
+    const log = document.querySelector<HTMLElement>('[role=log]')!;
+    const chat = { type: 'chat', text: '¿Nos vamos?', range: 'say' } as const;
+    expect(mode.disabled).toBe(true);
+    input.value = chat.text;
+    input.form!.requestSubmit();
+    expect(s.sent.at(-1)).toEqual(chat);
+    expect(log.textContent).not.toContain(chat.text);
+    s.emit({ ...chat, from: me, selected: 0, delivered: 0 });
+    expect(log.textContent).toContain('Nadie más');
+    s.emit({ ...chat, text: 'Vamos', from: peer, selected: 1, delivered: 1 });
+    expect(log.textContent).toContain('Sacerdote Vamos');
+    expect(bubble.textContent).toBe('Vamos');
+    vi.advanceTimersByTime(5000);
+    comms.render(
+      { scrollX: 0, scrollY: 0, zoom: 1, width: 640, height: 480 },
+      { x: 120, y: 240 },
+      { x: 140, y: 240 },
+    );
+    expect(bubble.hidden).toBe(true);
+    document.querySelector<HTMLButtonElement>('#chat-mute')!.click();
+    s.emit({ ...chat, text: 'oculto', from: peer, selected: 1, delivered: 1 });
+    expect(log.textContent).not.toContain('oculto');
+    s.close();
+    expect(channel.frame).toBeUndefined();
+    expect(channel.send(chat)).toBe(false);
+    vi.advanceTimersByTime(500);
+    sockets[1].join();
+    sockets[1].emit({ type: 'welcome', seat: 0, voiceAvailable: true, ...snapshot });
+    expect(mode.disabled).toBe(false);
+    expect(mode.value).toBe('off');
+    expect(sockets[1].sent).toHaveLength(1);
+    comms.dispose();
+    expect(document.querySelector('.speech, #comms, #comms-panel')).toBeNull();
   });
 
   it('retries a pending invitation using the same key if its first reply is lost', () => {

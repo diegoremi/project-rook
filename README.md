@@ -20,6 +20,19 @@ to a friend on another computer. The address bar alone does not grant a seat.
 Use **Continuar** in the same browser to rejoin. Save the room address as a
 bookmark if you want to return to a room other than the most recent one.
 
+### Local chat and proximity voice
+
+Press `Enter` or tap **Chat**. Choose **Susurrar** (2 tiles), **Hablar** (7) or
+**Gritar** (14). A diagonal counts as one tile. Speech bubbles and the temporary
+chat log show messages from the same floor. Press `Esc` to close.
+
+Voice starts off. When enabled on the Worker, both players can open **Voz cercana**
+and opt in. Choose **Solo escuchar** to listen without microphone access. In
+**Pulsar para hablar**, hold `M` or the microphone button to talk. **Detección de voz**
+opens the mic automatically above a sound threshold, including loud background noise.
+Voice pans left or right, fades with distance, sounds muffled through walls and
+echoes in caves. It cuts out beyond 7 tiles or on different floors.
+
 ### Cloudflare Workers
 
 Create a Worker with the Cloudflare GitHub integration. Select only this repository,
@@ -41,6 +54,20 @@ address. No custom domain, database credentials or repository secrets are requir
 Pushes to the production branch trigger a new deployment once connected.
 See [ADR 0014](docs/decisions/0014-exploration-duo.md) for the protocol and save rules.
 
+### Enable voice on Cloudflare
+
+Voice uses Cloudflare Realtime SFU exclusively. If either Worker secret is
+missing, voice stays unavailable and chat and gameplay continue. There is no P2P fallback.
+
+1. In the Cloudflare dashboard, open **Realtime → Serverless SFU** and
+   [create an SFU app](https://developers.cloudflare.com/realtime/sfu/get-started/#create-an-sfu-app).
+   Save the App ID and App Secret privately.
+2. In **Workers & Pages → rook-havenreach-duo → Settings → Variables and Secrets**,
+   [add two bindings of type Secret](https://developers.cloudflare.com/workers/configuration/secrets/).
+   Set `SFU_APP_ID` to the App ID and `SFU_APP_SECRET` to the App Secret.
+   Deploy the changes. Keep both values out of Git, build logs and `VITE_*` variables.
+3. Rejoin the room from two HTTPS browser sessions and perform the live check below.
+
 ### Verify locally
 
 From `client` with Node 24, run `npm ci` and `npm run dev:duo`.
@@ -54,6 +81,18 @@ publishing, run `npm run build:duo` and `npx wrangler deploy --dry-run`.
    Use R and T to heal and protect the warrior. Check both players see the same kill.
 3. Pick up the loot once. Verify the other player's pack is unchanged. Reload and
    confirm the same class and belongings. Use H and **Salir al inicio** to leave.
+4. Test chat at each range and one step beyond it. Verify bubbles, the local log,
+   mute and keyboard focus. With secrets absent, verify that chat still works and
+   voice controls are unavailable.
+
+Run `npm test` in `client` for automated coverage. The SFU tests use simulated
+responses. `npm run check:duo` exercises the room protocol without transmitting audio.
+
+**Live SFU verification remains pending.** With a configured Worker, use two devices
+and headphones. Start with one listener and one speaker, then swap. Check hold and
+release, automatic detection, denied mic access, mute and stereo movement. Cross
+a wall, enter the cave and move from 7 to 8 tiles apart. Verify silence on separate
+floors, after opt-out and after disconnect. Rejoin and confirm voice starts off.
 
 ## Play Havenreach locally
 

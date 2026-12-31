@@ -113,6 +113,10 @@ export function openLobby(start: (room: OnlineRoom) => void) {
   help.textContent = 'Dúo en línea';
   help.nextElementSibling!.innerHTML =
     'El anfitrión puede copiar la invitación antes de que entre el segundo jugador. Pulsa <kbd>P</kbd> para seguir a tu compañero, incluso por las escaleras. Vuelve con el mismo navegador para recuperar tu lugar.';
+  help.nextElementSibling!.insertAdjacentHTML(
+    'afterend',
+    '<dt>Comunicación</dt><dd><kbd>Enter</kbd> abre el chat y envía mensajes. <kbd>Esc</kbd> lo cierra. En el mismo piso puedes susurrar a 2 casillas, hablar a 7 o gritar a 14. Si la sala admite voz, elige un modo en el micrófono. En modo pulsar, mantén <kbd>M</kbd> o toca y mantén el micrófono.</dd>',
+  );
   document.getElementById('inventory-help')!.nextElementSibling!.innerHTML =
     '<kbd>B</kbd> abre tu equipo. Toca una pieza para equiparla o arrástrala a su casilla. Cada jugador tiene su propia armería. Los dos pueden recoger el botín.';
   const exit = document.createElement('button');

@@ -21,6 +21,7 @@ import atlasUrl from './art/heroes.png';
 import pointerUrl from './art/pointer.svg?no-inline';
 import { surface, cavern, practice, lairs } from './havenreach';
 
+import { Communications } from './communications';
 import { Hud } from './hud';
 import { HERO_FRAME, heroImage } from './frames';
 import { cameraZoom } from './zoom';
@@ -76,6 +77,7 @@ export class Exploration extends Phaser.Scene {
   private bar!: Spellbar;
   private readonly pose = new HeroPose();
   private hud!: Hud;
+  private comms?: Communications;
   private panel!: DuoPanel;
   private companion!: Companion;
   private frame?: Frame;
@@ -138,6 +140,7 @@ export class Exploration extends Phaser.Scene {
       { follow, auto, support: () => this.focusSupport('ally') },
       this.duo.online,
     );
+    if (this.duo.comms) this.comms = new Communications(this.duo.comms, () => this.hud.stop());
     this.hud = new Hud(this.motion, {
       follow,
       auto,
@@ -180,6 +183,7 @@ export class Exploration extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.fit, this);
       this.input.off('pointerdown', this.walkTo, this);
+      this.comms?.dispose();
       this.hud.dispose();
       this.panel.dispose();
       this.duo.close();
@@ -581,6 +585,7 @@ export class Exploration extends Phaser.Scene {
       }
     }
     camera.centerOn(focusX, focusY);
+    this.comms?.render(camera, origin, ally ? otherFeet : undefined);
     // On the world edges the camera stops. Move the HUD clear of the avatar.
     const distanceTop = (y - 55) * camera.zoom;
     const distanceBottom = (this.height - y) * camera.zoom;
