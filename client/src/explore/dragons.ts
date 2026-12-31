@@ -1,4 +1,5 @@
 import { distance, hasSight, routeTo, type Tile, type Walkable } from './motion';
+import { DragonAggro, DRAGON_LEASH } from './dragon-aggro';
 import type { Affinities } from './affinities';
 
 export type DragonEvent =
@@ -11,13 +12,13 @@ export type DragonEvent =
 export type DragonMode = 'patrol' | 'chase' | 'return' | 'dead';
 type Target = { tile: Tile; hp: number; maxHp: number; respawnMs: number };
 type DamageResult = { damage: number; absorbed: number };
-type Combatant = {
-  id?: number;
+export type DragonPlayer = {
+  id: number;
   tile: Tile;
   reserved: Tile | null;
   hurt: (damage: number) => DamageResult;
 };
-export type DragonPlayer = Combatant & { id: number };
+type Combatant = DragonPlayer & { solo?: true };
 type Warning = { source: number; tiles: Tile[]; remaining: number; duration: number };
 type Fire = { tile: Tile; remaining: number };
 type Dragon = {
@@ -29,16 +30,13 @@ type Dragon = {
   clawAt: number;
   wakeAt: number;
   frozenUntil: number;
-  focus?: number;
-  lastSeen: Tile;
-  trackUntil: number;
+  aggro: DragonAggro;
   readyAt: number;
   breath?: { at: number; duration: number; tiles: Tile[] };
 };
 
 const RANGE = 7;
-const SIGHT = 8;
-export const DRAGON_LEASH = 10;
+export { DRAGON_LEASH };
 const BURN_INTERVAL = 600;
 const BURN_DURATION = 2800;
 const THINK_MS = 50;
@@ -46,6 +44,7 @@ const flameScales: Affinities = { ice: 'weak', fire: 'resistant' };
 export const dragonStats = [
   {
     affinities: flameScales,
+    reviewMs: 2000,
     warning: 950,
     rest: 2250,
     damage: 24,
@@ -57,6 +56,7 @@ export const dragonStats = [
   },
   {
     affinities: flameScales,
+    reviewMs: 1500,
     warning: 1200,
     rest: 3050,
     damage: 38,
@@ -126,8 +126,7 @@ function resident(target: Target, home: Tile, index: number, now: number): Drago
     clawAt: now + 500,
     frozenUntil: 0,
     wakeAt: Infinity,
-    lastSeen: home,
-    trackUntil: 0,
+    aggro: new DragonAggro(home, dragonStats[index].reviewMs),
   };
 }
 
@@ -151,7 +150,23 @@ export class Dragons {
 
   pursuit(index: number) {
     const actor = this.actors[index];
-    return actor.mode === 'chase' ? actor.lastSeen : undefined;
+    return actor.aggro.focus !== undefined ? actor.aggro.lastSeen : undefined;
+  }
+
+  focus(index: number) {
+    return this.actors[index].aggro.focus;
+  }
+
+  forgetPlayer(id: number) {
+    for (const dragon of this.actors) dragon.aggro.forget(id);
+  }
+
+  inTerritory(index: number, tile: Tile) {
+    return this.actors[index]?.aggro.inTerritory(tile) ?? false;
+  }
+
+  hit(source: number, attacker: number, amount: number, now: number, provoke: boolean) {
+    this.actors[source].aggro.hit(attacker, amount, now, provoke);
   }
 
   frozen(index: number, now: number) {
@@ -195,6 +210,7 @@ export class Dragons {
     const dragon = this.actors[source];
     dragon.breath = undefined;
     dragon.mode = 'dead';
+    dragon.aggro.reset();
     dragon.wakeAt = now + remaining;
     dragon.target.respawnMs = remaining;
     dragon.target.hp = 0;
@@ -211,6 +227,7 @@ export class Dragons {
         if (d.wakeAt === now) this.spawn(d, source, now, []);
       } else {
         d.mode = 'return';
+        d.aggro.reset();
         d.breath = undefined;
         d.frozenUntil = 0;
         d.stepAt = now;
@@ -260,7 +277,11 @@ export class Dragons {
     const route = routes[source];
     const [dx, dy] = route[d.waypoint];
     const goal =
-      mode === 'chase' ? d.lastSeen : mode === 'return' ? home : { x: home.x + dx, y: home.y + dy };
+      mode === 'chase'
+        ? d.aggro.lastSeen
+        : mode === 'return'
+          ? home
+          : { x: home.x + dx, y: home.y + dy };
     // Plan up to the pursued player's tile but never step onto it.
     const path = routeTo(
       target.tile,
@@ -286,39 +307,16 @@ export class Dragons {
     d.clawAt = Math.max(d.clawAt, now + 300);
   }
 
-  private acquire(d: Dragon, players: readonly Combatant[]) {
-    // Stay focused on the tank even if a healer briefly steps closer.
-    let nearest: Combatant | undefined;
-    let best = Infinity;
-    for (const player of players) {
-      const locked = d.mode === 'chase' && d.focus === player.id;
-      const range = distance(d.target.tile, player.tile);
-      if (
-        range > (locked ? DRAGON_LEASH : SIGHT) ||
-        distance(d.home, player.tile) > DRAGON_LEASH ||
-        !hasSight(d.target.tile, player.tile, this.open)
-      )
-        continue;
-      if (locked) return player;
-      if (range < best) {
-        best = range;
-        nearest = player;
-      }
-    }
-    return nearest;
-  }
-
   private strike(source: number, player: Combatant, raw: number, melee = false) {
-    const target = player.id === undefined ? {} : { victim: player.id };
+    const target = player.solo ? {} : { victim: player.id };
     if (melee) this.events.push({ type: 'melee', source, ...target });
     this.events.push({ type: 'damage', source, ...target, ...player.hurt(raw) });
   }
 
   private think(d: Dragon, source: number, now: number, players: readonly Combatant[]) {
     const { target, home } = d;
-    if (now < d.frozenUntil) return;
     const stats = dragonStats[source];
-    const hero = this.acquire(d, players);
+    const hero = d.aggro.choose(now, target.tile, players, this.open);
     const range = hero ? distance(target.tile, hero.tile) : Infinity;
     if (hero) {
       if (d.mode !== 'chase') {
@@ -326,17 +324,11 @@ export class Dragons {
         d.clawAt = now + 400;
       }
       d.mode = 'chase';
-      d.focus = hero.id;
-      d.lastSeen = { ...hero.tile };
-      d.trackUntil = now + 2400;
-    } else if (
-      d.mode === 'chase' &&
-      (now >= d.trackUntil ||
-        !players.some((p) => p.id === d.focus && distance(home, p.tile) <= DRAGON_LEASH))
-    ) {
+    } else if (d.mode === 'chase' && d.aggro.focus === undefined) {
       d.mode = 'return';
       d.stepAt = now;
     }
+    if (now < d.frozenUntil) return;
 
     // The monster plants its feet to cast. The locked cone stays dodgeable.
     if (d.breath) {
@@ -375,8 +367,8 @@ export class Dragons {
     this.move(d, source, now, players);
   }
 
-  update(now: number, hero: Tile, reserved: Tile | null) {
-    this.step(now, [{ tile: hero, reserved, hurt: this.hurt }]);
+  update(now: number, hero: Tile, reserved: Tile | null, id = 0) {
+    this.step(now, [{ id, solo: true, tile: hero, reserved, hurt: this.hurt }]);
   }
 
   updateParty(now: number, players: readonly DragonPlayer[]) {

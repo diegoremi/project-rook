@@ -76,7 +76,7 @@ function figure(scene: Phaser.Scene, tile: Tile, index: number, depth: number) {
     initialized: false,
     arrival: 0,
     charging: false,
-    chasing: false,
+    focus: undefined as number | undefined,
     alert: 0,
     stride: { fromX: x, fromY: y, toX: x, toY: y, elapsed: STEP_MS, foot: 1 },
     strike: { x: 0, y: 0, dx: 0, dy: 0, elapsed: STRIKE_MS },
@@ -231,7 +231,7 @@ export class DragonField {
       );
   }
 
-  drawHealth(encounter: Encounter, hero: Point, controls?: readonly DOMRect[]) {
+  drawHealth(encounter: Encounter, hero: Point, controls: readonly DOMRect[]) {
     this.figures.forEach((fig, i) => {
       if (!fig.alive) return;
       const { hp, maxHp } = encounter.battle.targets[i];
@@ -245,7 +245,7 @@ export class DragonField {
     hp: number,
     maxHp: number,
     hero: Point,
-    controls?: readonly DOMRect[],
+    controls: readonly DOMRect[],
   ) {
     const { bar, label } = fig;
     const w = i ? 146 : 116;
@@ -253,15 +253,13 @@ export class DragonField {
     if (label.text !== title) label.setText(title);
     // The alert can switch sides and rises up to 35 units above the bar.
     const alertRoom = fig.alert ? ALERT_OFFSET + 5 : 0;
-    const anchor = controls
-      ? placeDragonLabel(
-          label.scene.cameras.main,
-          controls,
-          fig,
-          max(w + 6, label.width) + 2 * alertRoom,
-          max(label.height + 5, fig.alert ? 35 : 0),
-        )
-      : { x: fig.x, y: fig.y - fig.size - 12 };
+    const anchor = placeDragonLabel(
+      label.scene.cameras.main,
+      controls,
+      fig,
+      max(w + 6, label.width) + 2 * alertRoom,
+      max(label.height + 5, fig.alert ? 35 : 0),
+    );
     bar.clear();
     if (!anchor || (abs(hero.x - anchor.x) < w / 2 + 22 && abs(hero.y - 25 - anchor.y + 12) < 40)) {
       label.setVisible(false);
@@ -313,7 +311,8 @@ export class DragonField {
           sparks.clear();
           bar.clear();
           fig.shake = fig.roar = fig.arrival = 0;
-          fig.charging = fig.chasing = false;
+          fig.charging = false;
+          fig.focus = undefined;
           fig.alert = 0;
           fig.emit = null;
           strike.elapsed = STRIKE_MS;
@@ -339,8 +338,9 @@ export class DragonField {
       strike.elapsed = min(STRIKE_MS, strike.elapsed + ms);
       const attacking = strike.elapsed < STRIKE_MS;
       const chase = encounter.battle.dragonMode(i) === 'chase';
-      fig.alert = chase && !fig.chasing ? ALERT_MS : max(0, fig.alert - ms);
-      fig.chasing = chase;
+      const focus = encounter.battle.dragonFocus(i);
+      fig.alert = focus === undefined ? 0 : focus !== fig.focus ? ALERT_MS : max(0, fig.alert - ms);
+      fig.focus = focus;
       if (!frozen && !fig.charging && !fig.roar && !attacking) {
         // The dragon must face the same victim from either player's camera.
         const aim = encounter.battle.dragonAim(i);

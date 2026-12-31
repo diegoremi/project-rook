@@ -62,7 +62,15 @@ export const kits: readonly (readonly Skill[])[] = [
   [
     skill('slash', 'Corte', 'Golpea con la espada a un objetivo cercano.', 0, 1, 650),
     skill('mend', 'Curar', 'Recupera hasta 35 puntos de vida.', 12, 0, 4500),
-    skill('whirl', 'Torbellino', 'Golpea a todos los objetivos adyacentes.', 18, 1, 2600, 1),
+    skill(
+      'whirl',
+      'Torbellino',
+      'Golpea a los enemigos adyacentes y provoca a los dragones alcanzados durante 2,5 s.',
+      18,
+      1,
+      2600,
+      1,
+    ),
   ],
   [
     skill('light', 'Luz sacra', 'Lanza un rayo de luz al objetivo.', 4, 5, 750),
@@ -177,6 +185,7 @@ export interface BattleView {
   modes: ReturnType<Training['dragonMode']>[];
   frozen: boolean[];
   pursuit: (Tile | undefined)[];
+  aggro?: (number | null)[];
   cooldowns: number[];
 }
 
@@ -269,6 +278,18 @@ export class Training {
     return this.view?.pursuit[index] ?? this.dragons?.pursuit(index);
   }
 
+  dragonFocus(index: number) {
+    return this.view ? (this.view.aggro?.[index] ?? undefined) : this.dragons?.focus(index);
+  }
+
+  forgetPlayer(id: number) {
+    this.dragons?.forgetPlayer(id);
+  }
+
+  inTerritory(index: number, from: Tile) {
+    return this.dragons?.inTerritory(index, from) ?? true;
+  }
+
   snapshot(shared?: BattleView): BattleView {
     // Creatures and effects belong to the floor. Each caster has private cooldowns.
     const cooldowns = this.skills.map((_, i) => this.remaining(i));
@@ -280,6 +301,7 @@ export class Training {
       modes: this.targets.map((_, i) => this.dragonMode(i)),
       frozen: this.targets.map((_, i) => this.dragonFrozen(i)),
       pursuit: this.targets.map((_, i) => this.dragonAim(i)),
+      aggro: this.dragons ? this.targets.map((_, i) => this.dragonFocus(i) ?? null) : undefined,
       cooldowns,
     };
   }
@@ -397,10 +419,15 @@ export class Training {
     if (!(reach <= range)) return 'Objetivo fuera de alcance.';
 
     if (!self && !this.canAim(ability, from, aim)) return 'Objetivo fuera de la vista';
+    if (!self && ability.targeting === 'attack' && !this.inTerritory(target, from))
+      return 'Entra en la guarida para atacar.';
     // Lock the targets at cast time. A fleeing dragon keeps incoming projectiles.
     const victims = radius
       ? this.targets.flatMap((enemy, i) =>
-          enemy.hp > 0 && distance(aim, enemy.tile) <= radius && this.hasSight(aim, enemy.tile)
+          enemy.hp > 0 &&
+          this.inTerritory(i, from) &&
+          distance(aim, enemy.tile) <= radius &&
+          this.hasSight(aim, enemy.tile)
             ? [i]
             : [],
         )
@@ -459,13 +486,13 @@ export class Training {
       for (const { battle } of players)
         next = Math.min(next, battle.impacts[0]?.at ?? Infinity, battle.replyAt);
       this.advance(next);
-      for (const { battle, tile } of players) {
+      for (const { battle, tile, id } of players) {
         if (!solo) battle.advanceHero(next);
         while (battle.impacts.length && battle.impacts[0].at <= next)
-          battle.hit(battle.impacts.shift()!);
+          battle.hit(battle.impacts.shift()!, id);
         if (battle.replyAt <= next) battle.counter(tile);
       }
-      if (solo) this.dragons?.update(next, players[0].tile, players[0].reserved);
+      if (solo) this.dragons?.update(next, players[0].tile, players[0].reserved, players[0].id);
       else if (actors) this.dragons?.updateParty(next, actors);
     }
   }
@@ -505,7 +532,7 @@ export class Training {
     });
   }
 
-  private hit({ id, victims, attackBonus }: Impact): void {
+  private hit({ id, victims, attackBonus }: Impact, attacker: number): void {
     for (const target of victims) {
       const enemy = this.targets[target];
       if (!enemy.hp) continue;
@@ -524,7 +551,10 @@ export class Training {
       this.events.push({ type: 'hit', id, target, ...hit, ...(absorbed ? { absorbed } : {}) });
       if (this.dragons) {
         if (!enemy.hp) this.dragons.defeat(target, this.now);
-        else if (id === 'ice') this.dragons.freeze(target, this.now, FREEZE_MS);
+        else {
+          this.dragons.hit(target, attacker, hit.amount, this.now, id === 'whirl');
+          if (id === 'ice') this.dragons.freeze(target, this.now, FREEZE_MS);
+        }
         continue;
       }
       if (!enemy.hp) {

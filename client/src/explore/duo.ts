@@ -153,6 +153,7 @@ export class DuoWorld {
 
   leave(id: number) {
     if (!this.seats.delete(id)) return;
+    this.caves.battle.forgetPlayer(id);
     for (const s of this.seats.values()) {
       if (s.following || s.auto >= 0) s.stop();
       s.notice = 'Tu compañero salió del dúo';
@@ -251,10 +252,23 @@ export class DuoWorld {
           s.following = false;
           if (input.target !== undefined && input.target !== s.auto) s.auto = -1;
         }
-        s.notice = encounter.request(input.slot, input.target);
+        const target =
+          input.target ?? (skill.id === 'whirl' && level.below ? this.whirlTarget(s) : undefined);
+        s.notice = encounter.request(input.slot, target);
         break;
       }
     }
+  }
+
+  // From the landing, help a teammate instead of pulling a second dragon.
+  private whirlTarget(s: Seat) {
+    if (s.auto >= 0 || s.encounter.casting) return s.encounter.target;
+    const ally = this.peer(s);
+    if (!ally || ally.level !== s.level) return;
+    const { battle, tile } = s;
+    if (battle.targets.some((_, i) => battle.inTerritory(i, tile))) return;
+    const pursuer = battle.targets.findIndex((_, i) => battle.dragonFocus(i) === ally.id);
+    return pursuer >= 0 ? pursuer : undefined;
   }
 
   private follow(s: Seat, leader: Seat) {
@@ -307,6 +321,7 @@ export class DuoWorld {
       s.motion.update(ms);
       if (!s.motion.target && !s.motion.moving && !distance(s.tile, s.level.world.stair)) {
         s.auto = -1;
+        s.battle.forgetPlayer(s.id);
         s.active = enter(s.level.below ? this.town : this.caves, s.battle);
         changedFloor = true;
       }

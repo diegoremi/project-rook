@@ -132,9 +132,17 @@ you. The inactive floor pauses, and projectiles stay on their floor.
 | West · Dragón | 260 | 24 damage after a 950 ms warning | 38–75 gold, fang, possible sapphire. Skin for 3 scales and 1 hide. Carve for 2 hams. |
 | East · Dragón magno | 440 | 38 damage after a 1.2 s warning, then 8 damage every 600 ms on burning tiles for 2.8 s | 120–200 gold, 3 fangs, 2 rubies and a heart. Skin for 5 red scales and 2 red hides. Carve for 4 hams. |
 
-1. Tap a dragon or its name in the top bar to walk into range and attack once.
-   Repeat with Space or use the other skills. The dragon guards its tile and locks
-   its breath direction at the start of the warning. Step out of the marked cone.
+In both local and duo play, each dragon patrols its lair and pursues the nearest
+visible player. Moving closer or dealing more damage can draw its attention.
+**Tú** means the dragon is after you. **Aliado** means it is after your partner.
+As the warrior, hit an adjacent dragon with **Torbellino** (T) to draw its
+attention for 2.5 seconds. Breaking line of sight ends the taunt. From the stair
+corridor, T approaches the dragon chasing your ally unless you already picked
+another target. You can heal from the corridor, but you must enter the lair to attack.
+
+1. In solo play, tap a dragon or its name in the top bar to walk into range and attack once.
+   Repeat with Space or use the other skills. Step out of the marked cone.
+   Once the warning appears, the cone stays fixed even if the dragon switches targets.
    Shields absorb damage. A lethal hit instantly restores all HP in the caves.
 2. Click the corpse or **Botín**. The hero approaches within two tiles and opens
    both containers. Each hero carries two reusable knives. Tap **Desollar** and

@@ -99,6 +99,38 @@ describe('Two tabs in one Havenreach world', () => {
     expect(idle.second.me).toMatchObject({ below: false, tile: surface.landing });
   });
 
+  it.each([0, 1])(
+    'uses whirl from the stairs against the dragon pursuing the priest in lair %i',
+    (target) => {
+      const { world, warrior, priest, descend, until, step } = pair();
+      descend();
+      world.command(priest, { type: 'auto', target });
+      const chase = until((a) => a.battle.aggro?.[target] === priest);
+      expect(chase.first.me.tile).toEqual(cavern.landing);
+      world.command(warrior, { type: 'cast', slot: 2 });
+      expect(step().first.target).toBe(target);
+      const hit = until((a) => a.events.some((e) => e.type === 'hit' && e.id === 'whirl'));
+      expect(hit.first.battle.targets[1 - target].hp).toBe(
+        hit.first.battle.targets[1 - target].maxHp,
+      );
+      const rescue = until((a) => a.battle.aggro?.[target] === warrior, 100);
+      expect(rescue.second.battle.aggro).toEqual(rescue.first.battle.aggro);
+      expect(rescue.second.battle.aggro?.[1 - target]).toBeNull();
+    },
+  );
+
+  it('respects an explicit choice of lair when using whirl', () => {
+    const { world, warrior, priest, descend, until, step } = pair();
+    descend();
+    world.command(priest, { type: 'auto', target: 0 });
+    until((a) => a.battle.aggro?.[0] === priest);
+    world.command(warrior, { type: 'auto', target: 1 });
+    world.command(warrior, { type: 'cast', slot: 2 });
+    expect(step().first.target).toBe(1);
+    world.command(warrior, { type: 'cast', slot: 2, target: 0 });
+    expect(step().first.target).toBe(0);
+  });
+
   it('shows the same hit, heal and ward on both sides during a real dragon fight', () => {
     const { world, warrior, priest, descend, until } = pair();
     descend();
@@ -106,6 +138,8 @@ describe('Two tabs in one Havenreach world', () => {
     const hurt = until((a) => a.me.hero.hp < a.me.hero.maxHp);
     const missing = hurt.first.me.hero.maxHp - hurt.first.me.hero.hp;
     const priestHp = hurt.second.me.hero.hp;
+    expect(hurt.first.battle.aggro).toEqual([warrior, null]);
+    expect(hurt.second.battle.aggro).toEqual(hurt.first.battle.aggro);
     expect(hurt.second.dragons).toEqual(hurt.first.dragons);
     expect(hurt.first.dragons).toContainEqual(
       expect.objectContaining({ type: 'damage', victim: warrior, damage: missing }),
@@ -135,6 +169,7 @@ describe('Two tabs in one Havenreach world', () => {
     expect(protectedHit.first.me.hero.absorb).toBe(WARD_ABSORB - dragonStats[0].claw);
     expect(protectedHit.second.peer?.hero).toEqual(protectedHit.first.me.hero);
     expect(protectedHit.first.auto).toBe(true);
+    expect(protectedHit.second.battle.aggro).toEqual([warrior, null]);
     expect(protectedHit.second.following).toBe(true);
   });
 
