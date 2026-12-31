@@ -274,7 +274,7 @@ export class Exploration extends Phaser.Scene {
     if (!this.ready || this.hud.paused) return;
     const ms = Math.min(delta, 250);
     this.bar.notify(this.encounter.update(ms));
-    this.bar.update(ms);
+    this.bar.update(ms, this.encounter.target);
     const searched = this.bags.searching;
     if (searched !== null && !this.expedition.withinReach(searched)) this.bags.leaveCorpse();
     const corpse = this.expedition.arrive();
@@ -289,7 +289,7 @@ export class Exploration extends Phaser.Scene {
     const battle = this.encounter.battle;
     for (const event of battle.drain()) {
       if (event.type === 'cast') this.pose = 290;
-      if (event.type === 'hit') this.field.hit(event.target);
+      if (event.type === 'hit' && event.affinity !== 'resistant') this.field.hit(event.target);
       if (event.type === 'counter' && event.damage) this.hurt = 165;
       this.effects.play(event, origin);
     }

@@ -100,4 +100,33 @@ describe('Combat controls', () => {
     expect(buff.hidden).toBe(true);
     expect(last().hidden).toBe(true);
   });
+
+  it('previews actual damage and critical chances only for attacks on the active floor', () => {
+    battle.select(2);
+    bar.update(0);
+    const description = (slot: number) =>
+      document.querySelectorAll('#spells button')[slot].getAttribute('aria-description');
+    expect(description(1)).toContain('62 de daño\nCrítico de 93 (10 %)');
+    expect(document.querySelector('#spells [data-affinity]')).toBeNull();
+    battle = new Training(
+      [
+        { x: 1, y: 2 },
+        { x: 8, y: 2 },
+      ],
+      'cave',
+      battle,
+    );
+    bar = new Spellbar(battle, cast);
+    bar.update(0, 1);
+    expect(description(0)).toContain('29 de daño\nCrítico de 44 (10 %)');
+    expect(description(1)).toContain('Resistido · 3 de daño\n0 % de crítico');
+    expect(description(2)).toContain('Muy eficaz · 70 de daño\nCrítico de 105 (30 %)');
+    expect(description(3)).not.toMatch(/crítico/i);
+    expect(document.querySelector('#spells [data-affinity="weak"]')?.textContent).toBe('×2');
+    expect(document.querySelector('#spells [data-affinity="resistant"]')?.textContent).toBe('−95%');
+    battle.select(1);
+    bar.update(0);
+    expect(document.querySelector('#spells [data-affinity]')).toBeNull();
+    expect(description(1)).not.toMatch(/crítico/i);
+  });
 });

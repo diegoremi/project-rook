@@ -1,4 +1,5 @@
 import { routeTo, type Tile } from './motion';
+import type { Affinities } from './affinities';
 
 export type DragonEvent =
   | { type: 'breath' | 'burn'; source: number; tiles: Tile[] }
@@ -33,8 +34,10 @@ const LEASH = 10;
 const BURN_INTERVAL = 600;
 const BURN_DURATION = 2800;
 const THINK_MS = 50;
+const flameScales: Affinities = { ice: 'weak', fire: 'resistant' };
 export const dragonStats = [
   {
+    affinities: flameScales,
     warning: 950,
     rest: 2250,
     damage: 24,
@@ -45,6 +48,7 @@ export const dragonStats = [
     respawn: 20000,
   },
   {
+    affinities: flameScales,
     warning: 1200,
     rest: 3050,
     damage: 38,

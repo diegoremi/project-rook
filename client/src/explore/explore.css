@@ -292,6 +292,26 @@ button.plaque:is(:hover, :focus-visible, [aria-pressed='true']) {
   border-bottom-right-radius: 4px;
   color: #fff1bf;
 }
+[data-affinity='weak'] {
+  color: #96efff;
+}
+[data-affinity='resistant'] {
+  color: #ffb28a;
+}
+.ability [data-affinity] {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  padding: 0.16em 0.33em;
+  background: #0b0915eb;
+  border-top-left-radius: 4px;
+  font:
+    800 0.88em/1.1 system-ui,
+    sans-serif;
+}
+.recharge:not([hidden]) + [data-affinity] {
+  display: none;
+}
 #spells button:is(:hover, :focus-visible, .buffed) {
   color: var(--gold);
 }
@@ -346,20 +366,30 @@ button.plaque:is(:hover, :focus-visible, [aria-pressed='true']) {
 #buff {
   color: #ffe498;
 }
-#notice:not([hidden]) + #buff {
+#notice:not([hidden]) + #buff,
+#buff:has(+ #skill-tip:not([hidden])) {
   display: none;
 }
-#notice:not([hidden]) ~ #skill-tip,
-#buff:not([hidden]) + #skill-tip {
+#notice:not([hidden]) ~ #skill-tip {
   display: none;
 }
 #skill-tip {
   width: min(320px, 73vw);
+  white-space: pre-line;
   left: auto;
   right: 0;
   transform: none;
   padding: 0.8em 1em;
   font-size: max(13px, 0.86em);
+}
+#skill-tip strong {
+  display: block;
+  margin-top: 0.55em;
+  padding-top: 0.5em;
+  border-top: 1px solid #aa844c88;
+}
+#skill-tip [data-affinity='neutral'] {
+  color: var(--gold);
 }
 .portrait {
   display: block;

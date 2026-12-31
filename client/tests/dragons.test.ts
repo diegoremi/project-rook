@@ -10,7 +10,7 @@ const lairs = [
 const west = { x: 13, y: 16 };
 const center = { x: 23, y: 16 };
 const east = { x: 34, y: 16 };
-const cave = () => new Training(lairs, 'cave');
+const cave = () => new Training(lairs, 'cave', undefined, undefined, () => 0.5);
 
 describe('Dragon attacks', () => {
   it('only alerts the nearby dragon, locks its cone early and allows a sidestep', () => {

@@ -1,4 +1,5 @@
 import type { Skill, SkillId, Training } from './training';
+import { isAttack, previewHit } from './affinities';
 
 export const HOTKEYS = ['Space', 'KeyR', 'KeyT', 'KeyY'];
 const SHORTCUTS = ['Espacio', 'R', 'T', 'Y'];
@@ -16,6 +17,16 @@ const ICONS: Record<SkillId, number> = {
   arrow: 10,
   rain: 11,
 };
+
+function describeHit(hit: ReturnType<typeof previewHit>) {
+  const bonus =
+    hit.affinity === 'weak' ? 'Muy eficaz' : hit.affinity === 'resistant' ? 'Resistido' : '';
+  const damage = [bonus, hit.damage + ' de daño'].filter(Boolean).join(' · ');
+  const chance = Math.round(hit.chance * 100);
+  return hit.criticalDamage
+    ? `${damage}\nCrítico de ${hit.criticalDamage} (${chance} %)`
+    : `${damage}\n0 % de crítico`;
+}
 
 function write(node: HTMLElement, value: string) {
   if (node.textContent !== value) node.textContent = value;
@@ -39,6 +50,7 @@ export class Spellbar {
   private bar = document.querySelector<HTMLElement>('#spells')!;
   private timer = 0;
   private current = -1;
+  private target = 0;
   private buttons: HTMLButtonElement[] = [];
 
   constructor(
@@ -58,9 +70,11 @@ export class Spellbar {
         : skill.range === 1
           ? 'Cuerpo a cuerpo'
           : skill.range + ' casillas';
+    const affinities = this.battle.targets[this.target]?.affinities;
+    const hit = isAttack(skill.id) && affinities ? previewHit(skill.id, affinities) : null;
     const tip =
       skill.description +
-      ' ' +
+      '\n' +
       range +
       area +
       ' · ' +
@@ -68,12 +82,19 @@ export class Spellbar {
       ' maná · ' +
       skill.cooldown / 1000 +
       ' s';
+    const numbers = hit ? describeHit(hit) : '';
     button.type = 'button';
     button.setAttribute('aria-keyshortcuts', i === 0 ? 'Space' : SHORTCUTS[i]);
     button.setAttribute('aria-label', skill.name + ' (' + SHORTCUTS[i] + ')');
-    button.setAttribute('aria-description', tip);
+    button.setAttribute('aria-description', [tip, numbers].filter(Boolean).join('\n'));
     const reveal = () => {
-      write(this.tooltip, tip);
+      this.tooltip.textContent = tip;
+      if (hit) {
+        const stats = document.createElement('strong');
+        stats.textContent = numbers;
+        stats.dataset.affinity = hit.affinity;
+        this.tooltip.append(stats);
+      }
       this.tooltip.hidden = false;
     };
     const hide = () => {
@@ -89,8 +110,19 @@ export class Spellbar {
     button.onblur = hide;
     button.innerHTML =
       '<span class="ability"><kbd></kbd><span class="recharge"></span></span><span class="label"></span>';
-    button.querySelector<HTMLElement>('.ability')!.style.backgroundPosition =
+    const ability = button.querySelector<HTMLElement>('.ability')!;
+    ability.style.backgroundPosition =
       ((icon % 4) * 100) / 3 + '% ' + Math.floor(icon / 4) * 50 + '%';
+    if (hit && hit.affinity !== 'neutral') {
+      const badge = document.createElement('span');
+      badge.dataset.affinity = hit.affinity;
+      badge.setAttribute('aria-hidden', 'true');
+      badge.textContent =
+        hit.multiplier > 1
+          ? '×' + hit.multiplier
+          : '−' + Math.round((1 - hit.multiplier) * 100) + '%';
+      ability.append(badge);
+    }
     button.querySelector('kbd')!.textContent = i === 0 ? 'Esp' : SHORTCUTS[i];
     button.querySelector('.label')!.textContent = skill.name;
     button.onclick = () => {
@@ -107,14 +139,16 @@ export class Spellbar {
     this.notice.hidden = false;
   }
 
-  update(ms: number) {
+  update(ms: number, target = this.target) {
     const { battle } = this;
-    if (battle.selected !== this.current) {
+    const changed = battle.targets[this.target]?.affinities !== battle.targets[target]?.affinities;
+    this.target = target;
+    if (battle.selected !== this.current || changed) {
+      if (battle.selected !== this.current) this.timer = 0;
       this.current = battle.selected;
       this.tooltip.hidden = true;
       this.buttons = battle.skills.map((skill, i) => this.button(skill, i));
       this.bar.replaceChildren(...this.buttons);
-      this.timer = 0;
     }
     const hero = battle.hero;
     meter(this.health, hero.hp, hero.maxHp);

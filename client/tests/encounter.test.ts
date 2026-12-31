@@ -1,9 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Encounter } from '../src/explore/encounter';
 import { practice, spawn, terrain } from '../src/explore/havenreach';
 import { Motion } from '../src/explore/motion';
 
 function setup() {
+  const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  onTestFinished(() => {
+    random.mockRestore();
+  });
   const motion = new Motion(spawn, (x, y) => terrain.canStandAt(x, y));
   const encounter = new Encounter(
     motion,
@@ -42,7 +46,14 @@ describe('Havenreach practice field', () => {
       expect(battle.drain()).toEqual([{ type: 'cast', id, target, delay: 110 }]);
       encounter.update(110);
       expect(battle.drain()).toEqual(
-        victims.map((target) => ({ type: 'hit', id, target, amount: expect.any(Number) })),
+        victims.map((target) => ({
+          type: 'hit',
+          id,
+          target,
+          amount: expect.any(Number),
+          critical: false,
+          affinity: 'neutral',
+        })),
       );
     },
   );

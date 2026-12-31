@@ -139,6 +139,34 @@ function burst(g: Ink, { x, y }: Point, tint: Tint, t: number) {
   }
 }
 
+// A resisted fireball breaks up on the scales instead of engulfing the dragon.
+function deflect(g: Ink, { x, y }: Point, t: number) {
+  const fade = 1 - t;
+  star(g, x, y, 10 * fade, palette.fire, fade);
+  for (let i = 0; i < 12; i++) {
+    const dx = (i % 2 ? 1 : -1) * (9 + 5 * (i % 6));
+    const dy = 48 * t * t - (18 + 7 * (i % 5)) * t;
+    pixel(g, x + dx * t, y + dy, 4 * fade, i % 3 ? gold[1] : palette.fire[0], fade);
+  }
+}
+
+function criticalBurst(g: Ink, { x, y }: Point, t: number) {
+  const fade = 1 - t;
+  const r = 12 + 44 * (1 - fade ** 3);
+  for (let i = 0; i < 10; i++) {
+    const angle = (tau * i) / 10 + 0.24;
+    const px = x + cos(angle) * r;
+    const py = y + sin(angle) * r * 0.8;
+    if (i % 2) star(g, px, py, 7 * fade, gold, fade);
+    else {
+      const dx = cos(angle) * 22 * fade,
+        dy = sin(angle) * 22 * fade;
+      g.lineStyle(4, gold[0], fade).lineBetween(px - dx, py - dy, px + dx, py + dy);
+      g.lineStyle(2, white, fade).lineBetween(px - dx, py - dy, px + dx, py + dy);
+    }
+  }
+}
+
 function restore(g: Ink, { x, y }: Point, t: number, tint: Tint) {
   const a = Math.min(1, 2 * (1 - t));
   g.lineStyle(2, tint[1], a).strokeEllipse(x, y, 34 + 23 * t, 12 + 12 * t);
@@ -171,6 +199,7 @@ export class SkillEffects {
   private readonly ink: Ink;
   private readonly frost: Frost;
   private readonly effects: Effect[] = [];
+  private readonly damageSlots = new Set<string>();
   private phase = 0;
   private shield: Shield = null;
 
@@ -237,7 +266,9 @@ export class SkillEffects {
       }
       case 'hit': {
         const { id } = event;
-        if (id === 'ice') {
+        if (event.affinity === 'resistant') {
+          this.animate(360, (t) => deflect(g, enemy, this.reduced ? 0.4 : t));
+        } else if (id === 'ice') {
           const ice = this.frost.freeze(aim, this.reduced);
           this.animate(FREEZE_MS, ice.draw, ice.dispose);
         } else if (id === 'fire' || id === 'arcane' || id === 'light') {
@@ -245,14 +276,8 @@ export class SkillEffects {
         } else {
           this.animate(360, (t) => burst(g, enemy, palette[id], this.reduced ? 0.4 : t));
         }
-        const dest = aim();
-        const height = dest.size ?? dest.body.displayHeight;
-        this.label(
-          target.x,
-          target.y - (height > 80 ? height * 0.64 : event.target === 0 ? 84 : 40),
-          `−${event.amount}`,
-          '#ffef92',
-        );
+        if (event.critical && !this.reduced) this.animate(400, (t) => criticalBurst(g, enemy, t));
+        this.showDamage(event, aim());
         break;
       }
       case 'heal':
@@ -313,6 +338,74 @@ export class SkillEffects {
 
   private animate(duration: number, draw: Effect['draw'], dispose?: Effect['dispose']): void {
     this.effects.push({ elapsed: 0, duration, draw, dispose });
+  }
+
+  private showDamage(event: Extract<TrainingEvent, { type: 'hit' }>, { x, y, size, body }: Aim) {
+    const { target, amount, critical, affinity } = event;
+    const caption =
+      affinity === 'weak' ? 'Muy eficaz' : affinity === 'resistant' ? 'Resistido' : '';
+    const color = critical
+      ? '#ffdf56'
+      : affinity === 'weak'
+        ? '#92faff'
+        : affinity === 'resistant'
+          ? '#ffc6a9'
+          : '#ffef92';
+    // Different spells can land on the same frame. Keep the numbers separate.
+    let slot = 0;
+    while (this.damageSlots.has(target + '/' + slot)) slot++;
+    const key = target + '/' + slot;
+    this.damageSlots.add(key);
+    if (size) {
+      x += (body.flipX ? 1 : -1) * (slot === 0 ? 24 : slot === 1 ? -62 : 91);
+      y -= size * 0.55;
+    } else {
+      if (target) x += target === 1 ? -11 : 11;
+      y -= (target === 0 ? 84 : 48) + (critical ? 14 : 0) + slot * 40;
+    }
+    const text = this.scene.add
+      .text(x, y, '−' + amount, {
+        fontFamily: 'Georgia, serif',
+        fontSize: critical ? '26px' : caption ? '22px' : '18px',
+        fontStyle: 'bold',
+        color,
+        stroke: '#1b101c',
+        strokeThickness: 5,
+        resolution: 2,
+      })
+      .setDepth(this.depth + 2)
+      .setOrigin(0.5, 1);
+    const detail = [critical ? '¡CRÍTICO!' : '', caption].filter(Boolean).join('\n');
+    const note = detail
+      ? this.scene.add
+          .text(x, y, detail, {
+            fontFamily: 'system-ui, sans-serif',
+            fontSize: size ? '13px' : '10px',
+            fontStyle: 'bold',
+            align: 'center',
+            color,
+            stroke: '#1b101c',
+            strokeThickness: 4,
+            resolution: 2,
+          })
+          .setDepth(this.depth + 2)
+          .setOrigin(0.5, 0)
+      : null;
+    this.animate(
+      detail ? 1240 : 780,
+      (t) => {
+        const scale = this.reduced || !critical ? 1 : 1 + 0.32 * Math.max(0, 1 - t * 5);
+        const top = this.reduced ? y : round(y - 23 * (1 - (1 - t) ** 2));
+        const alpha = Math.min(1, 4 * (1 - t));
+        text.setY(top).setScale(scale).setAlpha(alpha);
+        note?.setY(top - 2).setAlpha(alpha);
+      },
+      () => {
+        this.damageSlots.delete(key);
+        text.destroy();
+        note?.destroy();
+      },
+    );
   }
 
   private label(x: number, y: number, value: string, color: string): void {

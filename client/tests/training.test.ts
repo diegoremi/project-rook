@@ -4,11 +4,17 @@ import { Training, kits } from '../src/explore/training';
 const from = { x: 5, y: 5 };
 const far = { x: 20, y: 10 };
 function practice(index = 0) {
-  const game = new Training([
-    { x: 6, y: 5 },
-    { x: 6, y: 6 },
-    { x: 7, y: 5 },
-  ]);
+  const game = new Training(
+    [
+      { x: 6, y: 5 },
+      { x: 6, y: 6 },
+      { x: 7, y: 5 },
+    ],
+    'surface',
+    undefined,
+    undefined,
+    () => 0.5,
+  );
   game.select(index);
   return game;
 }
@@ -45,7 +51,14 @@ describe('Local training', () => {
     game.update(1, aim);
     expect(victim.hp).toBeLessThan(victim.maxHp);
     expect(game.drain()).toEqual([
-      { type: 'hit', id, target: 0, amount: victim.maxHp - victim.hp },
+      {
+        type: 'hit',
+        id,
+        target: 0,
+        amount: victim.maxHp - victim.hp,
+        affinity: 'neutral',
+        critical: false,
+      },
     ]);
     game.update(5000, aim);
     expect(game.drain().filter((e) => e.type === 'hit')).toHaveLength(0);
@@ -97,7 +110,9 @@ describe('Local training', () => {
     game.cast(1, from, 0);
     game.drain();
     game.update(265, from);
-    expect(game.drain()).toEqual([{ type: 'hit', id: 'arcane', amount: 5, target: 0 }]);
+    expect(game.drain()).toEqual([
+      { type: 'hit', id: 'arcane', amount: 5, target: 0, affinity: 'neutral', critical: false },
+    ]);
     expect(main.hp).toBe(0);
     game.update(main.respawnMs - 1, from);
     expect(game.cast(0, from, 0)).toBeTruthy();

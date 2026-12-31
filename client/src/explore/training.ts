@@ -1,23 +1,12 @@
 import { computeDamage } from '../game/combat/CombatSystem';
+import { resolveHit, type Attack, type Affinities, type Affinity } from './affinities';
 import { Dragons, dragonStats, hasSight, type Walkable, type DragonEvent } from './dragons';
 import type { Tile } from './motion';
 
 export type { DragonEvent } from './dragons';
 export type Floor = 'surface' | 'cave';
 
-export type SkillId =
-  | 'slash'
-  | 'mend'
-  | 'whirl'
-  | 'light'
-  | 'heal'
-  | 'ward'
-  | 'arcane'
-  | 'fire'
-  | 'ice'
-  | 'mana'
-  | 'arrow'
-  | 'rain';
+export type SkillId = Attack | 'mend' | 'heal' | 'ward' | 'mana';
 
 export interface Skill {
   id: SkillId;
@@ -31,7 +20,14 @@ export interface Skill {
 
 export type TrainingEvent =
   | { type: 'cast'; id: SkillId; target: number; delay: number }
-  | { type: 'hit'; id: SkillId; target: number; amount: number }
+  | {
+      type: 'hit';
+      id: Attack;
+      target: number;
+      amount: number;
+      affinity: Affinity;
+      critical: boolean;
+    }
   | { type: 'heal'; amount: number }
   | { type: 'counter'; damage: number; absorbed: number; target: number }
   | { type: 'revive'; target: number };
@@ -89,6 +85,7 @@ interface Hero {
 
 interface Target {
   tile: Tile;
+  affinities: Affinities;
   hp: number;
   maxHp: number;
   respawnMs: number;
@@ -123,17 +120,6 @@ function syncManaShield(hero: Hero): void {
   if (!hero.mp) clearShield(hero);
 }
 
-const attacks = {
-  slash: 34,
-  whirl: 46,
-  light: 30,
-  arcane: 31,
-  fire: 64,
-  ice: 37,
-  arrow: 32,
-  rain: 44,
-};
-type Attack = keyof typeof attacks;
 interface Impact {
   id: Attack;
   at: number;
@@ -169,13 +155,15 @@ export class Training {
     readonly floor: Floor = 'surface',
     previous?: Training,
     private readonly open: Walkable = () => true,
+    private readonly roll: () => number = () => Math.random(),
   ) {
     this.party = previous?.party ?? createParty();
     this.lastPartyTime = this.party.now;
     this.respawns = targets.map(() => Infinity);
     this.targets = targets.map((tile, i) => {
       const hp = floor === 'cave' ? (i === 0 ? 260 : 440) : i === 0 ? 220 : 140;
-      return { tile: { ...tile }, hp, maxHp: hp, respawnMs: 0 };
+      const affinities = floor === 'cave' ? dragonStats[i].affinities : {};
+      return { tile: { ...tile }, hp, maxHp: hp, respawnMs: 0, affinities };
     });
     if (floor === 'cave')
       this.dragons = new Dragons(this.targets, (damage) => this.hurt(damage), this.open);
@@ -348,9 +336,9 @@ export class Training {
     for (const target of victims) {
       const enemy = this.targets[target];
       if (!enemy.hp) continue;
-      const amount = Math.min(enemy.hp, computeDamage(attacks[id], 4));
-      enemy.hp -= amount;
-      this.events.push({ type: 'hit', id, target, amount });
+      const hit = resolveHit(id, enemy, this.roll);
+      enemy.hp -= hit.amount;
+      this.events.push({ type: 'hit', id, target, ...hit });
       if (this.dragons) {
         if (!enemy.hp) this.dragons.defeat(target, this.now);
         else if (id === 'ice') this.dragons.freeze(target, this.now, FREEZE_MS);
