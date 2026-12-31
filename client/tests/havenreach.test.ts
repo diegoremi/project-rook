@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { spawn, terrain } from '../src/explore/havenreach';
+import { map, spawn, terrain } from '../src/explore/havenreach';
 import { Motion, type Tile } from '../src/explore/motion';
+import { readWorld, type WorldMap } from '../src/explore/tiled';
+import level from '../src/explore/world/havenreach.tmj?raw';
 
 const walkable = (x: number, y: number) => terrain.canStandAt(x, y);
 
 describe('Havenreach exploration map', () => {
-  it('matches the illustration and leaves space around the edges', () => {
-    expect(terrain.getWidth()).toBe(48);
-    expect(terrain.getHeight()).toBe(32);
-    for (let y = 0; y < 32; y++) {
-      for (let x = 0; x < 48; x++) {
-        if (x === 0 || x === 47 || y < 2 || y > 29) expect(walkable(x, y)).toBe(false);
+  it('matches the Tiled map dimensions and leaves space around the edges', () => {
+    expect(terrain.getWidth()).toBe(map.width);
+    expect(terrain.getHeight()).toBe(map.height);
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        if (x === 0 || x === map.width - 1 || y < 2 || y >= map.height - 2)
+          expect(walkable(x, y)).toBe(false);
       }
     }
   });
@@ -74,5 +77,47 @@ describe('Havenreach exploration map', () => {
           expect(reached.has(y * terrain.getWidth() + x), `(${x}, ${y})`).toBe(true);
       }
     }
+  });
+});
+
+// Edit a fresh copy of the real TMJ each time, reusing its loaded TSJ definitions.
+function editorCopy() {
+  const raw = JSON.parse(level) as Omit<WorldMap, 'tilesets'> & {
+    tilesets: { source: string; firstgid: number }[];
+  };
+  const sources = Object.fromEntries(
+    raw.tilesets.map(({ source }, i) => [source, map.tilesets[i]]),
+  );
+  return { raw, sources };
+}
+
+describe('Havenreach Tiled edits', () => {
+  it('restores the river collision when the bridge is removed in Tiled', () => {
+    const { raw, sources } = editorCopy();
+    const landmarks = raw.tilesets.find((set) => set.source === 'landmarks.tsj')!;
+    const bridge = landmarks.firstgid + 6;
+    for (const layer of raw.layers) {
+      if (layer.type === 'objectgroup') {
+        layer.objects = layer.objects.filter((obj) => ((obj.gid ?? 0) & 0x0fffffff) !== bridge);
+      }
+    }
+    expect(terrain.canStandAt(35, 16)).toBe(true);
+    expect(readWorld(raw, sources).terrain.isBlocked(35, 16)).toBe(true);
+  });
+
+  it('uses a newly painted row after resizing without changing existing cells', () => {
+    const { raw, sources } = editorCopy();
+    const newRow = raw.height++;
+    for (const layer of raw.layers) {
+      if (layer.type !== 'tilelayer') continue;
+      layer.height = raw.height;
+      const atSpawn = layer.data[spawn.y * raw.width + spawn.x];
+      layer.data.push(...Array<number>(raw.width).fill(atSpawn));
+    }
+    const resized = readWorld(raw, sources);
+    expect(resized.terrain.getHeight()).toBe(newRow + 1);
+    expect(resized.terrain.canStandAt(spawn.x, newRow)).toBe(true);
+    expect(resized.terrain.isBlocked(spawn.x, newRow - 1)).toBe(true);
+    expect(resized.spawn).toEqual(spawn);
   });
 });

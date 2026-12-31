@@ -1,14 +1,14 @@
 import Phaser from 'phaser';
 import { pixelToTileX, pixelToTileY, tileToPixelX, tileToPixelY } from '../game/movement/TileMath';
-import mapUrl from './art/havenreach.webp';
+import { buildWorld, preloadWorld } from './landscape';
 import atlasUrl from './art/heroes.png';
 import pointerUrl from './art/pointer.svg?no-inline';
-import { terrain, spawn } from './havenreach';
+import { atlases, map, terrain, spawn } from './havenreach';
 import { frameFor } from './frames';
 import { Motion } from './motion';
 import { Hud } from './hud';
 
-const TILE = 32;
+const TILE = map.tilewidth;
 const FRAME = 56;
 const WIDTH = terrain.getWidth() * TILE;
 const HEIGHT = terrain.getHeight() * TILE;
@@ -25,32 +25,43 @@ export class Exploration extends Phaser.Scene {
   private grid!: Phaser.GameObjects.Graphics;
   private rejectedUntil = 0;
   private reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private reveal!: (x: number, y: number) => void;
   private ready = false;
   private lastFrame = -1;
   private lastOverlay = '';
 
   public preload(): void {
-    this.load.image('havenreach', mapUrl);
+    preloadWorld(this);
     this.load.spritesheet('heroes', atlasUrl, { frameWidth: FRAME, frameHeight: FRAME });
     this.load.svg('pointer', pointerUrl);
   }
 
   public create(): void {
     const loading = document.querySelector<HTMLElement>('#loading')!;
-    if (!['havenreach', 'heroes', 'pointer'].every((key) => this.textures.exists(key))) {
+    if (
+      !['heroes', 'pointer', ...atlases.map((set) => set.name)].every((key) =>
+        this.textures.exists(key),
+      )
+    ) {
       loading.textContent = 'No se pudo cargar el mapa. Recarga la página para reintentar.';
       return;
     }
     this.hud = new Hud(this.motion);
-    this.add.image(0, 0, 'havenreach').setOrigin(0);
-    this.grid = this.makeGrid();
-    this.target = this.add.graphics().setVisible(false);
+    this.reveal = buildWorld(this);
+    this.grid = this.makeGrid().setDepth(HEIGHT + 1);
+    this.target = this.add
+      .graphics()
+      .setDepth(HEIGHT + 2)
+      .setVisible(false);
     this.shadow = this.add.ellipse(0, 0, 31, 9, 0x321b10, 0.36);
     this.hero = this.add
       .image(0, 0, 'heroes', 0)
       .setOrigin(0.5, 54 / FRAME)
       .setScale(1.16);
-    this.pointer = this.add.image(0, 0, 'pointer').setScale(0.87);
+    this.pointer = this.add
+      .image(0, 0, 'pointer')
+      .setScale(0.87)
+      .setDepth(HEIGHT + 3);
     this.cameras.main.setBounds(0, 0, WIDTH, HEIGHT);
     this.fit();
     this.scale.on('resize', this.fit, this);
@@ -67,7 +78,15 @@ export class Exploration extends Phaser.Scene {
 
   private fit(): void {
     const { width, height } = this.scale.gameSize;
-    this.cameras.main.setZoom(Math.max(width / 948, height / 675, Math.min(1.25, width / 510)));
+    this.cameras.main.setZoom(
+      Math.max(
+        width / WIDTH,
+        height / HEIGHT,
+        width / 948,
+        height / 675,
+        Math.min(1.25, width / 510),
+      ),
+    );
   }
 
   private makeGrid(): Phaser.GameObjects.Graphics {
@@ -110,7 +129,9 @@ export class Exploration extends Phaser.Scene {
       this.lastFrame = frame;
     }
     this.hero.setFlipX(facing.x < 0).setPosition(x, y - (frame % 3 === 0 ? 0 : 1));
-    this.shadow.setPosition(x, y - 1);
+    this.hero.setDepth(y);
+    this.shadow.setPosition(x, y - 1).setDepth(y - 0.5);
+    this.reveal(x, y);
     this.pointer.setPosition(x, y - 66 + (this.reduced ? 0 : 1.5 * Math.sin(time / 250)));
     this.grid.setVisible(this.hud.grid);
     this.target.setVisible(!!target || time < this.rejectedUntil);

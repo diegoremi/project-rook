@@ -45,16 +45,47 @@ Run `npm test`, `npm run lint` and `npm run build` for both entry points.
 `npm run build -- --mode explore` creates a static exploration-only build in `dist/`.
 It omits the online entry, SignalR and the server's content directory.
 
+### Edit the exploration map in Tiled
+
+Open [havenreach.tmj](client/src/explore/world/havenreach.tmj) in Tiled (tested with
+1.11.0). Keep all seven external TSJ files and their PNGs beside it. Run `npm run dev`
+from `client`, save the map and any edited tilesets, then reload the game. Vite imports
+those files directly. The published game needs a new build to pick up local edits.
+
+| Edit | Layer and tool |
+| --- | --- |
+| Extend the grass | Stamp or fill the `Pradera` layer with tiles from `grass`. |
+| Paint a path, paving or water | On `Senderos`, `Adoquines` or `Agua`, pick the matching terrain in the Terrains panel and use the Terrain Brush. The corner rules select edges, bends and texture variants. |
+| Move a house, tree or bridge | Use Select Objects in `Poblado`, `Bosque` or `Pasos`. Duplicate a placed object to preserve its scale, or insert a tile object from `landmarks`, `forest` or `details`. |
+| Detail the shoreline or fields | Place tile objects in `Orillas` or `Flores y piedras`. |
+| Move the start or a map boundary | Keep `Logica` visible. Move its single point named `Spawn` onto open ground, or adjust its four perimeter rectangles. These editor guides are invisible in play. |
+
+To enlarge the world, use **Map → Resize Map**. Keep the upper-left anchor to retain
+coordinates when extending east or south. Fill the new ground on `Pradera` and move
+and extend the perimeter rectangles on `Logica`. Leave a one-cell margin on the east
+and west and two cells on the north and south. Check the new region with G and run
+`npm test`. If you intentionally move landmarks, update the corresponding route
+destinations in `tests/havenreach.test.ts`.
+
+The map starts at 48 × 32 cells on floor 0. Keep the orthogonal 32 × 32 px grid,
+finite size and CSV tile data. Use individual tile layers without offsets, followed
+by object layers. Use unrotated rectangles in the Tile Collision Editor. A rectangle
+blocks a cell when it covers its center. The bridge and pier use a `passage` boolean
+to open water beneath the deck. A barrel or rail still blocks the way. Terrain tiles
+use the `blocked` boolean. Changing an object in Tiled moves its collision with it.
+
+For a quick check, move the cabin on a copy of the map, save and press G in the game
+using that copy. The former yard should open and the new footprint should darken.
+Moving the bridge away from the river should close the crossing. See
+[ADR 0013](docs/decisions/0013-exploration-tiled.md) for import and rendering details.
+
 ### Art and coordinates
 
-The exploration scene has its own original illustration and collision layout, separate
-from the multiplayer map. The game uses a 48 × 32 grid with 32 px cells on floor 0.
-Coordinates are zero-based. X increases eastward and Y increases southward. The center
-of a tile anchors the feet. A straight step takes 200 ms and a diagonal takes 300 ms.
-Both adjacent sides of a diagonal must be open. Clicking uses A* with the same rules.
+The exploration map is separate from the multiplayer world. Coordinates are zero-based.
+X increases eastward and Y increases southward. The center of a tile anchors the feet.
+A straight step takes 200 ms and a diagonal takes 300 ms. Both adjacent sides of a
+diagonal must be open. Clicking uses A* with the same rules.
 
-- `src/explore/havenreach.ts` pairs the collision mask with `art/havenreach.webp`.
-  A period means open ground and a hash marks a blocked cell.
 - `src/explore/art/heroes.png` contains 60 transparent 56 × 56 frames in three columns
   (idle, left foot, right foot). Each hero has five rows facing S, SE, E, NE and N.
   Westward movement mirrors the corresponding frames. Hero order is warrior, priest,

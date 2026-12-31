@@ -1,42 +1,25 @@
-import { CollisionMap } from '../game/maps/CollisionMap';
+import level from './world/havenreach.tmj?raw';
+import { readWorld } from './tiled';
 
-export const spawn = { x: 23, y: 16 } as const;
+// Keep the editor files authoritative. A Vite import brings both fresh TSJ files
+// and their texture URLs into the next build, without a second exported map.
+const files = import.meta.glob<string>('./world/*.tsj', {
+  eager: true,
+  query: '?raw',
+  import: 'default',
+});
+const textures = import.meta.glob<string>('./world/*.png', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+const sources = Object.fromEntries(
+  Object.entries(files).map(([path, value]) => [path.slice('./world/'.length), JSON.parse(value)]),
+);
 
-// Each character marks the ground under an actor's feet at the center of a
-// 32 px tile. Only '.' is open. The river crossing is on row 16, the pier on 25.
-const mask = [
-  '################################################',
-  '################################################',
-  '###########################.####################',
-  '#########.#..##############..###########.#######',
-  '#########....####..####.###.##..#######..#######',
-  '###########..##.....###.##..##...#######.#######',
-  '###########.....###............######....#######',
-  '###########....#####.....#####.#######..########',
-  '##############.####......#####..#.####...#######',
-  '####...#####....#####..####.####..#####.########',
-  '######..#.###########..####...##..#####...######',
-  '#######...###########...###..#....####.....#####',
-  '#######...########.##...###..###.######...######',
-  '#####....#########.##............#######..######',
-  '######...#########..##........##.####.###..#####',
-  '#.......#######..##..........#..#####.##.......#',
-  '#..##....#####................................##',
-  '##.###..........................######.......###',
-  '##.###.......................##.######......####',
-  '#####.##...##...###.........##..######.#.....###',
-  '###...#.##.##...####.......###....####.###...###',
-  '###.....##..#.#####..............#####.#####.###',
-  '##...#........####.##....#..###.############...#',
-  '##...####.#..###............###.##############.#',
-  '#..########................###..##############.#',
-  '#.######.........###.....#####..###########....#',
-  '#..#########.....###.......##..##########...####',
-  '##.#########...##.#.....###...########......####',
-  '###########........###..###....#######.....#####',
-  '############..##...###...#...#######....########',
-  '################################################',
-  '################################################',
-];
-
-export const terrain = new CollisionMap(mask.map((row) => Array.from(row, (cell) => cell !== '.')));
+export const { map, terrain, props, spawn } = readWorld(JSON.parse(level), sources);
+export const atlases = map.tilesets.map((set) => {
+  const url = textures['./world/' + set.image];
+  if (!url) throw new Error('Missing image in world directory: ' + set.image);
+  return { ...set, url };
+});
