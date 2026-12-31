@@ -219,6 +219,15 @@ Apply these questions to the feature being changed.
 
 Keep rules independent of the transport and storage provider. Apply the smallest relevant change. Leave unrelated duo code intact. A future capacity target alone does not justify a new framework, migration, service, paid resource or distributed simulation.
 
+### 5.7 World scale and stairs
+
+Follow [PRD §24.1](PRD.md#241-escala-visual-y-escaleras) and [PLAN §3.5](PLAN.md#35-escala-y-transiciones-entre-pisos) when changing exploration maps, art, controls or camera behavior.
+
+- Use the same 32 × 32 world grid across floors. Derive camera zoom from the viewport and the local preference in `zoom.ts`. Pan when needed to frame combat. Keep zoom out of movement, hit ranges, server visibility, shared state and saved characters.
+- Use `heroImage` in `frames.ts` for every player. Anchor feet to the tile center. Compare visible proportions and transparent padding when importing art. Keep stairs aligned to a common threshold, silhouette and hit area in `stairway.ts`. Use lighting and direction cues to distinguish the two ends.
+- Derive `world.landing` from the destination stair marker and its facing. Validate the step and adjacent landing against terrain. Reserve `world.spawn` for spawning. Use the same landing rule for local and authoritative transitions, including followers. Keep confirmed positions when reconnecting within the active room’s grace period.
+- Cover changes with regression tests and the visual round trip in PLAN §3.5. Compare like-sized windows at the same zoom and check both players independently before deploying.
+
 ---
 
 ## 6. Repository conventions

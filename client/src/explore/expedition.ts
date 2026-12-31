@@ -61,7 +61,7 @@ export class Expedition {
     this.active = this.below ? this.town : this.caves;
     this.active.encounter.battle.resumeFrom(previous.encounter.battle);
     this.active.encounter.focusSupport(-1);
-    this.active.motion.reset(this.active.world.spawn);
+    this.active.motion.reset(this.active.world.landing);
   }
 
   restoreRespawn(source: number, ms: number) {

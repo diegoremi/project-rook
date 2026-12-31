@@ -85,14 +85,18 @@ describe('Two tabs in one Havenreach world', () => {
     expect(blocked.second.events).toEqual([]);
 
     const together = until((a, b) => a.me.below && b.me.below);
-    expect(together.first.me.tile).toEqual(cavern.spawn);
-    expect(together.second.me.tile).toEqual(cavern.spawn);
+    expect(together.first.me.tile).toEqual(cavern.landing);
+    expect(together.second.me.tile).toEqual(cavern.landing);
     expect(together.second.recipient).toBe(ALLY);
     world.command(warrior, { type: 'stairs' });
     const home = until((a, b) => !a.me.below && !b.me.below);
-    expect(home.second.me.tile).toEqual(surface.spawn);
+    expect(home.first.me.tile).toEqual(surface.landing);
+    expect(home.second.me.tile).toEqual(surface.landing);
     expect(home.second.following).toBe(true);
     expect(home.second.recipient).toBe(ALLY);
+    const idle = step();
+    expect(idle.first.me).toMatchObject({ below: false, tile: surface.landing });
+    expect(idle.second.me).toMatchObject({ below: false, tile: surface.landing });
   });
 
   it('shows the same hit, heal and ward on both sides during a real dragon fight', () => {

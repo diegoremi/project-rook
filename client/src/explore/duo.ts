@@ -61,7 +61,7 @@ type Level = ReturnType<typeof makeFloor>;
 function enter(level: Level, previous?: Training) {
   const { battle, world, open, below } = level;
   const motion = new Motion(
-    world.spawn,
+    previous ? world.landing : world.spawn,
     (x, y) =>
       open(x, y) &&
       (!below || !battle.targets.some((t) => t.hp && t.tile.x === x && t.tile.y === y)),

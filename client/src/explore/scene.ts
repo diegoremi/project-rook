@@ -7,7 +7,7 @@ import { Expedition } from './expedition';
 import type { InventoryStore } from './inventory-store';
 import { Bags } from './bags';
 import { DragonField } from './dragon-field';
-import { Stairway } from './stairway';
+import { Stairway, STAIR_FRAME } from './stairway';
 import stairUrl from './art/stairs.png';
 import dragonUrl from './art/wyrms.png';
 import partsUrl from './art/dragon-parts.webp';
@@ -22,6 +22,8 @@ import pointerUrl from './art/pointer.svg?no-inline';
 import { surface, cavern, practice, lairs } from './havenreach';
 
 import { Hud } from './hud';
+import { HERO_FRAME, heroImage } from './frames';
+import { cameraZoom } from './zoom';
 import { Companion, HeroPose } from './companion';
 import type { DuoClient } from './duo-client';
 import { DuoPanel } from './duo-panel';
@@ -29,7 +31,6 @@ import { ALLY, type TrainingEvent } from './training';
 import type { Frame } from './duo';
 
 const TILE = surface.map.tilewidth;
-const FRAME = 56;
 const TOP_CLEARANCE = 120;
 const BOTTOM_CLEARANCE = 220;
 const CASTER = ALLY + 1;
@@ -94,8 +95,11 @@ export class Exploration extends Phaser.Scene {
     preloadGround(this);
     this.load.image('dragon-parts', partsUrl);
     this.load.spritesheet('wyrms', dragonUrl, { frameWidth: 224, frameHeight: 224 });
-    this.load.spritesheet('stairs', stairUrl, { frameWidth: 96, frameHeight: 96 });
-    this.load.spritesheet('heroes', atlasUrl, { frameWidth: FRAME, frameHeight: FRAME });
+    this.load.spritesheet('stairs', stairUrl, {
+      frameWidth: STAIR_FRAME,
+      frameHeight: STAIR_FRAME,
+    });
+    this.load.spritesheet('heroes', atlasUrl, { frameWidth: HERO_FRAME, frameHeight: HERO_FRAME });
     this.load.svg('pointer', pointerUrl);
   }
 
@@ -162,6 +166,10 @@ export class Exploration extends Phaser.Scene {
         this.pendingGround = undefined;
         this.expedition.cancel();
       },
+      zoom: () => {
+        this.fit();
+        if (!this.hud.paused) this.bar.notify('Zoom ' + this.hud.zoom + ' %');
+      },
       stairs: () => this.goStairs(),
       backpack: () => this.bags.toggle(),
       dragon: (i) => this.dragon(i),
@@ -201,7 +209,7 @@ export class Exploration extends Phaser.Scene {
       (message) => this.bar.notify(message),
     );
     this.ground.sync(this.store.loot.ground);
-    this.stair = new Stairway(this, this.world.stair, this.expedition.below);
+    this.stair = new Stairway(this, this.world.stair, TILE, this.expedition.below);
     this.remains = this.expedition.below ? new Remains(this, this.height + 4) : undefined;
     this.field = this.expedition.below
       ? new DragonField(this, this.height + 5, this.reduced)
@@ -220,10 +228,7 @@ export class Exploration extends Phaser.Scene {
       .setDepth(this.height + 2)
       .setVisible(false);
     this.shadow = this.add.ellipse(0, 0, 31, 9, 0x321b10, 0.36);
-    this.hero = this.add
-      .image(0, 0, 'heroes', 0)
-      .setOrigin(0.5, 54 / FRAME)
-      .setScale(1.16);
+    this.hero = heroImage(this);
     this.pointer = this.add
       .image(0, 0, 'pointer')
       .setScale(0.87)
@@ -300,17 +305,7 @@ export class Exploration extends Phaser.Scene {
 
   private fit(): void {
     const { width, height } = this.scale.gameSize;
-    this.cameras.main.setZoom(
-      Math.max(
-        width / this.width,
-        height / this.height,
-        width / (this.expedition.below ? 1160 : 948),
-        height / (this.expedition.below ? 830 : 675),
-        this.expedition.below
-          ? Math.min(1.12, width / 510, height / 535)
-          : Math.min(1.25, width / 510),
-      ),
-    );
+    this.cameras.main.setZoom(cameraZoom(width, height, this.hud.zoom));
   }
 
   private makeGrid(): Phaser.GameObjects.Graphics {
@@ -577,18 +572,14 @@ export class Exploration extends Phaser.Scene {
     this.hud.update(tile);
     const camera = this.cameras.main;
     let focusX = x;
-    let focusY = y - 25;
-    if (this.expedition.below) {
-      // Leave the dragon in shot at max bow range in portrait, and keep the
-      // nameplate above the spell dock in landscape.
-      if (camera.width / camera.zoom < 650) {
-        for (const [i, enemy] of battle.targets.entries()) {
-          const dx = (enemy.hp ? this.field.feet(i).x : tileToPixelX(enemy.tile.x, TILE)) - x;
-          const weight = Phaser.Math.Clamp((340 - Math.abs(dx)) / 119, 0, 1);
-          focusX += dx * weight * 0.48;
-        }
+    const focusY = y - 25 - (camera.height < 560 ? 45 : 0);
+    // On narrow screens pan toward the combat target without changing scale.
+    if (this.expedition.below && camera.width / camera.zoom < 650) {
+      for (const [i, enemy] of battle.targets.entries()) {
+        const dx = (enemy.hp ? this.field.feet(i).x : tileToPixelX(enemy.tile.x, TILE)) - x;
+        const weight = Phaser.Math.Clamp((340 - Math.abs(dx)) / 119, 0, 1);
+        focusX += dx * weight * 0.48;
       }
-      if (camera.height < 560) focusY -= 45;
     }
     camera.centerOn(focusX, focusY);
     // On the world edges the camera stops. Move the HUD clear of the avatar.

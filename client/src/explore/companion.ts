@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { tileToPixelX, tileToPixelY } from '../game/movement/TileMath';
 import type { PlayerView } from './duo';
 import { heroes } from './equipment';
-import { frameFor } from './frames';
+import { frameFor, heroImage } from './frames';
 import type { Aim } from './frost';
 import { surface } from './havenreach';
 import { WARD_ABSORB } from './training';
@@ -80,10 +80,7 @@ export class Companion {
     private readonly reduced: boolean,
   ) {
     this.ring = scene.add.graphics();
-    this.body = scene.add
-      .image(0, 0, 'heroes', 0)
-      .setOrigin(0.5, 54 / 56)
-      .setScale(1.16);
+    this.body = heroImage(scene);
     this.bar = scene.add.graphics().setDepth(depth);
     this.label = scene.add
       .text(0, 0, '', {

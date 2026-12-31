@@ -452,6 +452,10 @@ button.plaque:is(:hover, :focus-visible, [aria-pressed='true']) {
   background: #050910a6;
 }
 #guide form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-height: 90dvh;
   padding: 26px;
   text-align: center;
 }
@@ -461,7 +465,10 @@ button.plaque:is(:hover, :focus-visible, [aria-pressed='true']) {
   font-size: 1.65rem;
 }
 #guide dl {
-  margin: 20px 0;
+  overflow: auto;
+  scrollbar-color: #bc915d #22192a;
+  margin: 16px 0;
+  padding-right: 8px;
   display: grid;
   grid-template-columns: auto 1fr;
   text-align: left;
@@ -489,6 +496,58 @@ button.plaque:is(:hover, :focus-visible, [aria-pressed='true']) {
   font-weight: bold;
   text-shadow: none;
   border-radius: 3px;
+}
+#zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+  padding-block: 10px;
+  border-block: 1px solid #73512f;
+  color: var(--gold);
+  font-weight: bold;
+}
+#zoom-controls span {
+  margin-right: auto;
+}
+#zoom-controls button {
+  padding: 0 8px;
+  height: 38px;
+  min-width: 38px;
+  color: var(--paper);
+  background: linear-gradient(#382e2c, #1d191e);
+  border: 1px solid #95602c;
+  font-size: 1.3rem;
+}
+#zoom-controls #zoom-reset {
+  min-width: 73px;
+  font:
+    bold 1rem ui-monospace,
+    monospace;
+  color: var(--gold);
+}
+#zoom-controls button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+#zoom-controls button:enabled:hover {
+  border-color: var(--gold);
+}
+@media (max-height: 500px) {
+  #guide form {
+    padding: 14px 20px;
+  }
+  #guide h1 {
+    font-size: 1.15rem;
+  }
+  #zoom-controls {
+    margin-top: 6px;
+    padding-block: 5px;
+  }
+  #guide dl {
+    margin-block: 8px;
+  }
 }
 @media (max-width: 860px), (max-height: 560px) {
   #dock {

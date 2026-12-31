@@ -1,3 +1,4 @@
+import { MAX_ZOOM, MIN_ZOOM, readZoom, saveZoom, ZOOM_STEP } from './zoom';
 import { HOTKEYS } from './spellbar';
 import { WalkingKeys, vectorFor } from './controls';
 import type { Motion, Tile } from './motion';
@@ -5,6 +6,10 @@ import type { Motion, Tile } from './motion';
 export class Hud {
   public selected = 0;
   public grid = false;
+  private percent = readZoom();
+  private zoomOut = document.querySelector<HTMLButtonElement>('#zoom-out')!;
+  private zoomIn = document.querySelector<HTMLButtonElement>('#zoom-in')!;
+  private zoomReset = document.querySelector<HTMLButtonElement>('#zoom-reset')!;
   private cave = false;
   private zone = document.querySelector<HTMLElement>('#zone')!;
   private paths = document.querySelector<HTMLElement>('#paths')!;
@@ -34,10 +39,17 @@ export class Hud {
       steer?: (x: number, y: number) => void;
       follow?: () => void;
       auto?: () => void;
+      zoom?: () => void;
     },
   ) {
     this.keys = this.walking(motion);
     const { signal } = this.events;
+    this.renderZoom();
+    this.zoomOut.addEventListener('click', () => this.setZoom(this.percent - ZOOM_STEP), {
+      signal,
+    });
+    this.zoomIn.addEventListener('click', () => this.setZoom(this.percent + ZOOM_STEP), { signal });
+    this.zoomReset.addEventListener('click', () => this.setZoom(100), { signal });
     this.backpack.addEventListener('click', () => this.actions?.backpack(), { signal });
     for (const recipient of ['self', 'partner'] as const) {
       document
@@ -89,6 +101,14 @@ export class Hud {
           if (!e.repeat) this.toggleHelp();
           return;
         }
+        const zoomIn = e.key === '+' || e.key === '=' || e.code === 'NumpadAdd';
+        const zoomOut = e.key === '-' || e.code === 'NumpadSubtract';
+        if (zoomIn || zoomOut || e.key === '0') {
+          e.preventDefault();
+          if (!e.repeat)
+            this.setZoom(e.key === '0' ? 100 : this.percent + (zoomIn ? ZOOM_STEP : -ZOOM_STEP));
+          return;
+        }
         if (this.paused) return;
         const slot = HOTKEYS.indexOf(e.code);
         if (slot >= 0) {
@@ -126,6 +146,25 @@ export class Hud {
       { signal },
     );
     this.update(motion.tile);
+  }
+
+  get zoom() {
+    return this.percent;
+  }
+
+  private setZoom(value: number) {
+    if (value === this.percent || value < MIN_ZOOM || value > MAX_ZOOM) return;
+    this.percent = value;
+    this.renderZoom();
+    saveZoom(value);
+    this.actions?.zoom?.();
+  }
+
+  private renderZoom() {
+    this.zoomOut.disabled = this.percent === MIN_ZOOM;
+    this.zoomIn.disabled = this.percent === MAX_ZOOM;
+    this.zoomReset.textContent = this.percent + ' %';
+    this.zoomReset.setAttribute('aria-label', 'Zoom ' + this.percent + ' %. Restablecer al 100 %');
   }
 
   private walking(motion: Motion) {
@@ -217,6 +256,9 @@ export class Hud {
   private toggleHelp(): void {
     this.stop();
     if (this.paused) this.guide.close();
-    else this.guide.showModal();
+    else {
+      this.guide.showModal();
+      this.guide.querySelector('dl')!.scrollTop = 0;
+    }
   }
 }

@@ -23,7 +23,9 @@ function takeStairs(game: Expedition) {
   expect(game.atStairs()).toBe(true);
   game.changeFloor();
   expect(game.active.world).toBe(destination);
-  expect(game.active.motion.tile).toEqual(destination.spawn);
+  expect(game.active.motion.tile).toEqual(destination.landing);
+  expect(game.active.motion.moving).toBe(false);
+  expect(game.active.motion.target).toBeNull();
   expect(game.atStairs()).toBe(false);
 }
 
@@ -31,6 +33,7 @@ describe('Havenreach and the dragon caverns', () => {
   it('takes the selected hero down and brings a different hero back with their shield', () => {
     const game = new Expedition();
     expect(game.active.world).toBe(surface);
+    expect(game.active.motion.tile).toEqual(surface.spawn);
     game.active.encounter.select(3);
     takeStairs(game);
     const { encounter } = game.active;

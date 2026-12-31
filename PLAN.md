@@ -169,6 +169,28 @@ El servidor .NET ya cuenta con decisiones sobre [visibilidad](docs/decisions/000
 4. **Resolver interacciones compartidas.** Identificar por ID a quien actúa y a su objetivo. Validar ataques, apoyo, seguimiento y recogida en el servidor. Separar inventarios privados y contenedores del mundo. Resolver una sola muerte y un único reparto por derrota, incluso con acciones simultáneas o reintentos.
 5. **Verificar continuidad.** Guardar los cambios confirmados fuera del bucle de simulación. Probar la desconexión del último jugador, el reinicio y el retorno. Reconstruir los plazos necesarios sin ejecutar cada tick mientras el mundo esté vacío.
 
+### 3.5 Escala y transiciones entre pisos
+
+Aplicar [PRD §24.1](PRD.md#241-escala-visual-y-escaleras) en la exploración local y en dúo. Los módulos siguientes viven en `client/src/explore/`.
+
+- `zoom.ts` calcula la escala a partir del tamaño de la ventana y la preferencia local. `scene.ts` puede desplazar el encuadre sin cambiar esa escala. A 1366 × 768 y 100 %, una casilla de 32 unidades mide aproximadamente 39 píxeles en pantalla en ambos pisos.
+- `frames.ts` define el tamaño y el anclaje a los pies de ambos jugadores. `stairway.ts` comparte la silueta, el último peldaño y el área interactiva. Solo cambian el interior del arco y la indicación de dirección.
+- `havenreach.ts` toma el peldaño de Tiled y valida que tanto el peldaño como la llegada sean transitables. Ambas escaleras actuales miran al sur. La llegada se calcula una casilla al sur del marcador de destino. `expedition.ts` y la simulación en `duo.ts` usan esa misma regla.
+
+Coordenadas actuales para comprobar el recorrido, en orden X, Y, Z. Los marcadores del mapa son la fuente de estas posiciones.
+
+| Piso de destino | Último peldaño | Llegada |
+| --- | --- | --- |
+| Cavernas | `StairsUp` (23, 16, −1) | (23, 17, −1) |
+| Havenreach | `StairsDown` (23, 13, 0) | (23, 14, 0) |
+
+**Prueba de regresión antes de publicar cambios de cámara, mapas o escaleras**
+
+1. Empezar en el cruce (23, 16, 0), bajar con `V`, subir con el botón y repetir pulsando los arcos. Verificar las dos llegadas y que detenerse no provoque otra transición.
+2. Comparar capturas con la cuadrícula (`G`) en escritorio y en móvil vertical y horizontal. Mantener la ventana fija para cada comparación. Comprobar tamaño de casilla, personaje y arco al 80 %, 100 % y 120 %, acceso a los controles y visibilidad de ambas guaridas al entrar en escritorio al 100 %.
+3. Recargar con un zoom distinto del predeterminado, comprobar el porcentaje en `H` y restablecerlo con `0` o tocando el porcentaje.
+4. En dos navegadores, activar seguimiento con `P`, cruzar, combatir y volver. Comprobar que el zoom de un jugador no cambia la vista del otro y que al reconectar dentro del plazo de gracia de la sala activa (15 segundos) se conservan el piso y la posición confirmados.
+
 ---
 
 ## 4. Estructura inicial del repositorio
@@ -859,6 +881,7 @@ Preparar una versión jugable para pruebas externas pequeñas.
 
 - El pipeline compila y prueba.
 - Puede desplegarse desde cero.
+- La exploración supera el recorrido visual de [§3.5](#35-escala-y-transiciones-entre-pisos) cuando cambian la cámara, los mapas o las escaleras.
 - Veinte jugadores activos comparten un mundo con 100 criaturas activas y cumplen el objetivo local de PRD §26.1. La prueba externa en dúo se evalúa por separado.
 - El servidor se recupera limpiamente.
 - Existe procedimiento de backup y restauración.

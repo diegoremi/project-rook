@@ -39,10 +39,13 @@ function loadLevel(key: string, data: string, stairs: string) {
     throw new Error('Missing ' + name + ' in ' + key);
   }
   const stair = marker(stairs);
+  // Both flights face south. Keep the exit next to its step when the marker moves in Tiled.
+  const landing = { x: stair.x, y: stair.y + 1 };
   if (!terrain.canStandAt(stair.x, stair.y)) throw new Error('Blocked stair in ' + key);
+  if (!terrain.canStandAt(landing.x, landing.y)) throw new Error('Blocked stair landing in ' + key);
   if (stair.x === world.spawn.x && stair.y === world.spawn.y)
-    throw new Error('Landing must be separate from stairs in ' + key);
-  return { ...world, key, atlases, stair, marker };
+    throw new Error('Spawn must be separate from stairs in ' + key);
+  return { ...world, key, atlases, stair, landing, marker };
 }
 export const surface = loadLevel('havenreach', level, 'StairsDown');
 export const cavern = loadLevel('caverns', underground, 'StairsUp');

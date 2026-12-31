@@ -73,10 +73,23 @@
       <div id="skill-tip" role="tooltip" hidden></div>
       <section id="support" class="plaque" aria-label="Objetivo de Sanación y Barrera" hidden>
         <span>Apoyo <kbd title="Cambiar objetivo de apoyo">X</kbd></span>
-        <button type="button" id="support-self" aria-pressed="true" aria-label="Yo" title="Sanar y proteger al sacerdote">
+        <button
+          type="button"
+          id="support-self"
+          aria-pressed="true"
+          aria-label="Yo"
+          title="Sanar y proteger al sacerdote"
+        >
           <i aria-hidden="true"></i>Yo
         </button>
-        <button type="button" id="support-partner" aria-pressed="false" aria-label="Muñeco" aria-describedby="support-health" title="Sanar y proteger al muñeco">
+        <button
+          type="button"
+          id="support-partner"
+          aria-pressed="false"
+          aria-label="Muñeco"
+          aria-describedby="support-health"
+          title="Sanar y proteger al muñeco"
+        >
           <i aria-hidden="true"></i>
           <span>Muñeco<small id="support-health"></small></span>
         </button>
@@ -142,7 +155,20 @@
     <dialog id="guide" aria-labelledby="guide-title">
       <form method="dialog" class="plaque">
         <h1 id="guide-title">Controles</h1>
+        <div id="zoom-controls" role="group" aria-label="Zoom del mapa">
+          <span>Zoom del mapa</span>
+          <button type="button" id="zoom-out" aria-label="Alejar" title="Alejar (−)">−</button>
+          <button type="button" id="zoom-reset" title="Restablecer zoom (0)" aria-live="polite">
+            100 %
+          </button>
+          <button type="button" id="zoom-in" aria-label="Acercar" title="Acercar (+)">+</button>
+        </div>
         <dl>
+          <dt>Zoom</dt>
+          <dd>
+            Usa <kbd>+</kbd> y <kbd>−</kbd> para acercar o alejar. Pulsa <kbd>0</kbd> o toca el
+            porcentaje para volver al 100 %.
+          </dd>
           <dt>Atacar</dt>
           <dd>
             Toca el muñeco, una diana o un dragón. Con <kbd>Espacio</kbd> repites el ataque básico.
@@ -151,22 +177,22 @@
           <dd>Toca un icono o usa <kbd>R</kbd>, <kbd>T</kbd> o <kbd>Y</kbd> según tu personaje.</dd>
           <dt id="duo-help">Dúo local</dt>
           <dd>
-            Pulsa Abrir dúo para jugar en dos pestañas del mismo navegador. Elige Guerrero en una
-            y Sacerdote en la otra. Con el sacerdote, pulsa <kbd>P</kbd> para seguir al guerrero
+            Pulsa Abrir dúo para jugar en dos pestañas del mismo navegador. Elige Guerrero en una y
+            Sacerdote en la otra. Con el sacerdote, pulsa <kbd>P</kbd> para seguir al guerrero
             incluso por las escaleras.
           </dd>
           <dt>Autoataque</dt>
           <dd>
             En dúo, elige Dragón o Magno para atacar de forma continua. <kbd>J</kbd> activa o
-            desactiva el autoataque. Usa <kbd>Espacio</kbd> para atacar manualmente.
-            Muévete o pulsa <kbd>Esc</kbd> para cancelar el seguimiento o el autoataque.
+            desactiva el autoataque. Usa <kbd>Espacio</kbd> para atacar manualmente. Muévete o pulsa
+            <kbd>Esc</kbd> para cancelar el seguimiento o el autoataque.
           </dd>
           <dt>Sacerdote</dt>
           <dd>
             En el mismo piso, toca a tu compañero o su retrato para seleccionarlo. También puedes
-            practicar con el muñeco central. <kbd>X</kbd> cambia el objetivo de apoyo.
-            Usa <kbd>R</kbd> para sanar, <kbd>T</kbd> para proteger y <kbd>Espacio</kbd> para
-            lanzar Luz sacra al enemigo.
+            practicar con el muñeco central. <kbd>X</kbd> cambia el objetivo de apoyo. Usa
+            <kbd>R</kbd> para sanar, <kbd>T</kbd> para proteger y <kbd>Espacio</kbd> para lanzar Luz
+            sacra al enemigo.
           </dd>
           <dt>Críticos</dt>
           <dd>
@@ -196,10 +222,10 @@
           </dd>
           <dt>Suelo</dt>
           <dd>
-            Arrastra un objeto al mapa o elige Soltar y toca una casilla a 3 pasos o menos.
-            Usa Dejar mochila para soltarla con su contenido. Toca un objeto para recogerlo
-            o una bolsa para abrirla. Arrastra de casilla a casilla para moverlo.
-            Con clic derecho puedes revisar y dividir una pila.
+            Arrastra un objeto al mapa o elige Soltar y toca una casilla a 3 pasos o menos. Usa
+            Dejar mochila para soltarla con su contenido. Toca un objeto para recogerlo o una bolsa
+            para abrirla. Arrastra de casilla a casilla para moverlo. Con clic derecho puedes
+            revisar y dividir una pila.
           </dd>
           <dt>Entrenar</dt>
           <dd>

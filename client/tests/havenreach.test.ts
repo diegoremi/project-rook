@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { map, spawn, terrain } from '../src/explore/havenreach';
+import { cavern, map, spawn, surface, terrain } from '../src/explore/havenreach';
 import { Motion, type Tile } from '../src/explore/motion';
 import { readWorld, type WorldMap } from '../src/explore/tiled';
 import level from '../src/explore/world/havenreach.tmj?raw';
@@ -21,6 +21,16 @@ describe('Havenreach exploration map', () => {
   it('leaves all eight directions open at the crossroads', () => {
     for (let y = spawn.y - 1; y <= spawn.y + 1; y++) {
       for (let x = spawn.x - 1; x <= spawn.x + 1; x++) expect(walkable(x, y)).toBe(true);
+    }
+  });
+
+  it('keeps the initial crossroads separate from the return trip and both exits one step south', () => {
+    expect(spawn).toEqual({ x: 23, y: 16 });
+    expect(surface.landing).not.toEqual(spawn);
+    for (const world of [surface, cavern]) {
+      const { stair, landing } = world;
+      expect(landing).toEqual({ x: stair.x, y: stair.y + 1 });
+      expect(world.terrain.canStandAt(landing.x, landing.y)).toBe(true);
     }
   });
 

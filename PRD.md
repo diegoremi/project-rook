@@ -716,6 +716,15 @@ El estilo visual será funcional y original.
 
 No se copiará la distribución exacta ni el diseño visual del cliente de Tibia.
 
+### 24.1 Escala visual y escaleras
+
+Havenreach y las cavernas son pisos de un mismo mundo. Con la misma ventana y el mismo zoom, una casilla y un personaje conservan su tamaño al cruzar entre pisos. La referencia es una casilla de 32 × 32 píxeles de mundo. Los pies del personaje marcan su posición. Cada observador ve al compañero con las mismas proporciones que a su propio personaje.
+
+- La cámara puede desplazarse para mantener visible el combate. El cambio de piso conserva el zoom. La iluminación, el terreno y los materiales distinguen cada ambiente.
+- El zoom personal va del 80 % al 120 % en pasos de 10 puntos. Se ajusta con `+` y `-` o desde **Controles** (`H`). Pulsar `0` o tocar el porcentaje restablece el 100 %. Se recuerda en ese navegador si el almacenamiento está disponible. El zoom no modifica distancias, alcance, colisiones ni qué información envía el servidor.
+- Ambos extremos de la escalera comparten arco, ancho y umbral. El pasaje oscuro y la flecha hacia abajo indican la bajada. La luz del exterior y la flecha hacia arriba indican el regreso.
+- Al cruzar, el personaje aparece en la casilla transitable inmediatamente delante del último peldaño. Puede quedarse quieto o volver a usar la escalera. El punto de inicio de partida se mantiene independiente.
+
 ---
 
 ## 25. Audio
