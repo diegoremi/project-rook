@@ -309,7 +309,12 @@ export class DragonField {
       fig.alert = chase && !fig.chasing ? ALERT_MS : max(0, fig.alert - ms);
       fig.chasing = chase;
       if (!frozen && !fig.charging && !fig.roar && !attacking) {
-        const dx = wind || chase ? hero.x - x : stride.toX - stride.fromX;
+        // The dragon must face the same victim from either player's camera.
+        const aim = encounter.battle.dragonAim(i);
+        const dx =
+          wind || chase
+            ? (aim ? tileToPixelX(aim.x, TILE) : hero.x) - x
+            : stride.toX - stride.fromX;
         if (abs(dx) > 4) body.setFlipX(dx < 0);
       }
       fig.charging = !!wind;
@@ -340,7 +345,12 @@ export class DragonField {
           fig.frameMs %= 1000 / 30;
         }
       }
-      const behind = hero.y < y && hero.y > y - size && abs(hero.x - x) < size * 0.45;
+      const obscured = (px: number, py: number) =>
+        py < y && py > y - size && abs(px - x) < size * 0.45;
+      const ally = encounter.battle.ally;
+      const behind =
+        obscured(hero.x, hero.y) ||
+        (ally && obscured(tileToPixelX(ally.tile.x, TILE), tileToPixelY(ally.tile.y, TILE)));
       const fade = 1 - 0.75 * max(0, 1 - (ARRIVAL_MS - fig.arrival) / 250);
       if (body.depth !== y) {
         body.setDepth(y);

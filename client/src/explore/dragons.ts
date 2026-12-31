@@ -3,14 +3,22 @@ import type { Affinities } from './affinities';
 
 export type DragonEvent =
   | { type: 'breath' | 'burn'; source: number; tiles: Tile[] }
-  | { type: 'damage'; source: number; damage: number; absorbed: number }
-  | { type: 'melee' | 'respawn'; source: number }
+  | { type: 'damage'; source: number; damage: number; absorbed: number; victim?: number }
+  | { type: 'melee'; source: number; victim?: number }
+  | { type: 'respawn'; source: number }
   | { type: 'defeat'; source: number; tile: Tile };
 
 export type Walkable = (x: number, y: number) => boolean;
 export type DragonMode = 'patrol' | 'chase' | 'return' | 'dead';
 type Target = { tile: Tile; hp: number; maxHp: number; respawnMs: number };
 type DamageResult = { damage: number; absorbed: number };
+type Combatant = {
+  id?: number;
+  tile: Tile;
+  reserved: Tile | null;
+  hurt: (damage: number) => DamageResult;
+};
+export type DragonPlayer = Combatant & { id: number };
 type Warning = { source: number; tiles: Tile[]; remaining: number; duration: number };
 type Fire = { tile: Tile; remaining: number };
 type Dragon = {
@@ -22,6 +30,7 @@ type Dragon = {
   clawAt: number;
   wakeAt: number;
   frozenUntil: number;
+  focus?: number;
   lastSeen: Tile;
   trackUntil: number;
   readyAt: number;
@@ -107,6 +116,13 @@ function contains(tiles: readonly Tile[], hero: Tile) {
   return tiles.some(({ x, y }) => hero.x === x && hero.y === y);
 }
 
+function occupied(players: readonly Combatant[], x: number, y: number) {
+  return players.some(
+    ({ tile, reserved }) =>
+      (tile.x === x && tile.y === y) || (reserved?.x === x && reserved.y === y),
+  );
+}
+
 // Offsets from the Tiled markers. The two routes have different rhythms.
 const routes = [
   [
@@ -159,6 +175,11 @@ export class Dragons {
 
   mode(index: number) {
     return this.actors[index].mode;
+  }
+
+  pursuit(index: number) {
+    const actor = this.actors[index];
+    return actor.mode === 'chase' ? actor.lastSeen : undefined;
   }
 
   frozen(index: number, now: number) {
@@ -215,7 +236,7 @@ export class Dragons {
       if (d.mode === 'dead') {
         d.wakeAt = Math.max(now, d.wakeAt - ms);
         d.target.respawnMs = d.wakeAt - now;
-        if (d.wakeAt === now) this.spawn(d, source, now, null, null);
+        if (d.wakeAt === now) this.spawn(d, source, now, []);
       } else {
         d.mode = 'return';
         d.breath = undefined;
@@ -241,19 +262,14 @@ export class Dragons {
     );
   }
 
-  private spawn(d: Dragon, source: number, now: number, hero: Tile | null, reserved: Tile | null) {
+  private spawn(d: Dragon, source: number, now: number, players: readonly Combatant[]) {
     const { home, target } = d;
     // A player can be standing on the old spawn. Find the nearest clear spot.
     for (let r = 0; r <= 3; r++) {
       for (let dx = -r; dx <= r; dx++)
         for (let dy = -r; dy <= r; dy++) {
           const tile = { x: home.x + dx, y: home.y + dy };
-          if (
-            distance(tile, home) !== r ||
-            (hero && !distance(tile, hero)) ||
-            (reserved && !distance(tile, reserved))
-          )
-            continue;
+          if (distance(tile, home) !== r || occupied(players, tile.x, tile.y)) continue;
           if (!this.canEnter(d, tile.x, tile.y)) continue;
           target.hp = target.maxHp;
           target.tile = tile;
@@ -266,14 +282,20 @@ export class Dragons {
     d.wakeAt = now + 500;
   }
 
-  private move(d: Dragon, source: number, now: number, hero: Tile, reserved: Tile | null) {
+  private move(d: Dragon, source: number, now: number, players: readonly Combatant[]) {
     if (now < d.stepAt) return;
     const { home, target, mode } = d;
     const route = routes[source];
     const [dx, dy] = route[d.waypoint];
     const goal =
       mode === 'chase' ? d.lastSeen : mode === 'return' ? home : { x: home.x + dx, y: home.y + dy };
-    const path = routeTo(target.tile, goal, (x, y) => this.canEnter(d, x, y));
+    // Plan up to the pursued player's tile but never step onto it.
+    const path = routeTo(
+      target.tile,
+      goal,
+      (x, y) =>
+        this.canEnter(d, x, y) && ((x === goal.x && y === goal.y) || !occupied(players, x, y)),
+    );
     const step = path?.pop();
     if (!step) {
       if (mode === 'patrol') d.waypoint = (d.waypoint + 1) % route.length;
@@ -281,7 +303,7 @@ export class Dragons {
       d.stepAt = now + (mode === 'chase' ? 100 : 550);
       return;
     }
-    if (!distance(step, hero) || (reserved && !distance(step, reserved))) {
+    if (occupied(players, step.x, step.y)) {
       d.stepAt = now + 100;
       return;
     }
@@ -292,25 +314,54 @@ export class Dragons {
     d.clawAt = Math.max(d.clawAt, now + 300);
   }
 
-  private think(d: Dragon, source: number, now: number, hero: Tile, reserved: Tile | null) {
+  private acquire(d: Dragon, players: readonly Combatant[]) {
+    // Stay focused on the tank even if a healer briefly steps closer.
+    let nearest: Combatant | undefined;
+    let best = Infinity;
+    for (const player of players) {
+      const locked = d.mode === 'chase' && d.focus === player.id;
+      const range = distance(d.target.tile, player.tile);
+      if (
+        range > (locked ? LEASH : SIGHT) ||
+        distance(d.home, player.tile) > LEASH ||
+        !hasSight(d.target.tile, player.tile, this.open)
+      )
+        continue;
+      if (locked) return player;
+      if (range < best) {
+        best = range;
+        nearest = player;
+      }
+    }
+    return nearest;
+  }
+
+  private strike(source: number, player: Combatant, raw: number, melee = false) {
+    const target = player.id === undefined ? {} : { victim: player.id };
+    if (melee) this.events.push({ type: 'melee', source, ...target });
+    this.events.push({ type: 'damage', source, ...target, ...player.hurt(raw) });
+  }
+
+  private think(d: Dragon, source: number, now: number, players: readonly Combatant[]) {
     const { target, home } = d;
     if (now < d.frozenUntil) return;
     const stats = dragonStats[source];
-    const range = distance(target.tile, hero);
-    const local = distance(home, hero) <= LEASH;
-    const visible =
-      local &&
-      range <= (d.mode === 'chase' ? LEASH : SIGHT) &&
-      hasSight(target.tile, hero, this.open);
-    if (visible) {
+    const hero = this.acquire(d, players);
+    const range = hero ? distance(target.tile, hero.tile) : Infinity;
+    if (hero) {
       if (d.mode !== 'chase') {
         d.stepAt = now + 200;
         d.clawAt = now + 400;
       }
       d.mode = 'chase';
-      d.lastSeen = { ...hero };
+      d.focus = hero.id;
+      d.lastSeen = { ...hero.tile };
       d.trackUntil = now + 2400;
-    } else if (d.mode === 'chase' && (!local || now >= d.trackUntil)) {
+    } else if (
+      d.mode === 'chase' &&
+      (now >= d.trackUntil ||
+        !players.some((p) => p.id === d.focus && distance(home, p.tile) <= LEASH))
+    ) {
       d.mode = 'return';
       d.stepAt = now;
     }
@@ -324,44 +375,51 @@ export class Dragons {
       d.stepAt = now + 250;
       d.clawAt = Math.max(d.clawAt, now + 600);
       this.events.push({ type: 'breath', source, tiles });
-      if (contains(tiles, hero))
-        this.events.push({ type: 'damage', source, ...this.hurt(stats.damage) });
+      for (const player of players) {
+        if (contains(tiles, player.tile)) this.strike(source, player, stats.damage);
+      }
       if (source === 1)
         this.fire = { source, tiles, tick: now + BURN_INTERVAL, until: now + BURN_DURATION };
       return;
     }
-    if (visible && range > 0 && range <= RANGE && now >= d.readyAt) {
+    if (hero && range > 0 && range <= RANGE && now >= d.readyAt) {
       // Flames stop at solid terrain and never reach the safe stair landing.
       const tiles = cone(
         target.tile,
-        hero,
+        hero.tile,
         stats.spread,
         (x, y) => distance(home, { x, y }) <= LEASH && this.open(x, y),
       );
       d.breath = { at: now + stats.warning, duration: stats.warning, tiles };
       return;
     }
-    if (visible && range <= 1) {
+    if (hero && range <= 1) {
       if (range === 1 && now >= d.clawAt) {
         d.clawAt = now + stats.swing;
-        this.events.push(
-          { type: 'melee', source },
-          { type: 'damage', source, ...this.hurt(stats.claw) },
-        );
+        this.strike(source, hero, stats.claw, true);
       }
       return;
     }
-    this.move(d, source, now, hero, reserved);
+    this.move(d, source, now, players);
   }
 
   update(now: number, hero: Tile, reserved: Tile | null) {
+    this.step(now, [{ tile: hero, reserved, hurt: this.hurt }]);
+  }
+
+  updateParty(now: number, players: readonly DragonPlayer[]) {
+    this.step(now, players);
+  }
+
+  private step(now: number, players: readonly Combatant[]) {
     const fire = this.fire;
     if (fire && now >= fire.until) this.fire = undefined;
     else if (fire && now >= fire.tick) {
       fire.tick += BURN_INTERVAL;
-      if (contains(fire.tiles, hero)) {
-        this.events.push({ type: 'burn', source: fire.source, tiles: [hero] });
-        this.events.push({ type: 'damage', source: fire.source, ...this.hurt(8) });
+      const burning = players.filter((player) => contains(fire.tiles, player.tile));
+      if (burning.length) {
+        this.events.push({ type: 'burn', source: fire.source, tiles: burning.map((p) => p.tile) });
+        for (const player of burning) this.strike(fire.source, player, 8);
       }
     }
     const think = now >= this.thinkAt;
@@ -369,8 +427,8 @@ export class Dragons {
     this.actors.forEach((d, source) => {
       if (!d.target.hp) {
         d.target.respawnMs = Math.max(0, d.wakeAt - now);
-        if (now >= d.wakeAt) this.spawn(d, source, now, hero, reserved);
-      } else if (think) this.think(d, source, now, hero, reserved);
+        if (now >= d.wakeAt) this.spawn(d, source, now, players);
+      } else if (think) this.think(d, source, now, players);
     });
   }
 }

@@ -121,6 +121,15 @@ export class Motion {
     return this.current;
   }
 
+  /** Mirror the worker's step. Input never moves the on-screen player twice. */
+  display(tile: Tile, facing: Tile, next: Tile | null, progress: number, goal: Tile | null) {
+    if (tile.x !== this.current.x || tile.y !== this.current.y) this.current = tile;
+    this.direction = facing;
+    this.goal = goal;
+    this.step = next ? { to: next, elapsed: progress, duration: 1 } : null;
+    this.route.length = 0;
+  }
+
   public setSpeed(percent: number): void {
     this.speedMultiplier = Number.isFinite(percent) && percent > 0 ? 1 + percent / 100 : 1;
   }

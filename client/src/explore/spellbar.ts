@@ -1,4 +1,5 @@
-import type { Skill, SkillId, Training } from './training';
+import { ALLY, type Skill, type SkillId, type Training } from './training';
+import { heroes } from './equipment';
 import { isAttack, previewHit } from './affinities';
 
 export const HOTKEYS = ['Space', 'KeyR', 'KeyT', 'KeyY'];
@@ -53,6 +54,7 @@ export class Spellbar {
   private partner = document.getElementById('support-partner')!;
   private partnerHealth = document.getElementById('support-health')!;
   private recipient = -1;
+  private peer = -1;
   private timer = 0;
   private current = -1;
   private attack = 0;
@@ -81,7 +83,13 @@ export class Spellbar {
     const hit =
       isAttack(skill.id) && affinities ? previewHit(skill.id, affinities, this.attack) : null;
     const tip =
-      (support ? (this.recipient < 0 ? 'Para ti · ' : 'Para el muñeco · ') : '') +
+      (support
+        ? this.recipient < 0
+          ? 'Para ti · '
+          : this.recipient === ALLY
+            ? 'Para ' + heroes[this.peer] + ' · '
+            : 'Para el muñeco · '
+        : '') +
       skill.description +
       '\n' +
       range +
@@ -150,21 +158,33 @@ export class Spellbar {
 
   update(ms: number, target = this.target, recipient = this.recipient) {
     const { battle } = this;
-    const ally = battle.targets[battle.partner];
+    const peer =
+      battle.selected === 1 && (recipient < 0 || recipient === ALLY) ? battle.ally : undefined;
+    const ally = peer?.hero ?? battle.targets[battle.partner];
     if (!ally) recipient = -1;
-    const newRecipient = this.recipient !== recipient;
+    const newRecipient = this.recipient !== recipient || this.peer !== (peer?.selected ?? -1);
     this.recipient = recipient;
+    this.peer = peer?.selected ?? -1;
     if (this.support.hidden !== !ally) this.support.hidden = !ally;
     if (ally) {
       if (newRecipient || battle.selected !== this.current) {
         this.self.setAttribute('aria-pressed', String(recipient < 0));
         this.partner.setAttribute('aria-pressed', String(recipient >= 0));
+        const name = peer ? heroes[peer.selected] : 'Muñeco';
+        this.partner.setAttribute('aria-label', name);
+        this.partner.title = 'Sanar y proteger a ' + (peer ? name : 'tu muñeco');
+        this.partner.querySelector('span')!.firstChild!.textContent = name;
+        const icon = this.partner.querySelector('i')!;
+        icon.classList.toggle('portrait', !!peer);
+        icon.style.backgroundPosition = peer
+          ? ['0 0', '100% 0', '0 84.25%', '100% 84.25%'][peer.selected]
+          : '';
       }
       write(
         this.partnerHealth,
         ally.hp
           ? ally.hp + ' / ' + ally.maxHp
-          : 'Vuelve en ' + Math.ceil(ally.respawnMs / 1000) + ' s',
+          : 'Vuelve en ' + Math.ceil(('respawnMs' in ally ? ally.respawnMs : 0) / 1000) + ' s',
       );
     }
     const changed = battle.targets[this.target]?.affinities !== battle.targets[target]?.affinities;

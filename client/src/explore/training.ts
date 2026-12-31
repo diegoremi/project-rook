@@ -96,7 +96,7 @@ export const kits: readonly (readonly Skill[])[] = [
   ],
 ];
 
-interface Hero {
+export interface Hero {
   hp: number;
   maxHp: number;
   mp: number;
@@ -106,7 +106,7 @@ interface Hero {
   absorb: number;
 }
 
-interface Target {
+export interface Target {
   kind: 'player' | 'practice' | 'monster';
   tile: Tile;
   affinities: Affinities;
@@ -165,6 +165,25 @@ const REPLY_MS = 750;
 export const FREEZE_MS = 2000;
 const RECOVERY_MS = 3000;
 
+// Not a monster index. This slot can only be addressed by a friendly spell.
+export const ALLY = 100;
+export interface Participant {
+  id: number;
+  battle: Training;
+  tile: Tile;
+  reserved: Tile | null;
+}
+
+export interface BattleView {
+  targets: Target[];
+  breaths: ReturnType<Dragons['breaths']>;
+  fires: ReturnType<Dragons['fires']>;
+  modes: ReturnType<Training['dragonMode']>[];
+  frozen: boolean[];
+  pursuit: (Tile | undefined)[];
+  cooldowns: number[];
+}
+
 /** Local combat. Heroes share a clock across floors, enemies use their own floor's clock. */
 export class Training {
   public readonly targets: Target[];
@@ -176,6 +195,8 @@ export class Training {
   private readonly respawns: number[];
   private replyAt = Infinity;
   private events: TrainingEvent[] = [];
+  ally?: { hero: Hero; tile: Tile; selected: number };
+  private view?: BattleView;
 
   constructor(
     targets: readonly Tile[],
@@ -183,9 +204,19 @@ export class Training {
     previous?: Training,
     private readonly open: Walkable = () => true,
     private readonly roll: () => number = () => Math.random(),
+    shared?: Training,
   ) {
     this.party = previous?.party ?? createParty();
     this.lastPartyTime = this.party.now;
+    // The room owns one set of creatures. Casters keep their own cooldowns,
+    // impacts and party members even if both tabs choose the same class.
+    if (shared) {
+      this.targets = shared.targets;
+      this.respawns = shared.respawns;
+      this.dragons = shared.dragons;
+      this.now = shared.now;
+      return;
+    }
     this.respawns = targets.map(() => Infinity);
     this.targets = targets.map((tile, i): Target => {
       const hp = floor === 'cave' ? (i === 0 ? 260 : 440) : i === 0 ? 220 : 140;
@@ -221,21 +252,46 @@ export class Training {
   }
 
   public get breaths() {
-    return this.dragons?.breaths(this.now) ?? [];
+    return this.view?.breaths ?? this.dragons?.breaths(this.now) ?? [];
   }
   public get fires() {
-    return this.dragons?.fires(this.now) ?? [];
+    return this.view?.fires ?? this.dragons?.fires(this.now) ?? [];
   }
   public drainDragonEvents(): DragonEvent[] {
     return this.dragons?.drain() ?? [];
   }
 
   public dragonFrozen(index: number) {
-    return this.dragons?.frozen(index, this.now) ?? false;
+    return this.view?.frozen[index] ?? this.dragons?.frozen(index, this.now) ?? false;
   }
 
-  public dragonMode(index: number) {
-    return this.dragons?.mode(index);
+  public dragonMode(index: number): import('./dragons').DragonMode | undefined {
+    return this.view?.modes[index] ?? this.dragons?.mode(index);
+  }
+
+  dragonAim(index: number): Tile | undefined {
+    return this.view?.pursuit[index] ?? this.dragons?.pursuit(index);
+  }
+
+  snapshot(): BattleView {
+    return {
+      targets: this.targets,
+      breaths: this.breaths,
+      fires: this.fires,
+      modes: this.targets.map((_, i) => this.dragonMode(i)),
+      frozen: this.targets.map((_, i) => this.dragonFrozen(i)),
+      pursuit: this.targets.map((_, i) => this.dragonAim(i)),
+      cooldowns: this.skills.map((_, i) => this.remaining(i)),
+    };
+  }
+
+  display(view: BattleView, hero: Hero) {
+    this.view = view;
+    Object.assign(this.hero, hero);
+    view.targets.forEach((target, i) => {
+      const { affinities } = this.targets[i];
+      Object.assign(this.targets[i], target, { affinities });
+    });
   }
 
   public hasSight(from: Tile, to: Tile) {
@@ -243,7 +299,7 @@ export class Training {
   }
 
   public canAim(skill: Skill, from: Tile, to: Tile) {
-    if (skill.targeting !== 'support') return this.hasSight(from, to);
+    if (skill.targeting !== 'support' || this.dragons) return this.hasSight(from, to);
     // The practice figures are solid in Tiled, but don't block spells like walls do.
     return hasSight(
       from,
@@ -296,6 +352,7 @@ export class Training {
   }
 
   public remaining(slot: number): number {
+    if (this.view) return this.view.cooldowns[slot] ?? 0;
     return Math.max(0, (this.party.members[this.selected].readyAt[slot] ?? 0) - this.party.now);
   }
 
@@ -308,9 +365,14 @@ export class Training {
   /** Check a support recipient before walking and again at the moment of casting. */
   public supportError(skill: Skill, target: number): string | null {
     const self = target === -1;
-    if (!self && (skill.targeting !== 'support' || this.targets[target]?.kind !== 'player'))
+    const recipient = self ? this.hero : target === ALLY ? this.ally?.hero : this.targets[target];
+    if (
+      !recipient ||
+      (!self &&
+        (skill.targeting !== 'support' ||
+          (target !== ALLY && this.targets[target]?.kind !== 'player')))
+    )
       return 'Solo puedes ayudar a un jugador.';
-    const recipient = self ? this.hero : this.targets[target];
     if (!recipient.hp) return 'El objetivo se está recuperando.';
     if ((skill.id === 'heal' || skill.id === 'mend') && recipient.hp >= recipient.maxHp)
       return self ? 'Ya tienes toda la vida.' : 'El objetivo ya tiene toda la vida.';
@@ -329,8 +391,9 @@ export class Training {
       if (error) return error;
     }
     const self = (ability.targeting !== 'attack' && target === -1) || id === 'whirl';
-    const aim = self ? from : this.targets[target]?.tile;
-    if (!aim || (!self && !this.targets[target].hp)) return 'Elige un objetivo activo.';
+    const ally = target === ALLY && ability.targeting === 'support' ? this.ally : undefined;
+    const aim = self ? from : (ally?.tile ?? this.targets[target]?.tile);
+    if (!aim || (!self && !ally && !this.targets[target].hp)) return 'Elige un objetivo activo.';
     const reach = distance(from, aim);
     if (!(reach <= range)) return 'Objetivo fuera de alcance.';
 
@@ -348,8 +411,8 @@ export class Training {
     hero.mp -= cost;
     syncManaShield(hero);
 
+    const recipient = self ? hero : (ally?.hero ?? this.targets[target]);
     if (id === 'heal' || id === 'mend') {
-      const recipient = self ? hero : this.targets[target];
       const amount = Math.min(recipient.maxHp - recipient.hp, id === 'heal' ? HEAL_AMOUNT : 35);
       recipient.hp += amount;
       this.events.push(
@@ -357,8 +420,8 @@ export class Training {
         self ? { type: 'heal', amount } : { type: 'heal', amount, target },
       );
     } else if (id === 'ward' || id === 'mana') {
-      const recipient = self ? hero : this.targets[target];
       if (self) hero.shield = id;
+      if (ally) ally.hero.shield = 'ward';
       recipient.shieldMs = SHIELD_MS;
       recipient.absorb = id === 'ward' ? WARD_ABSORB : hero.mp;
       this.events.push({ type: 'cast', id, target, delay: 0 });
@@ -374,25 +437,41 @@ export class Training {
   }
 
   public update(deltaMs: number, from: Tile, reserved: Tile | null = null): void {
+    this.updateParty(deltaMs, [{ id: 0, battle: this, tile: from, reserved }]);
+  }
+
+  /** Advance a floor once, resolving attacks from both players on one timeline. */
+  public updateParty(deltaMs: number, players: readonly Participant[]) {
     const end = this.now + deltaMs;
     if (!(deltaMs > 0) || !Number.isFinite(end)) return;
+    const solo = players.length === 1 && players[0].battle === this;
+    const actors = players.map(({ id, tile, reserved, battle }) => ({
+      id,
+      tile,
+      reserved,
+      hurt: (raw: number) => battle.hurt(raw),
+    }));
     // Resolve events in time order, even when a single frame includes several impacts.
     while (this.now < end) {
       const next = Math.min(
         end,
-        this.impacts[0]?.at ?? Infinity,
-        this.replyAt,
+        ...players.map(({ battle }) => Math.min(battle.impacts[0]?.at ?? Infinity, battle.replyAt)),
         ...this.respawns,
         this.dragons?.next(this.now) ?? Infinity,
       );
       this.advance(next);
-      while (this.impacts.length && this.impacts[0].at <= this.now) this.hit(this.impacts.shift()!);
-      if (this.replyAt <= this.now) this.counter(from);
-      this.dragons?.update(this.now, from, reserved);
+      for (const { battle, tile } of players) {
+        if (!solo) battle.advanceHero(next);
+        while (battle.impacts.length && battle.impacts[0].at <= next)
+          battle.hit(battle.impacts.shift()!);
+        if (battle.replyAt <= next) battle.counter(tile);
+      }
+      if (solo) this.dragons?.update(next, players[0].tile, players[0].reserved);
+      else this.dragons?.updateParty(next, actors);
     }
   }
 
-  private advance(until: number): void {
+  private advanceHero(until: number): void {
     const elapsed = until - this.now;
     const before = this.party.now;
     this.party.now += elapsed;
@@ -409,7 +488,12 @@ export class Training {
         else syncManaShield(hero);
       }
     }
-    this.tickWards(elapsed);
+    this.now = until;
+  }
+
+  private advance(until: number) {
+    this.tickWards(until - this.now);
+    this.advanceHero(until);
     this.targets.forEach((dummy, target) => {
       if (dummy.hp || this.dragons) return;
       dummy.respawnMs = Math.max(0, this.respawns[target] - until);
@@ -419,7 +503,6 @@ export class Training {
         this.events.push({ type: 'revive', target });
       }
     });
-    this.now = until;
   }
 
   private hit({ id, victims, attackBonus }: Impact): void {

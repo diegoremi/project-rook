@@ -775,8 +775,13 @@ body[data-floor='cave'] #hp b::after {
   background: url('./art/portraits.webp') 100% 0/200% 200% no-repeat;
   border-radius: 3px;
 }
-#support-partner i {
+#support-partner i:not(.portrait) {
   background: url('./world/practice.png') 0 0/200% 100% no-repeat;
+}
+#support-partner i.portrait {
+  background-image: url('./art/portraits.webp');
+  background-size: 200% 200%;
+  border-radius: 3px;
 }
 #support-health {
   display: block;

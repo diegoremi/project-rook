@@ -22,14 +22,23 @@ import { surface, cavern, practice, lairs } from './havenreach';
 import { frameFor } from './frames';
 
 import { Hud } from './hud';
+import { Companion } from './companion';
+import type { DuoClient } from './duo-client';
+import { DuoPanel } from './duo-panel';
+import { ALLY, type TrainingEvent } from './training';
+import type { Frame } from './duo';
 
 const TILE = surface.map.tilewidth;
 const FRAME = 56;
 const TOP_CLEARANCE = 120;
 const BOTTOM_CLEARANCE = 220;
+const CASTER = ALLY + 1;
 
 export class Exploration extends Phaser.Scene {
-  constructor(private readonly store: InventoryStore) {
+  constructor(
+    private readonly store: InventoryStore,
+    private readonly duo: DuoClient,
+  ) {
     super('Havenreach');
   }
 
@@ -37,6 +46,7 @@ export class Exploration extends Phaser.Scene {
     const stats = this.bags.stats;
     this.encounter.battle.setGear(stats);
     this.motion.setSpeed(stats.speed);
+    this.duo.send({ type: 'gear', gear: stats });
   }
 
   private expedition = new Expedition(() => this.bags.corpses);
@@ -66,6 +76,9 @@ export class Exploration extends Phaser.Scene {
   private pose = 0;
   private hurt = 0;
   private hud!: Hud;
+  private panel!: DuoPanel;
+  private companion!: Companion;
+  private frame?: Frame;
   private hero!: Phaser.GameObjects.Image;
   private pointer!: Phaser.GameObjects.Image;
   private shadow!: Phaser.GameObjects.Ellipse;
@@ -121,18 +134,35 @@ export class Exploration extends Phaser.Scene {
         /* In-memory timers work if browser storage is disabled. */
       }
     });
+    this.duo.onDrop = (source, tile) => this.bags.drop(source, tile);
+    const follow = () => this.duo.send({ type: 'follow' });
+    const auto = () => this.duo.send({ type: 'auto' });
+    this.panel = new DuoPanel({ follow, auto, support: () => this.focusSupport('ally') });
     this.hud = new Hud(this.motion, {
+      follow,
+      auto,
+      steer: this.duo.active
+        ? (x, y) => {
+            if (x || y) {
+              this.pendingGround = undefined;
+              this.expedition.cancel();
+            }
+            this.duo.send({ type: 'steer', x, y });
+          }
+        : undefined,
       cast: (slot) => this.cast(slot),
       support: (recipient) => this.focusSupport(recipient),
       select: (i) => {
         this.encounter.select(i);
         this.bags.select(i);
+        this.duo.send({ type: 'select', index: i, gear: this.bags.stats });
         this.encounter.battle.drain();
         this.effects.clear();
         this.pose = this.hurt = 0;
         this.bar.update(0, this.encounter.target, this.encounter.supportTarget);
       },
       cancel: () => {
+        this.duo.send({ type: 'stop' });
         this.pendingGround = undefined;
         this.expedition.cancel();
       },
@@ -147,6 +177,8 @@ export class Exploration extends Phaser.Scene {
       this.scale.off('resize', this.fit, this);
       this.input.off('pointerdown', this.walkTo, this);
       this.hud.dispose();
+      this.panel.dispose();
+      this.duo.close();
       this.ground.dispose();
       this.bags.dispose();
     });
@@ -178,7 +210,14 @@ export class Exploration extends Phaser.Scene {
     this.field = this.expedition.below
       ? new DragonField(this, this.height + 5, this.reduced)
       : new TrainingField(this, this.height + 4, this.reduced);
-    this.effects = new SkillEffects(this, this.reduced, this.height + 6, (i) => this.field.feet(i));
+    this.companion = new Companion(this, this.height + 5, this.reduced);
+    this.effects = new SkillEffects(this, this.reduced, this.height + 6, (i) =>
+      i === ALLY
+        ? this.companion.feet()
+        : i === CASTER
+          ? { x: this.hero.x, y: this.hero.y, body: this.hero }
+          : this.field.feet(i),
+    );
     this.grid = this.makeGrid().setDepth(this.height + 1);
     this.target = this.add
       .graphics()
@@ -198,7 +237,8 @@ export class Exploration extends Phaser.Scene {
   }
 
   private changeFloor() {
-    this.hud.stop();
+    if (!this.duo.active) this.hud.stop();
+    this.pendingGround = undefined;
     this.ground.dispose();
     this.bags.close();
     this.effects.clear();
@@ -211,6 +251,7 @@ export class Exploration extends Phaser.Scene {
   private goStairs() {
     this.hud.stop();
     this.bags.close();
+    if (this.duo.active) return this.duo.send({ type: 'stairs' });
     if (!this.expedition.useStairs()) this.bar.notify('No hay ruta a la escalera');
   }
 
@@ -219,6 +260,7 @@ export class Exploration extends Phaser.Scene {
     if (!this.expedition.below || !battle.targets[index]) return;
     if (battle.targets[index].hp) {
       this.bags.close();
+      if (this.frame?.peer) return this.duo.send({ type: 'auto', target: index });
       this.cast(0, index);
     } else {
       const body = this.expedition.closestBody(index);
@@ -229,6 +271,7 @@ export class Exploration extends Phaser.Scene {
   private collect(id: number) {
     this.hud.stop();
     if (!this.expedition.approachBody(id)) this.bar.notify('No hay ruta al cadáver');
+    else if (this.motion.target) this.duo.send({ type: 'go', tile: this.motion.target });
   }
 
   private visitGround(ref: GroundRef, inspect: boolean) {
@@ -253,8 +296,10 @@ export class Exploration extends Phaser.Scene {
     const cost = (p: typeof ref.tile) =>
       Math.hypot(p.x - this.motion.tile.x, p.y - this.motion.tile.y);
     spots.sort((a, b) => cost(a) - cost(b));
-    if (spots.some((p) => this.motion.goTo(p.x, p.y))) this.pendingGround = { ref, inspect };
-    else this.bar.notify('No hay ruta al objeto.');
+    if (spots.some((p) => this.motion.goTo(p.x, p.y))) {
+      this.pendingGround = { ref, inspect };
+      if (this.motion.target) this.duo.send({ type: 'go', tile: this.motion.target });
+    } else this.bar.notify('No hay ruta al objeto.');
   }
 
   private fit(): void {
@@ -285,13 +330,14 @@ export class Exploration extends Phaser.Scene {
     return grid;
   }
 
-  private focusSupport(choice: 'self' | 'partner' | 'toggle') {
-    const { partner } = this.encounter.battle;
-    if (this.hud.paused || partner < 0) return;
-    const self =
-      choice === 'self' || (choice === 'toggle' && this.encounter.supportTarget === partner);
-    this.hud.stop();
-    this.encounter.focusSupport(self ? -1 : partner);
+  private focusSupport(choice: 'self' | 'partner' | 'toggle' | 'ally' | 'dummy') {
+    const { partner, ally, selected } = this.encounter.battle;
+    if (this.hud.paused || selected !== 1 || (partner < 0 && !ally)) return;
+    const self = choice === 'self' || (choice === 'toggle' && this.encounter.supportTarget >= 0);
+    const target = self ? -1 : choice === 'dummy' || !ally ? partner : ALLY;
+    if (this.duo.active) this.duo.send({ type: 'focus', target });
+    else this.hud.stop();
+    this.encounter.focusSupport(target);
     this.bar.update(0, this.encounter.target, this.encounter.supportTarget);
   }
 
@@ -302,10 +348,10 @@ export class Exploration extends Phaser.Scene {
       skill?.targeting === 'attack' ||
       (skill?.targeting === 'support' && this.encounter.supportTarget >= 0)
     ) {
-      this.hud.stop();
+      if (!this.duo.active) this.hud.stop();
       // Repeating the last attack after a kill should not start a march to
       // a different chamber before the player has collected the drops.
-      if (target === undefined && this.expedition.below) {
+      if (skill?.targeting === 'attack' && target === undefined && this.expedition.below) {
         const nearestBody = this.encounter.battle.targets.findIndex(
           ({ hp, tile }) =>
             !hp &&
@@ -324,6 +370,11 @@ export class Exploration extends Phaser.Scene {
         }
       }
     }
+    if (this.duo.active) {
+      // Keep the intended ally even if they take the stairs before this message arrives.
+      if (skill?.targeting === 'support') target = this.encounter.supportTarget;
+      return this.duo.send({ type: 'cast', slot, target });
+    }
     const feedback = this.encounter.request(slot, target);
     this.bar.notify(feedback);
     this.bar.update(0, this.encounter.target, this.encounter.supportTarget);
@@ -340,13 +391,14 @@ export class Exploration extends Phaser.Scene {
       });
       return;
     }
+    if (this.hud.selected === 1 && this.companion.pick(point)) return this.focusSupport('ally');
     if (this.stair.pick(point)) return this.goStairs();
     const picked = this.field.pick(point);
     const loot = this.remains?.pick(point, picked !== -1) ?? -1;
     if (loot !== -1) return this.collect(loot);
     if (picked !== -1) {
       if (this.expedition.below) return this.dragon(picked);
-      if (picked === this.encounter.battle.partner) return this.focusSupport('partner');
+      if (picked === this.encounter.battle.partner) return this.focusSupport('dummy');
       this.cast(0, picked);
       return;
     }
@@ -362,6 +414,7 @@ export class Exploration extends Phaser.Scene {
     const y = pixelToTileY(point.y, TILE);
     this.hud.stop();
     const accepted = this.motion.goTo(x, y);
+    if (accepted) this.duo.send({ type: 'go', tile: { x, y } });
     this.rejectedUntil = accepted ? 0 : this.time.now + 380;
     this.target.clear().setPosition(x * TILE, y * TILE);
     this.target.lineStyle(2, accepted ? 0xfff2ac : 0xff7777).strokeRect(2, 2, TILE - 4, TILE - 4);
@@ -371,10 +424,60 @@ export class Exploration extends Phaser.Scene {
     }
   }
 
+  private receive(frame: Frame) {
+    this.frame = frame;
+    const { me, peer } = frame;
+    if (me.below !== this.expedition.below) this.changeFloor();
+    if (me.selected !== this.hud.selected) {
+      this.hud.reflect(me.selected);
+      this.bags.select(me.selected);
+      this.effects.clear();
+    }
+    const { battle } = this.encounter;
+    battle.select(me.selected);
+    battle.ally = peer?.below === me.below ? peer : undefined;
+    battle.display(frame.battle, me.hero);
+    if (this.encounter.supportTarget !== frame.recipient)
+      this.encounter.focusSupport(frame.recipient);
+    this.encounter.target = frame.target;
+    this.motion.display(me.tile, me.facing, frame.reserved, me.progress, frame.goal);
+    this.bar.notify(frame.notice);
+  }
+
+  private play(event: TrainingEvent, origin: { x: number; y: number }, other: boolean) {
+    if (event.type === 'cast') {
+      if (other) this.companion.cast();
+      else this.pose = 290;
+    }
+    if (event.type === 'hit' && event.amount && event.affinity !== 'resistant')
+      this.field.hit(event.target);
+    if (event.type === 'counter' && event.damage) {
+      if (other) this.companion.hit();
+      else this.hurt = 165;
+    }
+    if (other && (event.type === 'heal' || event.type === 'cast') && event.target === ALLY)
+      this.effects.play({ ...event, target: CASTER }, origin);
+    else this.effects.play(event, origin);
+  }
+
   public override update(time: number, delta: number): void {
     if (!this.ready || this.hud.paused) return;
     const ms = Math.min(delta, 250);
-    this.bar.notify(this.encounter.update(ms));
+    const packet = this.duo.take();
+    if (packet) this.receive(packet);
+    if (!this.duo.active) this.bar.notify(this.encounter.update(ms));
+    const { peer, following, auto } = this.frame ?? {};
+    const ally = peer?.below === this.expedition.below ? peer : undefined;
+    const focused = this.encounter.supportTarget === ALLY;
+    this.panel.update(
+      peer,
+      this.expedition.below,
+      this.hud.selected === 1,
+      focused,
+      !!following,
+      !!auto,
+      this.duo.state,
+    );
     this.bar.update(ms, this.encounter.target, this.encounter.supportTarget);
     const searched = this.bags.searching;
     if (searched !== null && !this.expedition.withinReach(searched)) this.bags.leaveCorpse();
@@ -399,26 +502,37 @@ export class Exploration extends Phaser.Scene {
     this.pose = Math.max(0, this.pose - ms);
     this.hurt = Math.max(0, this.hurt - ms);
     const battle = this.encounter.battle;
-    for (const event of battle.drain()) {
-      if (event.type === 'cast') this.pose = 290;
-      if (event.type === 'hit' && event.amount && event.affinity !== 'resistant')
-        this.field.hit(event.target);
-      if (event.type === 'counter' && event.damage) this.hurt = 165;
-      this.effects.play(event, origin);
-    }
+    this.companion.update(
+      ms,
+      ally,
+      focused,
+      !!ally && Math.hypot(ally.position.x - position.x, ally.position.y - position.y) < 0.6,
+    );
+    const otherFeet = this.companion.feet();
+    for (const event of packet?.events ?? battle.drain()) this.play(event, origin, false);
+    if (ally) for (const event of packet?.other ?? []) this.play(event, otherFeet, true);
     if (this.field instanceof DragonField) {
       let swipe = false;
-      for (const event of battle.drainDragonEvents()) {
+      for (const event of packet?.dragons ?? battle.drainDragonEvents()) {
+        const other = 'victim' in event && !!ally && event.victim === ally.id;
+        const victim = other ? otherFeet : origin;
         if (event.type === 'breath') this.field.breathe(event.source, event.tiles);
         if (event.type === 'damage') {
-          if (event.damage) this.hurt = 165;
-          this.effects.incoming(origin, event.damage, event.absorbed, swipe);
+          if (event.damage) {
+            if (other) this.companion.hit();
+            else this.hurt = 165;
+          }
+          this.effects.incoming(victim, event.damage, event.absorbed, swipe, other);
         }
         swipe = event.type === 'melee';
-        if (event.type === 'melee') this.field.melee(event.source, origin);
+        if (event.type === 'melee') this.field.melee(event.source, victim);
         if (event.type === 'respawn')
           this.bar.notify(event.source ? 'El Magno ha vuelto' : 'El dragón ha vuelto');
         if (event.type === 'defeat') {
+          if (this.duo.active) {
+            this.bar.notify('Toca el cuerpo para recoger el botín');
+            continue;
+          }
           this.bags.drop(event.source, event.tile);
           try {
             localStorage.setItem(
@@ -437,7 +551,7 @@ export class Exploration extends Phaser.Scene {
         this.hud.route(i, enemy.respawnMs, !enemy.hp && !!this.expedition.closestBody(i)),
       );
     }
-    if (this.expedition.atStairs()) {
+    if (!this.duo.active && this.expedition.atStairs()) {
       this.changeFloor();
       return this.update(time, 0);
     }
@@ -449,6 +563,7 @@ export class Exploration extends Phaser.Scene {
       battle.hero.shield,
       ms,
       battle.targets.findIndex((t) => t.absorb > 0),
+      ally ? { ...otherFeet, shield: ally.hero.shield } : undefined,
     );
     const thrust = this.reduced || this.motion.moving ? 0 : Math.sin((Math.PI * this.pose) / 290);
     const frame = frameFor(this.hud.selected, facing, thrust > 0.25 ? 0.35 : progress);

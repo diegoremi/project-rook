@@ -28,6 +28,8 @@ export class Bags {
   private selected?: Pick;
   private dragged?: Pick;
   private busy = false;
+  private refreshing = false;
+  private pendingRefresh = false;
   private readonly queued: Action[] = [];
   private get loot() {
     return this.store.loot;
@@ -148,20 +150,34 @@ export class Bags {
       },
       { capture: true, signal: this.events.signal },
     );
-    if (store.hosted)
-      window.addEventListener(
-        'focus',
-        () => {
-          if (!this.busy)
-            void store
-              .refresh()
-              .then((changed) => {
-                if (changed && !this.events.signal.aborted) this.sync();
-              })
-              .catch(() => this.notify('No se pudo actualizar la mochila.'));
-        },
-        { signal: this.events.signal },
-      );
+    const refresh = () => void this.refresh();
+    store.watch(refresh, this.events.signal);
+    window.addEventListener('focus', refresh, { signal: this.events.signal });
+  }
+
+  private async refresh() {
+    if (this.events.signal.aborted) return;
+    if (this.busy || this.refreshing) {
+      this.pendingRefresh = true;
+      return;
+    }
+    this.pendingRefresh = false;
+    this.refreshing = true;
+    try {
+      const changed = await this.store.refresh();
+      if (changed && !this.busy && !this.events.signal.aborted) this.sync();
+    } catch {
+      if (!this.events.signal.aborted) this.notify('No se pudo actualizar la mochila.');
+    } finally {
+      this.refreshing = false;
+      if (this.pendingRefresh && !this.busy) void this.refresh();
+    }
+  }
+
+  private afterCommit() {
+    const next = this.queued.shift();
+    if (next) this.run(next);
+    else if (this.pendingRefresh) void this.refresh();
   }
   private beginDrag(e: DragEvent, pick?: Pick) {
     if (!pick || !e.dataTransfer || this.busy || this.placing) return e.preventDefault();
@@ -338,21 +354,21 @@ export class Bags {
         );
       else if (action.type === 'move' && action.from.side === 'ground')
         this.notify('Recogido · ' + goods[action.item].name);
-      const next = this.queued.shift();
-      if (next) this.run(next);
+      this.afterCommit();
     };
     const result = this.store.commit(action);
     if (typeof result === 'string') return finish(result);
     this.busy = true;
     this.root.setAttribute('aria-busy', 'true');
     void result.then(finish).catch(() => {
+      if (this.events.signal.aborted) return;
       this.busy = false;
       this.root.removeAttribute('aria-busy');
+      this.sync();
       // submit already retried this revision. Replaying a drop at a later
       // revision could create another corpse for the same kill.
       this.notify('Sin conexión. No se pudo confirmar el inventario.');
-      const next = this.queued.shift();
-      if (next) this.run(next);
+      this.afterCommit();
     });
   }
   private side(element: Element): Container | undefined {

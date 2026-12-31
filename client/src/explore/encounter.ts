@@ -1,6 +1,6 @@
 import type { Walkable } from './dragons';
 import type { Motion, Tile } from './motion';
-import { Training, type Floor } from './training';
+import { ALLY, Training, type Floor } from './training';
 
 const distance = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
@@ -13,12 +13,20 @@ export class Encounter {
   get supportTarget() {
     return this.recipient;
   }
+  get casting() {
+    return this.pending !== null;
+  }
 
   focusSupport(index: number) {
-    if (index !== -1 && index !== this.battle.partner) return;
+    if (
+      index === ALLY
+        ? !this.battle.ally || this.battle.selected !== 1
+        : index !== -1 && index !== this.battle.partner
+    )
+      return;
     this.cancel();
     this.recipient = index;
-    if (index >= 0) this.target = index;
+    if (index >= 0 && index !== ALLY) this.target = index;
   }
 
   constructor(
@@ -27,8 +35,9 @@ export class Encounter {
     floor: Floor = 'surface',
     previous?: Training,
     walkable?: Walkable,
+    shared?: Training,
   ) {
-    this.battle = new Training(targets, floor, previous, walkable);
+    this.battle = new Training(targets, floor, previous, walkable, undefined, shared);
   }
 
   select(index: number) {
@@ -65,11 +74,22 @@ export class Encounter {
       if (target === -1) return battle.cast(slot, motion.tile, target);
       const error = battle.supportError(skill, target);
       if (error) return error;
+      if (
+        target === ALLY &&
+        battle.ally &&
+        distance(motion.tile, battle.ally.tile) <= skill.range &&
+        battle.canAim(skill, motion.tile, battle.ally.tile)
+      ) {
+        this.cancel();
+        motion.face(battle.ally.tile);
+        return battle.cast(slot, motion.tile, target);
+      }
     }
     // Keep the chosen practice dummy; in the cave follow the closest living dragon.
     target ??=
       battle.floor === 'surface' && battle.targets[this.target]?.hp ? this.target : this.nearest();
-    const enemy = battle.targets[target];
+    if (target === ALLY && skill.targeting !== 'support') return 'Elige una criatura';
+    const enemy = this.aim(target);
     if (!enemy) return 'No hay objetivos activos';
     if (!enemy.hp) return this.unavailable();
     if (skill.targeting === 'attack') this.target = target;
@@ -84,21 +104,29 @@ export class Encounter {
       : 'El objetivo se está recuperando';
   }
 
-  private approach(): string | null {
+  private aim(target: number) {
+    const peer = this.battle.ally;
+    return target === ALLY && peer
+      ? { tile: peer.tile, hp: peer.hero.hp }
+      : this.battle.targets[target];
+  }
+
+  approach(): string | null {
     const { battle, motion, pending } = this;
     if (pending === null) return null;
     const { slot, target } = pending;
-    if (battle.floor === 'surface' && (motion.moving || motion.target)) return null;
-    const enemy = battle.targets[target];
-    if (!enemy.hp) {
+    if (target !== ALLY && battle.floor === 'surface' && (motion.moving || motion.target))
+      return null;
+    const enemy = this.aim(target);
+    if (!enemy?.hp) {
       this.cancel();
-      return this.unavailable();
+      return target === ALLY ? 'El aliado está en otro piso' : this.unavailable();
     }
     const skill = battle.skills[slot];
     const range = skill.range;
     const canHit = (cell: Tile) => {
       const gap = distance(cell, enemy.tile);
-      return gap > 0 && gap <= range && battle.canAim(skill, cell, enemy.tile);
+      return (gap > 0 || target === ALLY) && gap <= range && battle.canAim(skill, cell, enemy.tile);
     };
     // A closing dragon can put us in range well before the original destination.
     // Keep the step already in progress and trim only the path after it.

@@ -44,7 +44,7 @@ export class WalkingKeys {
   private readonly held = new Set<string>();
   private pending: number | undefined;
 
-  constructor(private readonly motion: Motion) {}
+  constructor(private readonly motion: Pick<Motion, 'stop' | 'steer' | 'moving'>) {}
 
   public press(code: string): void {
     this.held.add(code);
@@ -65,6 +65,13 @@ export class WalkingKeys {
     window.clearTimeout(this.pending);
     this.pending = undefined;
     this.motion.stop();
+  }
+
+  public releaseAll(): void {
+    this.held.clear();
+    window.clearTimeout(this.pending);
+    this.pending = undefined;
+    this.motion.steer(0, 0);
   }
 
   private apply(): void {

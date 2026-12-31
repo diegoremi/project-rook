@@ -28,9 +28,12 @@ export class Hud {
       backpack: () => void;
       dragon: (index: number) => void;
       support?: (recipient: 'self' | 'partner' | 'toggle') => void;
+      steer?: (x: number, y: number) => void;
+      follow?: () => void;
+      auto?: () => void;
     },
   ) {
-    this.keys = new WalkingKeys(motion);
+    this.keys = this.walking(motion);
     const { signal } = this.events;
     this.backpack.addEventListener('click', () => this.actions?.backpack(), { signal });
     for (const recipient of ['self', 'partner'] as const) {
@@ -91,13 +94,15 @@ export class Hud {
           return;
         }
         if (vectorFor(e.code)) {
-          this.actions?.cancel();
+          if (!this.actions?.steer) this.actions?.cancel();
           e.preventDefault();
           if (!e.repeat) this.keys.press(e.code);
           return;
         }
         if (e.repeat) return;
         if (e.code === 'KeyX') this.actions?.support?.('toggle');
+        if (e.code === 'KeyP') this.actions?.follow?.();
+        if (e.code === 'KeyJ') this.actions?.auto?.();
         if (/^Digit[1-4]$/.test(e.code)) this.choose(Number(e.code[5]) - 1);
         if (e.code === 'KeyB') this.actions?.backpack();
         if (e.code === 'KeyV') this.actions?.stairs();
@@ -108,20 +113,36 @@ export class Hud {
       { signal },
     );
     window.addEventListener('keyup', (e) => this.keys.release(e.code), { signal });
-    window.addEventListener('blur', () => this.stop(), { signal });
+    const blur = () => (this.actions?.steer ? this.keys.releaseAll() : this.stop());
+    window.addEventListener('blur', blur, { signal });
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (document.hidden) this.stop();
+        if (document.hidden) blur();
       },
       { signal },
     );
     this.update(motion.tile);
   }
 
+  private walking(motion: Motion) {
+    const steer = this.actions?.steer;
+    return new WalkingKeys(
+      steer
+        ? {
+            get moving() {
+              return motion.moving;
+            },
+            steer,
+            stop: () => steer(0, 0),
+          }
+        : motion,
+    );
+  }
+
   public setFloor(motion: Motion, cave: boolean) {
     this.keys.clear();
-    this.keys = new WalkingKeys(motion);
+    this.keys = this.walking(motion);
     this.cave = cave;
     this.zone.textContent = cave ? 'Cavernas' : 'Havenreach';
     this.paths.hidden = !cave;
@@ -174,8 +195,12 @@ export class Hud {
     if (this.portraits[this.selected] === document.activeElement) {
       this.portraits[index].focus({ preventScroll: true });
     }
-    this.selected = index;
+    this.reflect(index);
     this.actions?.select(index);
+  }
+
+  reflect(index: number) {
+    this.selected = index;
     this.portraits.forEach((button, i) => button.setAttribute('aria-pressed', String(index === i)));
   }
 

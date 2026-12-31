@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { Exploration } from './scene';
 
 import { InventoryStore } from './inventory-store';
+import { DuoClient } from './duo-client';
+import { lairs } from './havenreach';
 
 async function launch() {
   let store: InventoryStore;
@@ -16,6 +18,14 @@ async function launch() {
     loading.append(retry);
     return;
   }
+  const respawns = lairs.map((_, i) => {
+    try {
+      return Number(localStorage.getItem('project-rook.respawn.' + i)) - Date.now();
+    } catch {
+      return 0;
+    }
+  });
+  const duo = await new DuoClient().open(respawns);
   new Phaser.Game({
     type: Phaser.CANVAS,
     parent: 'world',
@@ -27,7 +37,7 @@ async function launch() {
     antialias: false,
     audio: { noAudio: true },
     input: { keyboard: false },
-    scene: [new Exploration(store)],
+    scene: [new Exploration(store, duo)],
     banner: false,
   });
 }

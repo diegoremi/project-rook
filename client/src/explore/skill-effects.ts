@@ -236,11 +236,12 @@ export class SkillEffects {
     this.frost = new Frost(scene, depth + 0.5);
   }
 
-  public incoming({ x, y }: Point, damage: number, absorbed: number, swipe = false) {
+  public incoming({ x, y }: Point, damage: number, absorbed: number, swipe = false, peer = false) {
     const hero = { x, y: y - 25 };
     const tint = absorbed ? palette[this.shield ?? 'mana'] : crimson;
     if (!swipe || absorbed)
       this.animate(350, (t) => burst(this.ink, hero, tint, this.reduced ? 0.55 : t));
+    if (peer) y -= 18;
     if (absorbed) this.label(x, y - 73, String(absorbed), '#8afaff');
     if (damage) this.label(x, y - (absorbed ? 92 : 73), '−' + damage, '#ff907c');
   }
@@ -345,13 +346,22 @@ export class SkillEffects {
     }
   }
 
-  public update(x: number, y: number, shield: Shield, deltaMs: number, warded?: number): void {
+  public update(
+    x: number,
+    y: number,
+    shield: Shield,
+    deltaMs: number,
+    warded?: number,
+    companion?: Point & { shield: Shield },
+  ): void {
     this.aura.clear();
     this.ink.clear();
     this.frost.beginFrame();
     this.shield = shield;
     if (!this.reduced) this.phase += deltaMs / 850;
     if (shield) bubble(this.aura, x, y - 25, shield, this.phase);
+    if (companion?.shield)
+      bubble(this.aura, companion.x, companion.y - 25, companion.shield, this.phase);
     if (warded !== undefined && warded >= 0) {
       const ally = this.feet(warded);
       bubble(this.aura, ally.x, ally.y - 30, 'ward', this.phase);

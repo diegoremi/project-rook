@@ -1,0 +1,169 @@
+#duo {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  pointer-events: auto;
+  color: var(--gold);
+  font-size: clamp(14px, 1.14vw, 17px);
+  font-weight: bold;
+  text-shadow: 0 2px 1px #000;
+}
+#duo a:not([hidden]),
+#duo [role='status']:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  padding: 13px 18px;
+  text-decoration: none;
+}
+#duo a svg {
+  width: 1.45em;
+}
+#duo a:is(:hover, :focus-visible),
+#duo button:enabled:is(:hover, :focus-visible) {
+  color: #fff4bd;
+  background-color: #edb44724;
+  outline-offset: -4px;
+}
+.duo-member {
+  width: 15.5em;
+  padding: 11px;
+}
+.duo-ally,
+.duo-actions button {
+  border: 1px solid #796244;
+  border-radius: 4px;
+  color: var(--paper);
+}
+.duo-ally {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.58em;
+  padding: 5px;
+  text-align: left;
+}
+.duo-ally:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+.duo-ally .portrait {
+  width: 3.6em;
+  margin: 0;
+}
+.duo-details {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  padding: 0 2px 2px 0;
+}
+.duo-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 3px;
+}
+.duo-name small {
+  color: #dfc795;
+  font:
+    0.73em system-ui,
+    sans-serif;
+}
+.duo-ally .meter {
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+}
+.duo-shield {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  color: var(--gold);
+  padding: 2px 4px;
+  background: #21170ef5;
+  box-shadow: inset 0 0 0 1px #c49044;
+  border-radius: 3px;
+  font:
+    0.8em/1.1 system-ui,
+    sans-serif;
+}
+.duo-shield svg {
+  width: 0.85em;
+  vertical-align: -0.1em;
+}
+.duo-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+.duo-actions button {
+  flex: auto;
+  min-height: 30px;
+  padding: 4px;
+  background: #30272e;
+  font-size: 0.94em;
+}
+.duo-actions kbd {
+  padding: 1px 4px;
+  margin-left: 1px;
+  border-radius: 3px;
+  color: var(--gold);
+  background: #100d17;
+}
+#duo button[aria-pressed='true'] {
+  background-color: #164531;
+  border-color: #86dfaa;
+  color: #a4ffca;
+}
+.duo-actions button[aria-pressed='true']::before {
+  content: '✓ ';
+}
+.duo-actions button[aria-pressed='true'] kbd {
+  display: none;
+}
+
+/* The cavern route bar occupies a second row on narrow screens. */
+@media (max-width: 760px) and (min-height: 501px) {
+  body[data-floor='cave'] #duo {
+    top: calc(100% + 56px);
+  }
+}
+@media (max-width: 600px), (max-height: 560px) {
+  #duo {
+    font-size: 13px;
+  }
+  .duo-member {
+    width: 192px;
+    padding: 9px;
+  }
+  .duo-ally {
+    gap: 5px;
+    padding: 4px;
+  }
+  .duo-ally .portrait {
+    width: 3.1em;
+  }
+  .duo-actions kbd {
+    display: none;
+  }
+  body:has(.bag-window) #duo {
+    display: none;
+  }
+}
+body[data-edge='north'] header #duo {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+body[data-edge='south'] header #duo {
+  top: calc(100dvh - 2 * var(--gap));
+  transform: translateY(-100%);
+}
+@media (max-height: 560px) {
+  body[data-edge='south'] header #duo {
+    top: calc(100dvh - 127px - var(--gap));
+  }
+}
+body:has(.bag-window[data-side='loot']) #duo {
+  display: none;
+}
