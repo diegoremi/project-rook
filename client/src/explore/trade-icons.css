@@ -1,0 +1,18 @@
+.trade-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  vertical-align: middle;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.loot-art {
+  background: url('./art/loot.png') no-repeat 0 0 / 400% 400%;
+}
+.gear-art {
+  background: url('./art/equipment.webp') no-repeat 0 0 / 600% 600%;
+}
+.trades-art {
+  background: url('./art/trades.png') no-repeat 0 0 / 400% 400%;
+}

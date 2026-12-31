@@ -45,6 +45,8 @@ interface Connection {
   socket: CF.WebSocket;
   seat?: Seat;
   npcs?: RoomNpcs;
+  trades?: boolean;
+  busySites?: string;
   seen: number;
   reset: number;
   count: number;
@@ -112,6 +114,7 @@ export class HavenreachRoom {
       this.active.delete(seat);
       this.comms.disconnect(seat);
       this.room?.command(seat, { type: 'stop' });
+      if (this.room?.cancelTrade(seat)) this.tradeViews(Date.now());
       this.away.set(seat, Date.now() + GRACE);
     }
     if (c.socket.readyState === 1) {
@@ -162,12 +165,16 @@ export class HavenreachRoom {
       const former = this.active.get(reply.seat);
       if (former) this.comms.disconnect(reply.seat);
       this.active.set(reply.seat, c);
-      if (former) this.disconnect(former, 'replaced');
+      if (former) {
+        this.disconnect(former, 'replaced');
+        if (this.room.cancelTrade(reply.seat)) this.tradeViews(now);
+      }
       this.away.delete(reply.seat);
       this.send(c, {
         ...reply,
         voiceAvailable: this.comms.voiceAvailable,
         npcs: true,
+        trades: true,
         probe: true,
       });
       if (!this.interval) {
@@ -188,6 +195,19 @@ export class HavenreachRoom {
           this.send(c, { type: 'echo', id: message.id });
         }
         return;
+      case 'trade-ready':
+        if (!c.trades) {
+          c.trades = true;
+          this.tradeViews(now, seat);
+        }
+        return;
+      case 'trade': {
+        if (!c.trades) return;
+        const result = this.room.trade(seat, message.revision, message.action, now);
+        if (result.changed) this.broadcastInventory();
+        this.tradeViews(now, seat, result.notice);
+        return;
+      }
       case 'npc-ready':
         // Older clients dispatch unknown events to voice. Don't send any
         // ambient cues until this socket has acknowledged support.
@@ -225,6 +245,20 @@ export class HavenreachRoom {
     }
   }
 
+  // A job's deadline, bite and feedback are private. The other explorer
+  // only needs a new list when a shared location changes occupancy.
+  private tradeViews(now: number, actor?: Seat, notice?: string) {
+    for (const [seat, c] of this.active) {
+      if (!c.trades) continue;
+      const view = this.room!.tradeView(seat, now);
+      if (!view) continue;
+      const busy = view.busy.join(',');
+      if (seat !== actor && busy === c.busySites) continue;
+      c.busySites = busy;
+      this.send(c, { type: 'trade', view, notice: seat === actor ? notice : undefined });
+    }
+  }
+
   private broadcastInventory(except?: Seat) {
     for (const [seat, c] of this.active) {
       if (seat !== except) this.send(c, { type: 'inventory', ...this.room!.snapshot(seat) });
@@ -253,8 +287,9 @@ export class HavenreachRoom {
     }
     const elapsed = Math.max(0, Math.min(250, now - this.previous));
     this.previous = now;
-    const { frames, changed } = this.room!.tick(elapsed, now);
+    const { frames, changed, work } = this.room!.tick(elapsed, now);
     if (changed) this.broadcastInventory();
+    if (work) for (const [seat, result] of work) this.tradeViews(now, seat, result.notice);
     for (const [seat, c] of this.active) {
       const frame = frames.get(seat);
       if (!frame || c.socket.readyState !== 1) continue;

@@ -98,8 +98,12 @@ export class InventoryStore {
       if (!saved || saved === this.localSave) return false;
       const state = Loot.restore(saved);
       if (!state) return false;
+      // Loading a legacy save supplies missing defaults. Compare its canonical
+      // version to the pre-action baseline before replacing a completed trade.
+      const previous = this.localSave;
       this.localSave = saved;
-      if (state.serialize() === this.loot.serialize()) return false;
+      const canonical = state.serialize();
+      if (canonical === previous || canonical === this.loot.serialize()) return false;
       this.loot = state;
       return true;
     } catch {
@@ -120,11 +124,24 @@ export class InventoryStore {
     if (this.readLocal() && (action.type !== 'drop' || this.loot.nextBody(action.source) !== next))
       return 'conflict';
     if (!applyAction(this.loot, action)) return 'invalid';
+    return this.writeLocal();
+  }
+
+  // A timed action may finish after a different tab committed a newer save.
+  // Preserve that save and let the player start again against the new state.
+  saveTrade(): Result {
+    if (this.hosted) return 'invalid';
+    if (this.readLocal()) return 'conflict';
+    return this.writeLocal();
+  }
+
+  private writeLocal(): Result {
     try {
       const saved = this.loot.serialize();
       localStorage.setItem(KEY, saved);
       this.localSave = saved;
     } catch {
+      if (this.localSave) this.loot = new Loot(this.localSave);
       return 'temporary';
     }
     this.announce();

@@ -1,3 +1,4 @@
+import type { Skills, TradeAction, TradeView } from './trades';
 import type { CommsRequest, CommsEvent } from './comms';
 import type { Command, Frame } from './duo';
 import type { VillagerEvent, VillagerRequest } from './villagers';
@@ -5,6 +6,12 @@ import type { VillagerEvent, VillagerRequest } from './villagers';
 export interface ProbeChannel {
   send: (id: number) => boolean;
   onEcho?: (id: number) => void;
+}
+
+export interface TradeChannel {
+  send: (action: TradeAction) => boolean;
+  latest?: TradeView;
+  onEvent?: (view: TradeView, notice?: string) => void;
 }
 
 export interface NpcChannel {
@@ -34,6 +41,8 @@ export abstract class DuoClient {
   probe?: ProbeChannel;
   onReset?: () => void;
   npcs?: NpcChannel;
+  trades?: TradeChannel;
+  localMeals?(meals: Skills['meal'][]): void;
   comms?: CommsChannel;
   online?: { invitation?: string };
   private pending?: Frame;

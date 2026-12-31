@@ -128,7 +128,6 @@
 .bag-art {
   flex-shrink: 0;
   display: block;
-  background: url('./art/loot.png') no-repeat 0 0 / 400% 400%;
   image-rendering: pixelated;
   aspect-ratio: 1;
   width: 2.15em;
@@ -318,10 +317,6 @@ body[data-edge='south'] .inventory-windows {
 .bag-grid .bag-cell {
   height: auto;
 }
-.bag-art.gear-art {
-  background-image: url('./art/equipment.webp');
-  background-size: 600% 600%;
-}
 [data-rarity='common'] {
   --tone: #d8d2c1;
 }
@@ -506,10 +501,45 @@ body[data-edge='south'] .inventory-windows {
   padding-inline: 3px;
   font-size: 14px;
 }
-.item-commands [data-act='equip'] {
+.item-commands [data-act='equip'],
+.item-commands [data-act='eat'] {
   color: #251304;
   background: linear-gradient(#ffe9a9, #dba13e);
   text-shadow: none;
+}
+.bag-trades {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.18em 0.45em;
+  min-height: 34px;
+  border: 1px solid #987445;
+  border-radius: 4px;
+  background: linear-gradient(#413132, #241922);
+  color: var(--gold);
+  font-weight: bold;
+}
+.bag-trades .trade-icon {
+  font-size: 1.65em;
+}
+.bag-trades .trade-icon:first-child {
+  margin-left: auto;
+}
+.bag-trades span {
+  font-size: 1.35em;
+  line-height: 1;
+}
+@media (max-width: 440px) {
+  .inventory-windows:has([data-side='loot']) .bag-trades {
+    flex-wrap: wrap;
+    gap: 2px;
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .inventory-windows:has([data-side='loot']) .bag-trades span {
+    display: none;
+  }
 }
 .item-readout {
   position: fixed;

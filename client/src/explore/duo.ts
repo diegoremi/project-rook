@@ -1,3 +1,4 @@
+import type { Skills } from './trades';
 import { Encounter } from './encounter';
 import type { GearStats } from './equipment';
 import { cavern, lairs, practice, surface } from './havenreach';
@@ -168,6 +169,10 @@ export class DuoWorld {
     return this.seats.get(id)?.view();
   }
 
+  setMeals(id: number, meals: readonly Skills['meal'][]) {
+    this.seats.get(id)?.battle.setMeals(meals);
+  }
+
   private peer(s: Seat) {
     for (const other of this.seats.values()) if (other !== s) return other;
   }
@@ -316,7 +321,7 @@ export class DuoWorld {
     }
   }
 
-  tick(ms: number) {
+  tick(ms: number, wallNow = Date.now()) {
     const town: Seat[] = [];
     const caves: Seat[] = [];
     let changedFloor = false;
@@ -332,8 +337,8 @@ export class DuoWorld {
     }
     if (changedFloor) this.link();
     // Empty floors still advance their respawn timers.
-    this.town.battle.updateParty(ms, town);
-    this.caves.battle.updateParty(ms, caves);
+    this.town.battle.updateParty(ms, town, wallNow);
+    this.caves.battle.updateParty(ms, caves, wallNow);
     for (const s of this.seats.values()) this.drive(s);
     const updates = new Map<Seat, { player: PlayerView; events: TrainingEvent[] }>();
     for (const s of this.seats.values()) {

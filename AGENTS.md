@@ -261,6 +261,16 @@ Follow [PRD §9.3](PRD.md#93-respuesta-al-movimiento-en-havenreach), [PRD §26.1
 - Target 60 FPS (16.7 ms per frame) on the display clock. Keep simulation timing independent. Bound terrain caches and preserve depth order, dragon articulation and camera scale. For a shared world, bound visible work by the server's area of interest and local map sectors.
 - Before deploying, repeat the floor and performance checks in PLAN §§3.5 and 3.8. Report FPS, p95 frame intervals, input-to-motion delay and RTT separately. Identify hardware, viewport, browser, rendering mode and simulated latency.
 
+### 5.11 Exploration professions
+
+Follow [PRD §15.4](PRD.md#154-oficios-de-havenreach) and [PLAN §3.9](PLAN.md#39-oficios-en-la-exploración) for phase 10 local exploration and online rooms. The pilot covers Minería, Peletería, Pesca and Cocina. Keep its saves separate from .NET characters and the legacy hosted inventory service.
+
+- Keep stable site, profession and item IDs. Define timings, ranks, ingredients, rewards and food effects in `trades.ts`. Resolve transient jobs by simulation ID in `TradeSession`. Preserve permanent tools for every hero, including old saves, dropped packs and full inventories. Keep progress, hook upgrades and meal deadlines private to each character. Store each vein once per world.
+- Validate the confirmed floor, cardinal adjacency, movement, current hero, inventory revision, rank and capacity on the server. Reserve one job per actor and one actor per gathering site. Release on movement, damage, hero or floor change, socket replacement, cancellation or disconnect. Commit the entire reward, ingredient cost, charge and progression together. Keep the original state if the output only partially fits.
+- Keep the `welcome.trades` and `trade-ready` handshake. Use server time for bites, expiry and regeneration. Send occupation changes to observers and private job details to their owner. Keep jobs out of motion frames and saves. Derive respawns from deadlines without periodic writes. For a shared world, apply §5.6 to the recipients of each site change.
+- Verify `O`, the inventory button and direct map taps. Route across floors via the existing stairs and wait for the player to choose the action on arrival. Preserve map collision, pickup and drop behavior. Cover old saves, nested bags, competition, duplicate requests, interrupts, fishing with latency and food expiry. Repeat the visual and timing checks in PLAN §§3.5, 3.8 and 3.9.
+- Leave Herrería, Sastrería, Herboristería, Alquimia and Carpintería for separately approved extensions. Revisit material sources, station placement, progression and save compatibility before adding recipes or new resource sites.
+
 ---
 
 ## 6. Repository conventions

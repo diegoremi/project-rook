@@ -255,6 +255,46 @@ Aplicar [PRD §9.3](PRD.md#93-respuesta-al-movimiento-en-havenreach) y [§26.1](
 4. Repetir clics o toques en el mismo rumbo durante la marcha. Soltar la tecla justo antes y después de completar una casilla. Introducir una pausa de red de un segundo. Verificar que la vista espera la primera reserva, no retrocede en una misma dirección, se detiene en el destino aceptado y recupera la posición confirmada al reconectar.
 5. Comprobar diagonales, esquinas bloqueadas, botas, seguimiento y combate. Repetir §3.5 en escritorio y móvil con el monitor visible y oculto. Verificar que el ping permanece visible en línea en ambos casos y que las mediciones se suspenden al ocultar la pestaña. Revisar profundidad, colas y avisos de ambos dragones.
 
+### 3.9 Oficios en la exploración
+
+Aplicar [PRD §15.4](PRD.md#154-oficios-de-havenreach) en la fase 10. Los cambios se concentran en `client/src/explore`. Mantener la partida local con guardado de navegador y la prueba en línea con guardado de sala. El antiguo servicio `/api/inventory` y las cuentas .NET quedan fuera del piloto.
+
+**Tres entregas del piloto**
+
+1. **Minería y Peletería.** Entregar el pico a los cuatro héroes de cada jugador. Marcar las tres rocas de cobre y el banco de Bran. Usar el botín del desuello para fabricar el morral de explorador. Mantener el diálogo de Bran independiente del banco.
+2. **Pesca y Cocina.** Entregar la caña y habilitar dos puestos por zona, cada uno con reserva y flotador propios. Permitir cocinar en la fogata, comer desde Oficios o la mochila y compartir una ración del guiso mediante el suelo.
+3. **Herramientas y equipo.** Habilitar hierro al alcanzar Oficial de Minería. Incorporar el anzuelo de cobre y el morral del Magno. Comprobar el trayecto entre pisos en ambos sentidos desde `O` → **Ir allí**.
+
+**Sitios de referencia**
+
+Las posiciones son casillas de interacción del mapa. Cada marcador aprovecha terreno ya bloqueado. El destino del recorrido es una casilla transitable contigua. También se acepta cualquier otra casilla del mismo piso que comparta un lado con el sitio.
+
+| Piso | Recurso o estación | Casillas (x, y) |
+| --- | --- | --- |
+| Superficie | Cobre de la aldea, el sendero y el bosque | (18, 11), (14, 23), (7, 19) |
+| Superficie | Banco de Bran | (17, 15) |
+| Superficie | Muelle del oeste | (7, 26), (7, 25) |
+| Superficie | Remanso del puente | (36, 13), (36, 14) |
+| Superficie | Fogata | (43, 10) |
+| Cavernas | Hierro | (21, 24) |
+
+**Autoridad y guardado**
+
+- Centralizar sitios, recetas, rangos, tiempos y efectos en `trades.ts`. Usar `TradeSession` para resolver las acciones por ID de entidad. `TradeController` conduce la ruta y conecta los controles. `TradeField` dibuja los marcadores y `TradePanel` permite consultar las recetas, solicitar una acción y observar su progreso.
+- En línea, habilitar los mensajes `trade` tras `welcome.trades` y `trade-ready`. La sala resuelve al actor desde la conexión. Validar la revisión de inventario para iniciar, elaborar o comer. Recoger y cancelar se resuelven sobre la acción propia en curso aunque haya cambiado la revisión por actividad del compañero. La sala decide la picada y el plazo de reacción. Comunicar al otro jugador solo la ocupación de los sitios y los cambios del mundo mediante su propia vista del inventario.
+- Conservar en `Loot` las habilidades, la mejora de caña y el vencimiento de comida por héroe. Guardar las cargas y el plazo absoluto de reaparición de cada veta una vez por mundo. Restaurar guardados antiguos sin esos campos con progreso inicial y vetas completas. Resolver la reaparición al consultar el plazo, sin escrituras periódicas. Mantener las reservas y las picadas en memoria hasta completarlas o cancelarlas.
+- En la demostración local las pestañas comparten el guardado del navegador. Cada pestaña gestiona sus intentos pendientes. Comprobar si otra pestaña modificó el guardado antes de confirmar un cambio. Probar la competencia en una sala en línea con dos perfiles independientes. En el futuro mundo compartido, filtrar los cambios públicos según el área de interés de §3.4 y limitar el progreso privado al propietario.
+
+**Verificación**
+
+1. En `client` ejecutar `npm run lint`, `npm test` y `npm run build:duo`. Incluir `trades.test.ts` y `room-trades.test.ts`. Verificar que un guardado previo con mochilas llenas conserva todas sus pilas y bolsas anidadas. Probar acciones inválidas, distancias, reservas ante un tercer observador, reintentos, falta de espacio, interrupciones y restauración de la sala vacía.
+2. Abrir la exploración local y repetir el recorrido con `npm run dev:duo` y dos perfiles. Con Wrangler activo ejecutar `npm run check:duo`. Desde la plaza pulsar `O` → **Minería** → **Ir allí** en la veta de la aldea. Picar una vez y disputar la segunda carga. Comprobar una única recompensa y la reaparición a los 90 s en ambas vistas.
+3. Reunir dos unidades de cobre, derrotar y desollar al dragón del oeste, recoger el botín y fabricar el primer morral en el banco. Guardar un objeto dentro y reconectar. Obtener dos unidades más de cobre, preparar el anzuelo una sola vez, lograr 5 puntos de Minería y seguir la ruta de hierro desde la superficie. Regresar por la escalera al banco con los materiales del Magno y verificar el segundo morral.
+4. Pescar simultáneamente en puestos distintos. Comprobar una captura por lance, el fallo por tiempo y las ventanas de 2 y 3 s incluso con 200 ms de RTT simulado. Cocinar las tres recetas, soltar una ración para el compañero y comprobar el reemplazo y la caducidad del efecto al reconectar.
+5. En escritorio, móvil vertical y horizontal comprobar los marcadores, el inventario, los botones y el flotador. Repetir §§3.5 y 3.8 con la versión anterior y la candidata. Comprobar que la espera de una picada y la reaparición de una veta no producen mensajes ni escrituras por fotograma.
+
+**Trabajo futuro.** Diseñar primero las fuentes de materiales, los usos de cada resultado y su impacto en la progresión. Evaluar Herrería con forja y metales, Sastrería con fibras y tela, Herboristería junto a Alquimia para plantas y pociones, y Carpintería junto a viviendas y mobiliario. Mantener cada ampliación fuera de las tres entregas hasta aprobar su alcance.
+
 ---
 
 ## 4. Estructura inicial del repositorio
@@ -945,6 +985,7 @@ Preparar una versión jugable para pruebas externas pequeñas.
 
 - El pipeline compila y prueba.
 - Puede desplegarse desde cero.
+- Las tres entregas del piloto de [oficios](#39-oficios-en-la-exploración) superan las pruebas de §3.9 en la exploración local y en línea.
 - La exploración supera el recorrido visual de [§3.5](#35-escala-y-transiciones-entre-pisos) cuando cambian la cámara, los mapas o las escaleras.
 - Veinte jugadores activos comparten un mundo con 100 criaturas activas y cumplen el objetivo local de PRD §26.1. La prueba externa en dúo se evalúa por separado.
 - El servidor se recupera limpiamente.

@@ -12,6 +12,9 @@ export type Connection = 'connected' | 'retrying' | RoomError;
 // the private demo's HTTP endpoint, BroadcastChannel or browser save.
 class OnlineInventory extends InventoryStore {
   private version = -1;
+  get tradeRevision() {
+    return this.version;
+  }
   private changed = false;
   private notify?: () => void;
   private awaiting?: { resolve: (result: Result) => void; reject: () => void };
@@ -78,6 +81,7 @@ export class OnlineRoom extends DuoClient {
   private ready = false;
   private supportsComms = false;
   private supportsNpcs = false;
+  private supportsTrades = false;
   private sequence = 0;
   private attempts = 0;
   private lastMessage = 0;
@@ -138,6 +142,16 @@ export class OnlineRoom extends DuoClient {
       if (data.probe === true) {
         this.probe = { send: (id) => this.ready && this.write({ type: 'probe', id }) };
       }
+      this.supportsTrades = data.trades === true;
+      if (this.supportsTrades) {
+        this.trades ??= {
+          send: (action) =>
+            this.ready &&
+            this.supportsTrades &&
+            this.write({ type: 'trade', action, revision: this.store.tradeRevision }),
+        };
+        this.write({ type: 'trade-ready' });
+      }
       this.supportsNpcs = data.npcs === true;
       if (this.supportsNpcs) {
         this.npcs ??= {
@@ -159,6 +173,13 @@ export class OnlineRoom extends DuoClient {
       return;
     }
     if (!this.ready) return;
+    if (data.type === 'trade') {
+      if (this.trades && this.supportsTrades) {
+        this.trades.latest = data.view;
+        this.trades.onEvent?.(data.view, data.notice);
+      }
+      return;
+    }
     if (data.type === 'echo') return this.probe?.onEcho?.(data.id);
     if (data.type === 'npc') return this.npcs?.onEvent?.(data);
     if (data.type === 'frame') {
@@ -191,6 +212,7 @@ export class OnlineRoom extends DuoClient {
     this.ready = false;
     this.sequence = 0;
     this.probe = undefined;
+    if (this.trades) this.trades.latest = undefined;
     this.take();
     this.onReset?.();
     this.npcs?.onDisconnect?.();

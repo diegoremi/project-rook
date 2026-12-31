@@ -1,3 +1,4 @@
+import type { Skills } from './trades';
 import type { Command, Frame } from './duo';
 import { DuoClient } from './duo-client';
 import { lairs } from './havenreach';
@@ -69,6 +70,10 @@ export class LocalDuo extends DuoClient {
       this.close();
     }
     return this;
+  }
+
+  override localMeals(meals: Skills['meal'][]) {
+    this.worker?.port.postMessage({ type: 'meals', meals });
   }
 
   override send(command: Command) {

@@ -68,6 +68,37 @@ describe('Private online duo', () => {
     document.body.replaceChildren();
   });
 
+  it('negotiates trades per socket, uses confirmed bag revisions and never replays on reconnect', () => {
+    openLobby(start);
+    first().click();
+    const socket = sockets[0];
+    socket.join();
+    socket.emit({ type: 'welcome', seat: 0, trades: true, ...snapshot });
+    expect(socket.sent.at(-1)).toEqual({ type: 'trade-ready' });
+    const room = start.mock.calls[0][0];
+    const receive = vi.fn();
+    room.trades!.onEvent = receive;
+    socket.emit({ type: 'inventory', inventory: snapshot.inventory, revision: 8 });
+    const action = { type: 'start', site: 'dock' } as const;
+    expect(room.trades!.send(action)).toBe(true);
+    expect(socket.sent.at(-1)).toEqual({ type: 'trade', action, revision: 8 });
+    const view = {
+      now: 3000,
+      busy: [],
+      job: { phase: 'waiting', site: 'dock', until: 0 },
+    } as const;
+    socket.emit({ type: 'trade', view: { ...view, busy: [] } });
+    expect(receive).toHaveBeenCalledWith(view, undefined);
+    socket.close();
+    expect(room.trades!.latest).toBeUndefined();
+    expect(room.trades!.send(action)).toBe(false);
+    vi.advanceTimersByTime(500);
+    sockets[1].join();
+    sockets[1].emit({ type: 'welcome', seat: 0, ...snapshot });
+    expect(room.trades!.send(action)).toBe(false);
+    expect(sockets[1].sent).toHaveLength(1);
+  });
+
   it('sequences sent commands per connection and only probes workers advertising the extension', () => {
     openLobby(start);
     first().click();

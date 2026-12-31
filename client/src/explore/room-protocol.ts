@@ -1,3 +1,4 @@
+import type { TradeAction, TradeView } from './trades';
 import type { Command, Frame } from './duo';
 import type { CommsEvent, CommsRequest } from './comms';
 import type { Action } from './inventory-actions';
@@ -14,6 +15,8 @@ export type Join = {
 export type ClientMessage =
   | Join
   | CommsRequest
+  | { type: 'trade-ready' }
+  | { type: 'trade'; revision: number; action: TradeAction }
   | { type: 'npc-ready' }
   | VillagerRequest
   | { type: 'command'; command: Command; seq?: number }
@@ -26,12 +29,14 @@ export type RoomError = 'full' | 'invalid' | 'expired' | 'replaced' | 'unavailab
 export type ServerMessage =
   | CommsEvent
   | VillagerEvent
+  | { type: 'trade'; view: TradeView; notice?: string }
   | ({
       type: 'welcome';
       seat: Seat;
       invite?: string;
       voiceAvailable?: boolean;
       npcs?: boolean;
+      trades?: boolean;
       probe?: boolean;
     } & Snapshot)
   | { type: 'frame'; frame: Frame }

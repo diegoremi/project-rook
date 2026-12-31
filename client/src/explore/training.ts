@@ -2,6 +2,7 @@ import { computeDamage } from '../game/combat/CombatSystem';
 import { isAttack, resolveHit, type Attack, type Affinities, type Affinity } from './affinities';
 import { Dragons, dragonStats, type DragonEvent } from './dragons';
 import type { GearStats } from './equipment';
+import { foodBonus, type Skills } from './trades';
 import { distance, hasSight, type Tile, type Walkable } from './motion';
 
 export type { DragonEvent } from './dragons';
@@ -128,7 +129,7 @@ export interface Target {
 function adventurer(hp: number, mp: number) {
   const hero: Hero = { hp, maxHp: hp, mp, maxMp: mp, shield: null, shieldMs: 0, absorb: 0 };
   const gear: GearStats = { attack: 0, defense: 0, speed: 0 };
-  return { hero, gear, readyAt: [] as number[], recoverAt: 0 };
+  return { hero, gear, meal: undefined as Skills['meal'], readyAt: [] as number[], recoverAt: 0 };
 }
 
 function createParty() {
@@ -462,12 +463,20 @@ export class Training {
     return null;
   }
 
+  // Only the inventory owner can change meals. Keep the effect with its
+  // party member across vocation changes and floor transitions.
+  setMeals(meals: readonly Skills['meal'][]) {
+    this.party.members.forEach((member, index) => {
+      member.meal = meals[index];
+    });
+  }
+
   public update(deltaMs: number, from: Tile, reserved: Tile | null = null): void {
     this.updateParty(deltaMs, [{ id: 0, battle: this, tile: from, reserved }]);
   }
 
   /** Advance a floor once, resolving attacks from both players on one timeline. */
-  public updateParty(deltaMs: number, players: readonly Participant[]) {
+  public updateParty(deltaMs: number, players: readonly Participant[], wallNow = Date.now()) {
     const end = this.now + deltaMs;
     if (!(deltaMs > 0) || !Number.isFinite(end)) return;
     const solo = players.length === 1 && players[0].battle === this;
@@ -485,9 +494,9 @@ export class Training {
       let next = Math.min(end, ...this.respawns, this.dragons?.next(this.now) ?? Infinity);
       for (const { battle } of players)
         next = Math.min(next, battle.impacts[0]?.at ?? Infinity, battle.replyAt);
-      this.advance(next);
+      this.advance(next, wallNow);
       for (const { battle, tile, id } of players) {
-        if (!solo) battle.advanceHero(next);
+        if (!solo) battle.advanceHero(next, wallNow);
         while (battle.impacts.length && battle.impacts[0].at <= next)
           battle.hit(battle.impacts.shift()!, id);
         if (battle.replyAt <= next) battle.counter(tile);
@@ -497,7 +506,7 @@ export class Training {
     }
   }
 
-  private advanceHero(until: number): void {
+  private advanceHero(until: number, wallNow: number): void {
     const elapsed = until - this.now;
     const before = this.party.now;
     this.party.now += elapsed;
@@ -505,10 +514,14 @@ export class Training {
     const seconds = (start: number) =>
       Math.max(0, Math.floor((this.party.now - start) / 1000)) -
       Math.max(0, Math.floor((before - start) / 1000));
-    const mana = 4 * seconds(0);
-    for (const { hero, recoverAt } of this.party.members) {
-      if (hero.mp < hero.maxMp) hero.mp = Math.min(hero.maxMp, hero.mp + mana);
-      if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + 6 * seconds(recoverAt));
+    const manaTicks = seconds(0);
+    for (const member of this.party.members) {
+      const { hero, recoverAt } = member;
+      const bonus = member.meal ? foodBonus(member, wallNow) : undefined;
+      if (hero.mp < hero.maxMp)
+        hero.mp = Math.min(hero.maxMp, hero.mp + (4 + (bonus?.mp ?? 0)) * manaTicks);
+      if (hero.hp < hero.maxHp)
+        hero.hp = Math.min(hero.maxHp, hero.hp + (6 + (bonus?.hp ?? 0)) * seconds(recoverAt));
       if (hero.shield) {
         hero.shieldMs -= elapsed;
         if (hero.shieldMs <= 0) clearShield(hero);
@@ -518,9 +531,9 @@ export class Training {
     this.now = until;
   }
 
-  private advance(until: number) {
+  private advance(until: number, wallNow: number) {
     this.tickWards(until - this.now);
-    this.advanceHero(until);
+    this.advanceHero(until, wallNow);
     this.targets.forEach((dummy, target) => {
       if (dummy.hp || this.dragons) return;
       dummy.respawnMs = Math.max(0, this.respawns[target] - until);

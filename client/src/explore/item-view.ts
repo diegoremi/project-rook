@@ -1,13 +1,9 @@
 import { gear, heroes, rarities, slots, slotNames, type Slot, type GearStats } from './equipment';
 import { goods, type Item, type Pack, type Stack } from './loot';
+import { icon } from './trade-icons';
+import { isFood, recipes } from './trades';
 
-export function icon(item: Item) {
-  const frame = goods[item].frame,
-    side = gear(item) ? 6 : 4;
-  const column = ((frame % side) * 100) / (side - 1);
-  const row = (Math.floor(frame / side) * 100) / (side - 1);
-  return `<i aria-hidden="true" class="bag-art ${side === 6 ? 'gear-art' : ''}" style="background-position:${column}% ${row}%"></i>`;
-}
+export { icon };
 export function command(action: string, label: string, path: string) {
   return `<button type="button" class="bag-command" data-act="${action}" title="${label}" aria-label="${label}">
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="${path}"/></svg></button>`;
@@ -61,9 +57,11 @@ export function details(item: Stack, hero: number) {
       : item.count > 1
         ? 'Cantidad · ' + item.count
         : '';
+  const effect = isFood(id) && recipes.find((recipe) => recipe.id === id)?.description;
   return `<div class="item-details" data-rarity="${def.rarity}">${icon(id)}<div><strong>${def.name}</strong>
   <small>${rarities[def.rarity]}${spec ? ' · ' + slotNames[spec.slot] : ''}</small>
   ${content ? '<span>' + content + '</span>' : ''}
+  ${effect ? '<span>' + effect + '</span>' : ''}
   ${spec ? '<span class="' + (fits ? '' : 'restricted') + '">' + classes(id) + '</span>' : ''}</div></div>`;
 }
 

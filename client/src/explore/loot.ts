@@ -3,8 +3,9 @@ import { GROUND_SLOTS, groundKey, validGround, type GroundRef, type Pile } from 
 import { dropsFor, equipment, gear, slots, type GearStats } from './equipment';
 import { distance, routeTo, type Tile } from './motion';
 import { villagers } from './villagers';
+import { newSkills, validSkills, validVeins, type Skills, type Veins } from './trades';
 
-// Frames in the 4 × 4 item atlas. A container owns its contents, even when moved.
+// Frames 0–15 in the original loot atlas, 16–23 for trades. A container owns its contents, even when moved.
 export const goods = {
   ...equipment,
   pack: { rarity: 'common' as const, name: 'Mochila', frame: 0, max: 1, size: 60 },
@@ -21,6 +22,14 @@ export const goods = {
   heart: { rarity: 'legendary' as const, name: 'Corazón de dragón', frame: 11, max: 99 },
   pouch: { rarity: 'common' as const, name: 'Bolsa', frame: 12, max: 1, size: 8 },
   sapphire: { rarity: 'veryRare' as const, name: 'Zafiro', frame: 15, max: 99 },
+  copper: { rarity: 'common' as const, name: 'Cobre', frame: 16, max: 99 },
+  iron: { rarity: 'rare' as const, name: 'Hierro', frame: 17, max: 99 },
+  trout: { rarity: 'common' as const, name: 'Trucha', frame: 18, max: 99 },
+  roast: { rarity: 'common' as const, name: 'Trucha asada', frame: 19, max: 99 },
+  smoked: { rarity: 'common' as const, name: 'Jamón ahumado', frame: 20, max: 99 },
+  stew: { rarity: 'rare' as const, name: 'Guiso de expedición', frame: 21, max: 99 },
+  satchel: { rarity: 'rare' as const, name: 'Morral de explorador', frame: 22, max: 1, size: 12 },
+  greatBag: { rarity: 'epic' as const, name: 'Morral del Magno', frame: 23, max: 1, size: 16 },
 };
 
 export type Item = keyof typeof goods;
@@ -38,11 +47,13 @@ interface Corpse extends Contents {
   tile: Tile;
 }
 interface Loadout {
+  skills?: Skills[];
   equipped: Pack[];
   stash: Pack;
   packs: Pack[];
 }
 interface Save extends Loadout {
+  veins?: Veins;
   bodies: Record<number, Corpse>;
   ground: Record<string, Pile>;
   next: number[];
@@ -53,7 +64,7 @@ function empty(size: number): Pack {
   return Array(size).fill(null);
 }
 
-function stack(id: Item, count = 1): Stack {
+export function stack(id: Item, count = 1): Stack {
   const spec = goods[id];
   return 'size' in spec ? { id, count, inside: empty(spec.size) } : { id, count };
 }
@@ -180,10 +191,11 @@ function pending(body: Corpse) {
   return body.skin > 0 || body.carve > 0 || body.items.some(Boolean);
 }
 
-function validLoadout({ packs, equipped, stash }: Loadout) {
+function validLoadout({ packs, equipped, stash, skills }: Loadout) {
   return (
     Array.isArray(packs) &&
     packs.length === 4 &&
+    (skills === undefined || validSkills(skills, packs.length)) &&
     packs.every((p) => validPack(p, goods.pack.size) || validPack(p, 0)) &&
     Array.isArray(equipped) &&
     equipped.length === 4 &&
@@ -235,6 +247,7 @@ function read(saved: string | null, guest?: Loadout): Save | undefined {
     const state: Save = JSON.parse(saved);
     const owners = guest ? [state, guest] : [state];
     if (!owners.every(validLoadout)) return;
+    if (state.veins !== undefined && !validVeins(state.veins)) return;
     const { bodies, next, companionDrops = 0 } = state;
     if (
       !Array.isArray(next) ||
@@ -304,6 +317,8 @@ function read(saved: string | null, guest?: Loadout): Save | undefined {
 }
 
 export class Loot {
+  readonly skills: Skills[];
+  readonly veins: Veins;
   readonly equipped: Pack[];
   readonly stash: Pack;
   readonly packs: Pack[];
@@ -316,6 +331,9 @@ export class Loot {
     this.equipped = state?.equipped ?? emptyGear();
     this.stash = state?.stash ?? empty(60);
     this.packs = state?.packs ?? Array.from({ length: 4 }, starter);
+    // Permanent tools live outside the pack. A legacy hero needs no free slot.
+    this.skills = state?.skills ?? this.packs.map(newSkills);
+    this.veins = state?.veins ?? {};
     this.bodies = state?.bodies ?? {};
     this.ground = state?.ground ?? {};
     this.next = state?.next ?? [0, 1];
@@ -328,10 +346,10 @@ export class Loot {
     return new Loot(null, state);
   }
 
-  /** Only the floor, corpses and next kill IDs belong to the world. */
-  forPlayer({ packs, stash, equipped }: Loadout) {
-    const { ground, bodies, next } = this;
-    return new Loot(null, { packs, stash, equipped, ground, bodies, next });
+  /** Share world resources while preserving the visitor’s own loadout and skills. */
+  forPlayer({ packs, stash, equipped, skills }: Loadout) {
+    const { ground, bodies, next, veins } = this;
+    return new Loot(null, { packs, stash, equipped, skills, ground, bodies, next, veins });
   }
 
   stats(hero: number): GearStats {
@@ -362,6 +380,8 @@ export class Loot {
     );
     return JSON.stringify({
       packs: this.packs,
+      skills: this.skills,
+      veins: this.veins,
       equipped: this.equipped,
       stash: this.stash,
       bodies,

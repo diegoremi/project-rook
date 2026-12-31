@@ -496,6 +496,38 @@ El personaje no podrá recoger objetos cuando exceda su capacidad máxima.
 
 La capacidad podrá simplificarse durante las primeras fases, pero deberá existir antes de completar el MVP.
 
+### 15.4 Oficios de Havenreach
+
+La exploración de la fase 10 incluye un piloto de **Minería, Peletería, Pesca y Cocina** en la partida local y en las salas en línea. Cada héroe puede aprender los cuatro oficios. El progreso individual se conserva al cambiar de héroe, salir y volver. Este piloto tiene su propio inventario de exploración y sigue separado de las cuentas y personajes del servidor .NET.
+
+Se abre **Oficios** con `O`, desde el inventario (`B`) o al tocar un marcador del mundo. **Ir allí** lleva al héroe a una casilla contigua, pasando por la escalera si el destino está en el otro piso. El jugador confirma la acción al llegar. Puede interrumpir la ruta y mantiene el riesgo normal de encontrarse con dragones.
+
+Cada uno de los cuatro héroes recibe un pico básico y una caña de uso automático, visibles en el inventario. Ambos son permanentes, dejan el arma equipada y funcionan en partidas anteriores sin mover objetos ni ocupar lugares en la mochila. El anzuelo mejora la caña de ese héroe. Los ingredientes pueden estar en la mochila que lleva puesta o en sus bolsas interiores. El resultado se deposita en la mochila principal. Si no cabe por completo se conservan los materiales, las cargas y el progreso anterior.
+
+**Recolección y progreso**
+
+- Cada extracción, captura o elaboración completada suma un punto en el oficio correspondiente. El rango inicial es Aprendiz. A los 5 puntos se alcanza Oficial y a los 15, Maestro. El hierro requiere Oficial de Minería. Los demás ascensos otorgan un título durante el piloto.
+- Hay tres vetas de cobre en la superficie y una de hierro en las cavernas. Cada veta tiene dos cargas compartidas. Una extracción dura 2,5 s, reserva la veta para una persona y entrega una unidad. Tras la segunda extracción vuelve a llenarse en 90 s. El terreno conserva sus colisiones.
+- El muelle del oeste y el remanso del puente ofrecen dos puestos de pesca cada uno. Cada pescador tiene su flotador. Tras lanzar hay que esperar de 2 a 5 s hasta que pique una trucha y pulsar **Recoger** en los siguientes 2 s. El anzuelo de cobre amplía ese plazo a 3 s. Fallar el intento permite volver a lanzar.
+- Tanto al minar como al pescar, moverse, recibir daño, cambiar de héroe o piso, cancelar o desconectarse libera el puesto y anula el intento pendiente. El inventario y los puntos confirmados se mantienen.
+
+**Recetas del piloto**
+
+| Oficio y lugar | Resultado | Materiales | Utilidad |
+| --- | --- | --- | --- |
+| Peletería en el banco de Bran | Morral de explorador | 2 unidades de cobre, 1 cuero y 3 escamas de dragón | Bolsa de 12 espacios |
+| Minería en el banco de Bran | Anzuelo de cobre | 2 unidades de cobre | Mejora permanente de la caña, una por héroe |
+| Peletería en el banco de Bran | Morral del Magno | 2 unidades de hierro, 2 cueros y 5 escamas de dragón magno | Bolsa de 16 espacios |
+| Cocina en la fogata | Trucha asada | 1 trucha | +2 de vida por segundo al regenerar |
+| Cocina en la fogata | Jamón ahumado | 1 jamón de dragón | +1 de maná por segundo al regenerar |
+| Cocina en la fogata | Guiso de expedición | 1 trucha y 1 jamón de dragón | Dos raciones con ambos efectos |
+
+El desuello de un solo dragón común aporta el cuero y las escamas del primer morral. El del Magno aporta los del segundo. Cortar carne permite conseguir el jamón. Los morrales son contenedores transportables dentro de la mochila de 60 espacios.
+
+**Comer** consume una ración y activa su efecto durante 5 minutos reales. Comer otra reemplaza el efecto anterior. La vida conserva los 3 s de espera tras recibir daño y la regeneración respeta los máximos del personaje. Se puede compartir una ración soltándola en el suelo. El plazo continúa al salir de la sala.
+
+**Oficios futuros.** Herrería podrá transformar metales en armas y armaduras cuando haya una forja. Sastrería necesitará fuentes de fibras y tela. Herboristería ofrecerá plantas para preparar pociones mediante Alquimia. Carpintería podrá usar madera para muebles cuando se diseñen las viviendas. Estas ampliaciones quedan pendientes de aprobación.
+
 ---
 
 ## 16. Botín
@@ -840,7 +872,7 @@ PostgreSQL podrá ejecutarse con Docker Compose.
 - Runas.
 - Mounts.
 - Pets.
-- Crafting.
+- Fabricación generalizada y economía de oficios. El [piloto de seis recetas de exploración](#154-oficios-de-havenreach) se limita a la prueba de la fase 10.
 - Procedural generation.
 - Mobile support.
 - Native desktop client.

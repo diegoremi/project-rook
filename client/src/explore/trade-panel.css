@@ -1,0 +1,373 @@
+#trade-panel,
+#trade-job {
+  position: fixed;
+  color: var(--paper);
+  filter: drop-shadow(0 5px 9px #100906ba);
+  font:
+    14px/1.34 system-ui,
+    sans-serif;
+}
+#trade-panel {
+  width: min(510px, 100vw - 2 * var(--gap));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#trade-panel::backdrop {
+  background: #0c070f59;
+}
+#trade-panel .plaque {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2 * var(--gap));
+  padding: 16px;
+  background: linear-gradient(#372725, #1f1b25 30%, #12131c 65%);
+}
+.trade-heading,
+.trade-rank,
+.trade-workbench,
+.trade-meal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.trade-heading {
+  margin: 0 0 10px;
+}
+#trade-title {
+  color: var(--gold);
+  text-shadow: 0 2px 1px #080501;
+  font:
+    bold 25px/1 Georgia,
+    serif;
+  margin: 0;
+}
+#trade-hero {
+  font-weight: 600;
+  color: #e5cba9;
+  margin-right: auto;
+}
+#trade-panel button,
+#trade-job button {
+  min-height: 40px;
+  padding: 5px 11px;
+  border: 1px solid #93673e;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 1px #fff1b61a,
+    0 2px 2px #08040c99;
+  background: linear-gradient(#42302c, #221a20);
+  color: var(--gold);
+  font:
+    bold 16px/1.1 Georgia,
+    serif;
+}
+#trade-panel #trade-close,
+#trade-job #trade-cancel {
+  font:
+    23px/1 system-ui,
+    sans-serif;
+  width: 37px;
+  min-height: 36px;
+  padding: 0;
+}
+.trade-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+#trade-panel .trade-tabs button {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  padding-inline: 1px;
+  font-size: 15px;
+}
+.trade-tabs .trade-icon {
+  font-size: 30px;
+}
+#trade-panel .trade-tabs button[aria-pressed='true'] {
+  border-color: #f4c376;
+  color: #ffedae;
+  background: linear-gradient(#68412c, #3d2421);
+  box-shadow: inset 0 -3px #d39541;
+}
+#trade-panel button:is([data-start], [data-eat]),
+#trade-panel [data-craft]:enabled,
+#trade-job button#trade-reel:enabled {
+  border-color: #8bc9a6;
+  color: #c0ffcf;
+  background: linear-gradient(#255946, #15342c);
+}
+:is(#trade-panel, #trade-job) button:is(:hover, :focus-visible):enabled {
+  filter: brightness(1.25);
+  outline-offset: -3px;
+}
+:is(#trade-panel, #trade-job) button:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+#trade-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #ac7947 #18151c;
+  scrollbar-width: thin;
+}
+#trade-body p {
+  color: #e1d0ba;
+  margin: 10px 2px 5px;
+}
+.trade-rank {
+  margin-top: 12px;
+  color: #f4d29d;
+  font-size: 13px;
+}
+.trade-rank progress {
+  flex: 1;
+  width: 0;
+  height: 10px;
+  accent-color: #8be0be;
+}
+.trade-rank progress::-webkit-progress-bar {
+  background: #0a0d12;
+  border: 1px solid #514741;
+  border-radius: 3px;
+}
+.trade-rank progress::-webkit-progress-value {
+  background: linear-gradient(#8fe0bc, #399b80);
+}
+.trade-workbench {
+  margin: 10px 0 5px;
+  justify-content: space-between;
+  color: #e3d4ba;
+}
+.trade-workbench strong {
+  color: var(--gold);
+}
+.trade-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 7px;
+  border-bottom: 1px solid #534135;
+}
+.trade-row.nearby {
+  background: #26403478;
+}
+.trade-row > .trade-icon {
+  font-size: 36px;
+}
+.trade-row strong {
+  display: block;
+  color: var(--paper);
+  font:
+    bold 17px/1.1 Georgia,
+    serif;
+}
+.trade-row span {
+  display: block;
+  color: #d9cdbf;
+  margin-top: 3px;
+  font-size: 13px;
+}
+.trade-row small {
+  max-width: 8ch;
+  text-align: center;
+  color: #ffda93;
+  font-weight: 600;
+}
+.trade-row time {
+  display: block;
+}
+.trade-requires {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.trade-requires span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.trade-requires .trade-icon {
+  font-size: 22px;
+}
+.trade-requires .met {
+  color: #95e7c4;
+}
+.trade-requires .missing {
+  color: #ffb198;
+}
+.trade-actions {
+  display: grid;
+  gap: 5px;
+}
+#trade-body .trade-meal,
+#trade-result {
+  color: #9de4cd;
+  font-weight: 600;
+}
+.trade-meal .trade-icon {
+  font-size: 24px;
+}
+#trade-result:not(:empty) {
+  padding-top: 8px;
+}
+#trade-job:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+  top: max(75px, 17dvh);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px;
+  white-space: nowrap;
+}
+#trade-panel #trade-job {
+  position: static;
+  transform: none;
+  justify-content: center;
+  margin-top: 5px;
+}
+#trade-job .trade-icon {
+  font-size: 30px;
+}
+#trade-job[data-phase='bite'] strong {
+  color: #ffe884;
+}
+.trade-gauge {
+  margin-top: 5px;
+  background: #080707;
+  border: 1px solid #75553e;
+  height: 8px;
+  min-width: 88px;
+}
+.trade-gauge i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#ffd88c, #d68934);
+  transform-origin: left;
+}
+#trade-job[data-phase='waiting'] .trade-gauge i {
+  background: #93c8d5;
+}
+#trade-job #trade-repeat {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 450px), (max-height: 530px) {
+  #trade-panel .plaque {
+    padding: 13px;
+  }
+  .trade-heading {
+    margin-bottom: 6px;
+  }
+  #trade-title {
+    font-size: 21px;
+  }
+  #trade-panel .trade-tabs button {
+    font-size: 14px;
+  }
+  .trade-tabs .trade-icon {
+    font-size: 25px;
+  }
+  #trade-body p,
+  .trade-workbench {
+    font-size: 13px;
+  }
+  .trade-row {
+    gap: 6px;
+    padding: 9px 1px;
+  }
+  .trade-row > .trade-icon {
+    font-size: 28px;
+  }
+  .trade-row strong {
+    font-size: 16px;
+  }
+  .trade-row span {
+    font-size: 12px;
+  }
+  #trade-panel button,
+  #trade-job button {
+    padding-inline: 7px;
+    font-size: 15px;
+  }
+  .trade-rank {
+    margin-top: 7px;
+  }
+}
+@media (max-width: 355px) {
+  #trade-panel .trade-tabs button {
+    font-size: 12px;
+  }
+  #trade-job .trade-icon {
+    display: none;
+  }
+}
+@media (max-height: 530px) and (min-width: 450px) {
+  #trade-panel {
+    width: min(590px, 100vw - 2 * var(--gap));
+  }
+  #trade-panel .trade-tabs button {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+    padding-block: 3px;
+  }
+  #trade-job:not([hidden]) {
+    top: 63px;
+  }
+}
+/* Near the southern docks, the combat tray moves to the top. Leave the
+   middle of the map available for the float and the player's feet. */
+@media (min-width: 700px) and (min-height: 561px) {
+  body[data-edge='south'] > #trade-job:not([hidden]) {
+    top: var(--gap);
+  }
+}
+@media (max-width: 699px) and (min-height: 561px) {
+  body > #trade-job:not([hidden]) {
+    top: max(188px, 25dvh);
+  }
+  body[data-edge='south'] > #trade-job:not([hidden]) {
+    top: max(354px, 46dvh);
+  }
+}
+@media (max-height: 560px) {
+  body[data-edge='south'] > #trade-job:not([hidden]) {
+    top: auto;
+    bottom: var(--gap);
+  }
+}
+/* In short windows the party pane needs 192px on the left and the
+   chat controls about 92px on the right. Center the action in the gap. */
+@media (min-width: 560px) and (max-width: 699px) and (max-height: 560px) {
+  body > #trade-job:not([hidden]) {
+    left: calc(50% + 48px);
+  }
+  body > #trade-job > .trade-icon {
+    display: none;
+  }
+}
+/* At the west pier the camera hits its horizontal limit. Keep the line and
+   the float clear of the two-row combat tray while a cast is in progress. */
+@media (min-width: 560px) and (max-width: 690px) and (max-height: 365px) {
+  body:not([data-edge='south']):has(
+      > #trade-job:is([data-phase='waiting'], [data-phase='bite']):not([hidden])
+    )
+    #dock {
+    left: auto;
+    right: var(--gap);
+    transform: scale(0.9);
+    transform-origin: right bottom;
+  }
+}

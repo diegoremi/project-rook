@@ -1,3 +1,4 @@
+import { TradeSession, type TradeResult } from './trade-session';
 import { DuoWorld, type Command, type Frame } from './duo';
 import type { GearStats } from './equipment';
 import { ALLY } from './training';
@@ -57,6 +58,7 @@ function command(raw: unknown, stats: (index: number) => GearStats): Command | u
 // Session ownership survives an empty room. Simulation IDs are transient and
 // never accepted in client input. Keep the last confirmed save across restarts.
 export class RoomSession {
+  private readonly trades = new TradeSession();
   private readonly world: DuoWorld;
   private readonly ids = new Map<Seat, number>();
   private readonly loot: RoomLoot;
@@ -113,6 +115,7 @@ export class RoomSession {
       const index = this.save.selected[seat];
       this.world.command(id, { type: 'select', index, gear: this.loot.stats(seat, index) });
     } else this.world.command(id, { type: 'stop' });
+    this.syncMeals(seat, id);
     return {
       type: 'welcome',
       seat,
@@ -123,7 +126,10 @@ export class RoomSession {
 
   leave(seat: Seat) {
     const id = this.ids.get(seat);
-    if (id !== undefined) this.world.leave(id);
+    if (id !== undefined) {
+      this.trades.cancel(id);
+      this.world.leave(id);
+    }
     this.ids.delete(seat);
   }
 
@@ -161,12 +167,56 @@ export class RoomSession {
     return result;
   }
 
+  private syncMeals(seat: Seat, id: number) {
+    this.world.setMeals(
+      id,
+      this.loot.forTrade(seat).skills.map((skill) => skill.meal),
+    );
+  }
+
+  cancelTrade(seat: Seat) {
+    const id = this.ids.get(seat);
+    return id !== undefined && this.trades.cancel(id);
+  }
+
+  tradeView(seat: Seat, now: number) {
+    const id = this.ids.get(seat);
+    if (id !== undefined) return this.trades.view(id, now);
+  }
+
+  trade(seat: Seat, revision: number, action: unknown, now: number): TradeResult {
+    const actor = this.player(seat);
+    if (!actor || !this.save || !action || typeof action !== 'object')
+      return { changed: false, refresh: false, notice: 'Acción no disponible.' };
+    // A retry after a commit cannot spend a second charge or ingredient.
+    // Allow reeling or canceling while the other player changes inventory.
+    const type = 'type' in action ? action.type : undefined;
+    if (
+      (type === 'craft' || type === 'eat' || type === 'start') &&
+      revision !== this.loot.currentRevision
+    )
+      return {
+        changed: false,
+        refresh: false,
+        notice: 'Cambió el inventario. Vuelve a intentarlo.',
+      };
+    const result = this.trades.act(this.loot.forTrade(seat), actor, action, now);
+    if (result.changed) {
+      this.loot.tradeChanged();
+      this.save.loot = this.loot.serialize();
+      this.persist(this.save);
+      if (type === 'eat') this.syncMeals(seat, actor.id);
+    }
+    return result;
+  }
+
   snapshot(seat: Seat) {
     return this.loot.snapshot(seat);
   }
 
   tick(elapsed: number, now: number) {
-    const updates = this.world.tick(elapsed);
+    const updates = this.world.tick(elapsed, now);
+    let work: Map<Seat, TradeResult> | undefined;
     const frames = new Map<Seat, Frame>();
     let changed = false;
     for (const [seat, id] of this.ids) {
@@ -176,6 +226,18 @@ export class RoomSession {
         this.save!.respawns[source] = now + remaining;
         changed = true;
       }
+      if (this.trades.hasJob(id)) {
+        const damaged =
+          frame.events.some((e) => e.type === 'counter' && e.damage > 0) ||
+          frame.dragons.some((e) => e.type === 'damage' && e.victim === id && e.damage > 0);
+        const result = this.trades.tick(this.loot.forTrade(seat), frame.me, now, damaged);
+        if (result.changed) {
+          this.loot.tradeChanged();
+          changed = true;
+        }
+        if (result.refresh || result.notice || result.changed)
+          (work ??= new Map()).set(seat, result);
+      }
       // Never let a client generate a second copy of this kill.
       frame.drops.length = 0;
       frames.set(seat, frame);
@@ -184,6 +246,6 @@ export class RoomSession {
       this.save.loot = this.loot.serialize();
       this.persist(this.save);
     }
-    return { frames, changed };
+    return { frames, changed, work };
   }
 }

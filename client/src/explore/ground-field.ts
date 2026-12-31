@@ -2,7 +2,9 @@ import type Phaser from 'phaser';
 import { tileToPixelX, tileToPixelY } from '../game/movement/TileMath';
 import equipmentUrl from './art/equipment.webp';
 import lootUrl from './art/loot.png';
-import { gear, type Rarity } from './equipment';
+import tradesUrl from './art/trades.png';
+import { itemSprite } from './trade-icons';
+import type { Rarity } from './equipment';
 import type { Pile } from './ground';
 import { cavern, surface } from './havenreach';
 import { goods, type Stack } from './loot';
@@ -21,6 +23,7 @@ const tone: Record<Rarity, number> = {
 export function preloadGround(scene: Phaser.Scene): void {
   scene.load.spritesheet('ground-gear', equipmentUrl, { frameWidth: 80, frameHeight: 80 });
   scene.load.spritesheet('ground-loot', lootUrl, { frameWidth: 64, frameHeight: 64 });
+  scene.load.spritesheet('ground-trades', tradesUrl, { frameWidth: 48, frameHeight: 48 });
 }
 
 type Figure = { signature: string; group: Phaser.GameObjects.Container };
@@ -100,12 +103,8 @@ export class GroundField {
       const layer = visible.length - 1 - i;
       const offset = layer === 1 ? -5 : layer === 2 ? 5 : 0;
       const side = layer ? 22 : 29;
-      const image = add.image(
-        offset,
-        layer ? 4 : 0,
-        gear(id) ? 'ground-gear' : 'ground-loot',
-        goods[id].frame,
-      );
+      const { atlas, frame } = itemSprite(id);
+      const image = add.image(offset, layer ? 4 : 0, 'ground-' + atlas, frame);
       group.add(image.setDisplaySize(side, side).setAngle(offset * 6));
     });
     if (rarity !== 'common') {

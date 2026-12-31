@@ -1,4 +1,5 @@
 import { remainingRespawn, saveRespawn } from './local-respawns';
+import { TradeController } from './trade-controller';
 import { Remains } from './remains';
 import { GroundField, preloadGround } from './ground-field';
 import { GroundInput, withinReach } from './ground-input';
@@ -84,6 +85,7 @@ export class Exploration extends Phaser.Scene {
   private monitor!: PerformanceMonitor;
   private readonly walkView = new WalkView();
   private comms?: Communications;
+  private trades?: TradeController;
   private villagers!: VillagerField;
   private panel!: DuoPanel;
   private companion!: Companion;
@@ -124,6 +126,7 @@ export class Exploration extends Phaser.Scene {
         'villagers',
         'ground-gear',
         'ground-loot',
+        'ground-trades',
         'pointer',
         'wyrms',
         'dragon-parts',
@@ -134,13 +137,34 @@ export class Exploration extends Phaser.Scene {
       loading.textContent = 'No se pudo cargar el mapa. Recarga la página para reintentar.';
       return;
     }
+    if (this.duo.trades || (!this.duo.online && !this.store.hosted)) {
+      this.trades = new TradeController(
+        this.expedition,
+        this.store,
+        this.duo,
+        () => {
+          this.hud.stop();
+          this.bags.close();
+        },
+        (message) => this.bar.notify(message),
+        () => this.bags.sync(),
+        this.reduced,
+      );
+    }
     this.bags = new Bags(
       (message) => this.bar.notify(message),
       this.store,
       () => {
         this.syncGear();
         this.ground.sync(this.store.loot.ground);
+        this.trades?.refresh();
       },
+      this.trades
+        ? {
+            open: () => this.trades?.field.open(),
+            eat: (food) => this.trades?.send({ type: 'eat', food }),
+          }
+        : undefined,
     );
     if (!this.duo.online) {
       lairs.forEach((_, i) => this.expedition.restoreRespawn(i, remainingRespawn(i)));
@@ -164,7 +188,10 @@ export class Exploration extends Phaser.Scene {
     );
     if (this.duo.comms) this.comms = new Communications(this.duo.comms, () => this.hud.stop());
     this.monitor = new PerformanceMonitor(this.duo);
-    this.duo.onReset = () => this.walkView.disconnected();
+    this.duo.onReset = () => {
+      this.walkView.disconnected();
+      this.trades?.reset();
+    };
     this.hud = new Hud(this.motion, {
       monitor: () => this.monitor.toggle(),
       follow,
@@ -172,6 +199,7 @@ export class Exploration extends Phaser.Scene {
       steer: this.duo.active
         ? (x, y) => {
             if (x || y) {
+              this.trades?.cancelRoute();
               this.villagers.cancel();
               this.pendingGround = undefined;
               this.expedition.cancel();
@@ -191,6 +219,7 @@ export class Exploration extends Phaser.Scene {
         this.bar.update(0, this.encounter.target, this.encounter.supportTarget);
       },
       cancel: () => {
+        this.trades?.cancelRoute();
         this.villagers.cancel();
         this.duo.send({ type: 'stop' });
         this.pendingGround = undefined;
@@ -203,6 +232,7 @@ export class Exploration extends Phaser.Scene {
       talk: () => this.villagers.visit(),
       stairs: () => this.goStairs(),
       backpack: () => this.bags.toggle(),
+      trades: () => this.trades?.field.open(),
       dragon: (i) => this.dragon(i),
     });
     this.mountFloor();
@@ -229,6 +259,7 @@ export class Exploration extends Phaser.Scene {
       this.input.off('pointerdown', this.walkTo, this);
       this.comms?.dispose();
       this.hud.dispose();
+      this.trades?.dispose();
       this.villagers.dispose();
       this.panel.dispose();
       this.duo.close();
@@ -260,6 +291,8 @@ export class Exploration extends Phaser.Scene {
     );
     this.ground.sync(this.store.loot.ground);
     if (!this.expedition.below) this.villagers.mount(this);
+    this.trades?.field.mount(this, this.expedition.below);
+    this.trades?.refresh();
     this.stair = new Stairway(this, this.world.stair, TILE, this.expedition.below);
     this.remains = this.expedition.below ? new Remains(this, this.height + 4) : undefined;
     this.field = this.expedition.below
@@ -289,12 +322,13 @@ export class Exploration extends Phaser.Scene {
   }
 
   private changeFloor() {
-    if (!this.duo.active) this.hud.stop();
+    if (!this.duo.active && !this.trades?.crossing) this.hud.stop();
     this.pendingGround = undefined;
     this.ground.dispose();
     this.bags.close();
     this.effects.clear();
     this.villagers.unmount();
+    this.trades?.field.unmount();
     for (const obj of this.children.getChildren().slice()) obj.destroy();
     this.expedition.changeFloor();
     this.mountFloor();
@@ -458,6 +492,8 @@ export class Exploration extends Phaser.Scene {
       return this.focusSupport('self');
     const x = pixelToTileX(point.x, TILE);
     const y = pixelToTileY(point.y, TILE);
+    const site = this.trades?.field.pick({ x, y });
+    if (site) return this.trades?.visit(site);
     this.hud.stop();
     const accepted = this.motion.goTo(x, y);
     if (accepted) this.duo.send({ type: 'go', tile: { x, y } });
@@ -554,7 +590,11 @@ export class Exploration extends Phaser.Scene {
       !!ally && Math.hypot(ally.position.x - position.x, ally.position.y - position.y) < 0.6,
     );
     const otherFeet = this.companion.feet();
-    for (const event of packet?.events ?? battle.drain()) this.play(event, origin, false);
+    let damaged = false;
+    for (const event of packet?.events ?? battle.drain()) {
+      if (event.type === 'counter' && event.damage) damaged = true;
+      this.play(event, origin, false);
+    }
     if (ally) for (const event of packet?.other ?? []) this.play(event, otherFeet, true);
     if (this.field instanceof DragonField) {
       let swipe = false;
@@ -563,6 +603,7 @@ export class Exploration extends Phaser.Scene {
         const victim = other ? otherFeet : origin;
         if (event.type === 'breath') this.field.breathe(event.source, event.tiles);
         if (event.type === 'damage') {
+          if (!other && event.damage) damaged = true;
           if (event.damage) (other ? this.companion.pose : this.pose).hit();
           this.effects.incoming(victim, event.damage, event.absorbed, swipe, other);
         }
@@ -594,6 +635,7 @@ export class Exploration extends Phaser.Scene {
       this.changeFloor();
       return this.update(time, 0);
     }
+    this.trades?.update(now, damaged);
     this.stair.update(this.reduced ? 0 : time, origin);
     this.field.update(ms, this.encounter, origin);
     this.effects.update(

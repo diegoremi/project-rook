@@ -19,6 +19,7 @@ function connect(token, options = {}) {
     send,
     command: (command) => send({ type: 'command', command }),
     transfer: (action) => send({ type: 'inventory', revision: client.revision, action }),
+    trade: (action) => send({ type: 'trade', revision: client.revision, action }),
     defeats: [],
     chat: [],
     npcs: [],
@@ -33,8 +34,10 @@ function connect(token, options = {}) {
     if (message.type === 'error') client.error = message.reason;
     if (message.type === 'welcome') {
       client.welcome = message;
+      if (message.trades) send({ type: 'trade-ready' });
       if (message.npcs) send({ type: 'npc-ready' });
     }
+    if (message.type === 'trade') client.tradeState = message;
     if (message.type === 'chat') client.chat.push(message);
     if (message.type === 'echo') client.echoes.push(message);
     if (message.type === 'npc') client.npcs.push(message);
@@ -207,6 +210,30 @@ try {
     ['ambient1', 'hello1'],
   );
 
+  assert.ok(host.welcome.trades && guest.welcome.trades);
+  const vein = { x: 19, y: 11 };
+  const miners = [host, guest];
+  for (const player of miners) player.command({ type: 'go', tile: vein });
+  await waitFor('village vein', () => miners.every((player) => reached(player, vein)));
+  const extract = { type: 'start', site: 'village' };
+  host.trade(extract);
+  await waitFor('shared reservation', () => guest.tradeState?.view.busy.includes('village'));
+  assert.equal(guest.tradeState.view.job, undefined);
+  assert.equal(guest.tradeState.notice, undefined);
+  guest.trade(extract);
+  await waitFor('contested vein', () => guest.tradeState.notice?.includes('ocupada'));
+  await waitFor(
+    'first copper',
+    () => host.loot.skills[0].xp.mining === 1 && !host.tradeState.view.job,
+  );
+  host.trade(extract);
+  await waitFor('shared depletion', () => miners.every((p) => p.loot.veins.village?.charges === 0));
+  assert.equal(host.loot.packs[0].find((i) => i?.id === 'copper').count, 2);
+  assert.equal(guest.loot.skills[1].xp.mining, 0);
+  assert.ok(!guest.loot.packs[1].some((i) => i?.id === 'copper'));
+  for (const player of miners) player.command({ type: 'go', tile: spawn });
+  await waitFor('return from mining', () => miners.every((p) => reached(p, spawn)));
+
   guest.command({ type: 'follow' });
   await waitFor('follow', () => guest.frame.following);
   host.command({ type: 'stairs' });
@@ -252,6 +279,22 @@ try {
   assert.equal(gold(guest.loot.packs[0]), 0);
   assert.equal(gold(guest.loot.bodies[0].items), 0);
 
+  host.transfer({ type: 'harvest', hero: 0, tool: 'skin', body: 0 });
+  await waitFor('skin dragon', () => host.loot.bodies[0]?.skin === 0);
+  host.transfer({ type: 'take', body: 0, to: { side: 'pack', id: 0 } });
+  await waitFor('pick up hide', () => host.loot.packs[0].some((i) => i?.id === 'hide'));
+  host.command({ type: 'stairs' });
+  await waitFor('leave the cave', () => !host.frame.me.below);
+  const bench = { x: 17, y: 16 };
+  host.command({ type: 'go', tile: bench });
+  await waitFor('workbench', () => reached(host, bench));
+  host.trade({ type: 'craft', recipe: 'satchel' });
+  await waitFor('craft explorer bag', () => host.loot.skills[0].xp.leather === 1);
+  assert.equal(host.loot.packs[0].find((i) => i?.id === 'satchel').inside.length, 12);
+  assert.ok(!host.loot.packs[0].some((i) => i?.id === 'copper'));
+  await waitFor('inventory revision', () => guest.revision === host.revision);
+  assert.equal(guest.loot.skills[0].xp.leather, 0);
+
   host.finished = true;
   host.socket.close();
   await waitFor('host disconnect', () => host.closed);
@@ -269,7 +312,7 @@ try {
   console.log(
     'PASS: invitation, private RTT and command acknowledgements, local chat, voice ' +
       (available ? 'pairing' : 'unavailable fallback') +
-      ', private NPC dialogue, two-player combat, aggro, shared loot, private bags and reconnect.',
+      ', private NPC dialogue, two-player combat, aggro, shared loot, mining, leatherworking, private bags and reconnect.',
   );
 } finally {
   for (const client of clients) client.socket.close();

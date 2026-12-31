@@ -1,6 +1,11 @@
+import type { Skills } from './trades';
 import { DuoWorld, type Command } from './duo';
 
-type Request = Command | { type: 'join'; respawns: number[] } | { type: 'leave' | 'pong' };
+type Request =
+  | Command
+  | { type: 'meals'; meals: Skills['meal'][] }
+  | { type: 'join'; respawns: number[] }
+  | { type: 'leave' | 'pong' };
 const connections = new Map<number, { port: MessagePort; last: number }>();
 let room: DuoWorld | undefined;
 let lastTick = 0;
@@ -62,6 +67,7 @@ function connect(e: MessageEvent) {
     if (id === null || !connections.has(id)) return;
     connections.get(id)!.last = performance.now();
     if (data.type === 'leave') remove(id);
+    else if (data.type === 'meals') room?.setMeals(id, data.meals);
     else if (data.type !== 'pong') room?.command(id, data as Command);
   };
 }

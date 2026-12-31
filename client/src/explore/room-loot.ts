@@ -62,11 +62,11 @@ export class RoomLoot {
   }
 
   serialize(): string {
-    const [host, { packs, equipped, stash }] = this.players;
+    const [host, { packs, equipped, stash, skills }] = this.players;
     return JSON.stringify({
       revision: this.revision,
       world: host.serialize(),
-      guest: { packs, equipped, stash },
+      guest: { packs, equipped, stash, skills },
     });
   }
 
@@ -87,6 +87,18 @@ export class RoomLoot {
       revision: this.revision,
       inventory: this.players[seat].serialize(this.players[1 - seat]),
     };
+  }
+
+  get currentRevision() {
+    return this.revision;
+  }
+
+  forTrade(seat: Seat): Loot {
+    return this.players[seat];
+  }
+
+  tradeChanged() {
+    this.revision++;
   }
 
   stats(seat: Seat, hero: number) {

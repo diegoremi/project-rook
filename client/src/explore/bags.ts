@@ -3,6 +3,8 @@ import { gear, heroes, slotNames, slots } from './equipment';
 import { container, type Container, type Action } from './inventory-actions';
 import { InventoryStore, type Result } from './inventory-store';
 import { cell, classes, command, details, icon, paperDoll } from './item-view';
+import { isFood, type Food } from './trades';
+import { tradeIcon } from './trade-icons';
 import { groundKey, type GroundRef } from './ground';
 import { lairs } from './havenreach';
 import type { Tile } from './motion';
@@ -81,6 +83,7 @@ export class Bags {
     private readonly notify: (message: string) => void,
     private readonly store = new InventoryStore(),
     private readonly changed: () => void = () => {},
+    private readonly trades?: { open: () => void; eat: (food: Food) => void },
   ) {
     this.markers = this.loot.corpses;
     this.root.className = 'inventory-windows';
@@ -292,7 +295,7 @@ export class Bags {
     this.manual = false;
     this.render();
   }
-  private sync() {
+  sync() {
     this.markers = this.loot.corpses;
     if (!this.body) this.corpse = null;
     if (!this.current) this.path = [];
@@ -406,6 +409,9 @@ export class Bags {
     this.selected = pick;
     this.folded.pack = false;
     this.render();
+    // The command bar is below the grid on short landscape displays.
+    if (isFood(pick.item.id))
+      this.root.querySelector('[data-act="eat"]')?.scrollIntoView?.({ block: 'nearest' });
   }
   private transfer(pick: Pick, to: Container, dest?: number) {
     const { from, slot, item, count } = pick;
@@ -448,6 +454,15 @@ export class Bags {
       return;
     }
     switch (act) {
+      case 'trades':
+        this.close();
+        return this.trades?.open();
+      case 'eat':
+        if (selected?.from.side === 'pack' && isFood(selected.item.id)) {
+          this.resetMode();
+          this.trades?.eat(selected.item.id);
+        }
+        return;
       case 'close':
         return side === 'pack'
           ? this.close()
@@ -521,7 +536,7 @@ export class Bags {
       this.path = [...this.path, slot];
       return this.resetMode();
     }
-    if (gear(id) || this.ground) return this.choose(pick);
+    if (gear(id) || this.ground || (this.trades && isFood(id))) return this.choose(pick);
     if (this.body && this.corpse !== null) {
       if (id === 'skin' || id === 'carve') return this.harvest(id);
       return this.transfer(pick, { side: 'loot', id: this.corpse });
@@ -547,9 +562,23 @@ export class Bags {
     </div>`;
   }
 
+  private tradeTools() {
+    if (!this.trades) return '';
+    const hook = this.loot.skills[this.hero].hook;
+    const tools = 'Pico y caña' + (hook ? ' con anzuelo de cobre' : '');
+    return `<button type="button" class="bag-trades" data-act="trades"
+      aria-label="Oficios · ${tools}" title="${tools} · Uso automático">
+      Oficios ${tradeIcon('pickaxe')}${tradeIcon('rod')}${hook ? tradeIcon('hook') : ''}
+      <span aria-hidden="true">›</span></button>`;
+  }
+
   private controls() {
     const pick = this.selected;
     const piece = pick && gear(pick.item.id);
+    const eat =
+      this.trades && pick?.from.side === 'pack' && isFood(pick.item.id)
+        ? '<button data-act="eat">Comer 1</button>'
+        : '';
     const equip =
       piece && pick.from.side !== 'gear'
         ? `<button data-act="equip" ${piece.classes.includes(this.hero) ? '' : 'disabled'}>Equipar</button>`
@@ -582,7 +611,7 @@ export class Bags {
     return `<div class="bag-controls">
       ${pick ? details(pick.item, this.hero) : '<span>' + hint + '</span>'}
       ${pick && pick.item.count > 1 ? `<label><input type="range" min="1" max="${pick.item.count}" value="${pick.count}" aria-label="Cantidad a mover"><output>× ${pick.count}</output></label>` : ''}
-      <div class="item-commands">${equip}${place}${share}<button type="button" data-act="manual">${pick || this.manual ? 'Cancelar' : 'Mover o dividir'}</button></div>
+      <div class="item-commands">${equip}${eat}${place}${share}<button type="button" data-act="manual">${pick || this.manual ? 'Cancelar' : 'Mover o dividir'}</button></div>
     </div>`;
   }
   private groundTools(ref: GroundRef, pack: Pack) {
@@ -645,7 +674,8 @@ export class Bags {
         ${
           body
             ? ''
-            : paperDoll(this.loot.equipped[this.hero], this.hero, this.stats, selected) +
+            : this.tradeTools() +
+              paperDoll(this.loot.equipped[this.hero], this.hero, this.stats, selected) +
               '<div class="bag-tabs">' +
               tab('pack', 'Mochila') +
               tab('stash', 'Armería') +
