@@ -119,7 +119,7 @@ export function routeTo(start: Tile, goal: Tile, walkable: Walkable): Tile[] | n
   return null;
 }
 
-/** Tile simulation shared by the room, offline play and the visual preview. */
+/** Tile simulation shared by the room and offline play. */
 export class Motion {
   private readonly walkable: Walkable;
   private current: Tile;
@@ -158,22 +158,9 @@ export class Motion {
     this.route.length = 0;
   }
 
-  /** Independent visual rehearsal. Preserve the current reserved step and
-   * collision rules, never the server's input queue or a second route. */
-  fork(): Motion | undefined {
-    if (!validTile(this.current, this.walkable)) return;
-    const copy = new Motion(this.current, this.walkable);
-    copy.direction = this.direction;
-    copy.speedMultiplier = this.speedMultiplier;
-    if (this.step) {
-      const duration = travelTime(this.current, this.step.to);
-      copy.step = { to: this.step.to, elapsed: this.progress * duration, duration };
-    }
-    return copy;
-  }
-
-  public get cardinalMs() {
-    return CARDINAL_MS / this.speedMultiplier;
+  /** Presentation uses the same travel times as the simulation, including boots. */
+  stepMs(diagonal: boolean) {
+    return (diagonal ? DIAGONAL_MS : CARDINAL_MS) / this.speedMultiplier;
   }
 
   public setSpeed(percent: number): void {
@@ -255,29 +242,14 @@ export class Motion {
     this.route.length = 0;
   }
 
-  public update(deltaMs: number, confirmed?: Tile): void {
+  public update(deltaMs: number): void {
     // Scale only future travel, preserving the exact position if boots change mid-step.
     deltaMs *= this.speedMultiplier;
     if (!Number.isFinite(deltaMs)) return;
     while (deltaMs > 0) {
-      if (confirmed && !this.step && distance(this.current, confirmed) >= 1) return;
       if (!this.step) this.beginStep();
       const step = this.step;
       if (!step) return;
-      // For a preview only, clip the step at the edge of the one-tile
-      // envelope. Work in progress units so diagonals keep their full speed.
-      if (confirmed && distance(step.to, confirmed) > 1) {
-        const { x, y } = this.direction;
-        const limit = Math.min(
-          1 + x * (confirmed.x - this.current.x),
-          1 + y * (confirmed.y - this.current.y),
-        );
-        step.elapsed = Math.max(
-          step.elapsed,
-          Math.min(step.elapsed + deltaMs, step.duration * limit),
-        );
-        return;
-      }
       const remaining = step.duration - step.elapsed;
       if (deltaMs < remaining) {
         step.elapsed += deltaMs;

@@ -173,19 +173,12 @@ export class OnlineRoom extends DuoClient {
     } else this.comms?.onEvent?.(data);
   }
 
-  override get canPreview() {
-    return this.ready && this.socket?.readyState === WebSocket.OPEN;
-  }
-
   override send(command: Command) {
     if (!this.ready || command.type === 'gear') return;
     if (command.type === 'select')
       command = { type: 'select', index: command.index, gear: { attack: 0, defense: 0, speed: 0 } };
     const seq = this.sequence + 1;
-    if (this.write({ type: 'command', command, seq })) {
-      this.sequence = seq;
-      this.onCommand?.(command, seq);
-    }
+    if (this.write({ type: 'command', command, seq })) this.sequence = seq;
   }
 
   private write(message: ClientMessage) {

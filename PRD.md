@@ -284,9 +284,9 @@ La duración del movimiento podrá depender de:
 
 ### 9.3 Respuesta al movimiento en Havenreach
 
-El paso base dura **200 ms en línea recta** y **300 ms en diagonal**, independientemente de los FPS y de la latencia. Al arrancar en dúo, el personaje y la cámara deben empezar a moverse en el primer fotograma disponible si el camino está libre. Dos direcciones perpendiculares pulsadas en un intervalo de 26 ms deben producir un único paso diagonal, incluso si ya se empezó a mostrar el primer rumbo.
+El paso base dura **200 ms en línea recta** y **300 ms en diagonal**. Al arrancar desde reposo, dos direcciones perpendiculares pulsadas en un intervalo de 26 ms deben producir un único paso diagonal si el camino está libre.
 
-La vista puede adelantarse como máximo una casilla. Si el servidor bloquea el paso o pasan 650 ms sin confirmación de la marcha, la vista debe volver a la posición confirmada. El servidor decide la posición válida para el combate, los objetos, las escaleras, el diálogo, la comunicación por proximidad y el guardado.
+En dúo, el personaje y la cámara se mueven juntos desde que la sala acepta el paso. Si se retrasa la siguiente actualización, terminan el paso reservado y esperan. Repetir un clic, soltar una tecla o recibir una actualización tardía no debe hacerlos retroceder. La posición confirmada determina el alcance del combate, los objetos, las escaleras, el diálogo, la comunicación por proximidad y el guardado.
 
 ---
 
@@ -783,7 +783,7 @@ Todos los sonidos deberán ser originales o tener licencia compatible.
 
 En la exploración, el objetivo es **60 FPS** en una pantalla de 60 Hz, con unos **16,7 ms por fotograma**. Evaluar por separado la plaza y las cavernas con ambos dragones, en reposo y en movimiento. La frecuencia de dibujo es independiente de la frecuencia de simulación de la sala.
 
-El jugador puede abrir el **monitor de rendimiento** con `F3` o desde **Controles** (`H` → **Monitor**). El panel muestra los FPS, el intervalo entre fotogramas que el 95 % de las muestras no supera (P95, en ms) y, cuando está disponible, el tiempo de ida y vuelta al servidor (RTT, en ms). La [prueba de fluidez](PLAN.md#38-fluidez-y-respuesta-al-movimiento) mide por separado cuánto tarda en verse el primer movimiento.
+En línea, **Ping … ms** muestra automáticamente el tiempo de ida y vuelta a la sala (RTT). Se actualiza cada 2 s con la pestaña visible y muestra un guion si falta una medición válida. El **monitor de rendimiento** (`F3` o `H` → **Monitor**) añade los FPS y el intervalo en milisegundos que el 95 % de los fotogramas no supera (P95). La [prueba de fluidez](PLAN.md#38-fluidez-y-respuesta-al-movimiento) mide por separado cuánto tarda en verse el primer movimiento.
 
 Objetivo local del MVP en un único mundo compartido:
 

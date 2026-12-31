@@ -72,9 +72,7 @@ export class LocalDuo extends DuoClient {
   }
 
   override send(command: Command) {
-    if (!this.worker) return;
-    this.worker.port.postMessage(command);
-    this.onCommand?.(command);
+    this.worker?.port.postMessage(command);
   }
 
   protected override receive(data: Frame) {

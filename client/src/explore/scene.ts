@@ -52,7 +52,6 @@ export class Exploration extends Phaser.Scene {
     const stats = this.bags.stats;
     this.encounter.battle.setGear(stats);
     this.motion.setSpeed(stats.speed);
-    this.walkView.setSpeed(stats.speed);
     this.duo.send({ type: 'gear', gear: stats });
   }
 
@@ -165,20 +164,9 @@ export class Exploration extends Phaser.Scene {
     );
     if (this.duo.comms) this.comms = new Communications(this.duo.comms, () => this.hud.stop());
     this.monitor = new PerformanceMonitor(this.duo);
-    const resetView = () => this.walkView.reset();
-    this.duo.onReset = resetView;
-    this.duo.onCommand = (input, seq) => {
-      this.walkView.command(this.motion, input, this.world.stair, performance.now(), seq);
-    };
-    document.addEventListener('visibilitychange', resetView);
-    window.addEventListener('blur', resetView);
+    this.duo.onReset = () => this.walkView.disconnected();
     this.hud = new Hud(this.motion, {
       monitor: () => this.monitor.toggle(),
-      preview: this.duo.active
-        ? (x, y) => {
-            if (this.duo.canPreview) this.walkView.press(this.motion, x, y, performance.now());
-          }
-        : undefined,
       follow,
       auto,
       steer: this.duo.active
@@ -234,9 +222,7 @@ export class Exploration extends Phaser.Scene {
     observer?.observe(this.game.canvas.parentElement!);
     this.input.on('pointerdown', this.walkTo, this);
     this.events.once('shutdown', () => {
-      document.removeEventListener('visibilitychange', resetView);
-      window.removeEventListener('blur', resetView);
-      this.duo.onCommand = this.duo.onReset = undefined;
+      this.duo.onReset = undefined;
       this.monitor.dispose();
       observer?.disconnect();
       this.scale.off('resize', this.fit, this);
@@ -553,7 +539,7 @@ export class Exploration extends Phaser.Scene {
     }
     this.hud.inventory(this.bags.opened);
     const { tile, target } = this.motion;
-    const view = this.duo.active ? this.walkView.sample(this.motion, now, packet) : this.motion;
+    const view = this.duo.active ? this.walkView.sample(this.motion, now, !!packet) : this.motion;
     const { position } = view;
     this.ground.showRange(tile);
     const x = tileToPixelX(position.x, TILE);

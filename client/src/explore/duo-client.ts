@@ -32,7 +32,6 @@ function recent<T>(previous: T[], next: T[]) {
 /** Keep transitions and hits when several simulation ticks arrive between renders. */
 export abstract class DuoClient {
   probe?: ProbeChannel;
-  onCommand?: (command: Command, seq?: number) => void;
   onReset?: () => void;
   npcs?: NpcChannel;
   comms?: CommsChannel;
@@ -46,10 +45,6 @@ export abstract class DuoClient {
 
   get active() {
     return this.state === 'connected' || this.state === 'waiting';
-  }
-
-  get canPreview() {
-    return this.active;
   }
 
   protected receive(data: Frame) {

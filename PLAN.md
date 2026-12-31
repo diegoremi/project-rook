@@ -241,31 +241,19 @@ Las etapas 1 a 3 de [PRD §22](PRD.md#22-chat-y-voz-de-proximidad) corresponden 
 
 Aplicar [PRD §9.3](PRD.md#93-respuesta-al-movimiento-en-havenreach) y [§26.1](PRD.md#261-rendimiento-inicial) a la exploración de la fase 10.
 
-- **Entrada.** En dúo, `WalkingKeys` anticipa el primer rumbo desde reposo mientras espera hasta 26 ms para combinar dos teclas. Si llega la perpendicular, sustituir la vista provisional por la diagonal y enviar un solo rumbo. Una pulsación breve debe recorrer una sola casilla libre.
-- **Predicción.** `WalkView` usa una copia de `Motion` para dibujar al jugador y mover la cámara. Reutilizar rutas, obstáculos, esquinas y botas con los tiempos base de 200 ms y 300 ms. Limitar el adelanto a una casilla de Chebyshev. Corregir hacia el estado confirmado ante un bloqueo, un cambio de ruta o 650 ms sin noticias válidas de la marcha. Interpolar el seguimiento y la aproximación automática entre muestras confirmadas. Reiniciar la vista al cambiar de piso, perder el foco o desconectar.
-- **Confirmación.** En la sala en línea, `command.seq` es un entero positivo creciente por conexión. Devolver el último procesado en `frame.ack` solo al emisor, incluso si el paso quedó bloqueado. Una muestra anterior a la orden pendiente no cancela la predicción. Entre dos pasos, `frame.continuing` indica que aún hay una dirección válida aunque falte la siguiente reserva. Mantener compatibles los mensajes sin estos campos.
+- **Entrada.** Desde reposo, `WalkingKeys` espera hasta 26 ms para combinar dos teclas perpendiculares en una diagonal. Una pulsación breve debe recorrer una sola casilla libre.
+- **Interpolación.** En dúo, `WalkView` interpola el movimiento del personaje y de la cámara desde la posición confirmada (`me.position`) hasta la casilla reservada por la sala (`reserved`). Usar `motion.stepMs` para respetar dirección y botas. Completar la casilla antes de girar. Si se retrasa la red, esperar al final del paso sin retroceder por tiempo agotado ni por muestras tardías. Al desconectar, mantener la vista hasta recibir el nuevo estado. Reiniciarla al cambiar de piso.
+- **Confirmación.** En línea, `command.seq` crece por conexión. Devolver el último procesado en `frame.ack` solo al emisor, incluso si el paso quedó bloqueado. Conservar la compatibilidad con mensajes sin estos campos o sin `frame.continuing`. Solo una reserva de la sala permite animar el siguiente paso.
 - **Dibujo.** Usar `requestAnimationFrame` de Phaser y tiempo transcurrido real, con una meta de 60 FPS y 16,7 ms por fotograma. Conservar la simulación en línea a 20 Hz y el dúo local con SharedWorker a 40 Hz. Componer una vez por piso las capas fijas de fondo de hasta 2048 × 2048 y conservar el dibujo por capas si la textura no cabe. Mantener en vivo los elementos que se ordenan por profundidad. Reutilizar las piezas de la cola de cada dragón y animar sus articulaciones. En mapas mayores, limitar la caché por sectores y respetar el área de interés del servidor (§3.4).
-- **Medición.** Con el monitor visible (`F3` o `H` → **Monitor**), calcular cada segundo los FPS y el P95 de los intervalos reales entre cuadros. Si la sala anuncia `welcome.probe`, enviar un `probe` cada 2 s y medir el RTT por el `echo` privado correspondiente. El Worker acepta como máximo uno por segundo y conexión, fuera de la simulación. Suspender las muestras al ocultar la pestaña o el monitor. Mostrar `—` cuando falte la medición.
+- **Medición.** Mostrar el ping automáticamente en línea. Si la sala anuncia `welcome.probe` y la pestaña está visible, enviar un `probe` cada 2 s y medir el RTT con el `echo` privado correspondiente. El Worker acepta como máximo uno por segundo y conexión, fuera de la simulación. Descartar respuestas caducadas y mostrar `—` sin muestra válida. El monitor opcional (`F3` o `H` → **Monitor**) calcula los FPS y el P95 cada segundo.
 
 **Prueba de regresión antes de publicar**
 
 1. En `client`, ejecutar `npm test` y `npm run dev:duo`. Con Wrangler local activo, ejecutar `npm run check:duo` en otra terminal. Comparar ambas versiones compiladas en el mismo navegador, equipo y modo de aceleración, a 1366 × 768 y 100 %, con la pestaña visible.
 2. En el cruce (23, 16, 0) y la llegada a las cavernas (23, 17, −1), dejar terminar la entrada y medir por separado reposo, seis pulsaciones alternas derecha/izquierda y dos recorridos manteniendo cada tecla unos 700 ms. Repetir con un retardo variable de 60 a 75 ms por sentido en el WebSocket local, preservando el orden de entrega. Identificar el retardo como simulado.
 3. Registrar los FPS, el P95 y los intervalos mayores de 33,4 ms por escenario. Para medir la respuesta, tomar una muestra por cuadro tras centrar la cámara. Comparar el tiempo desde `keydown` hasta el primer cambio de posición del personaje, de la cámara y de la posición confirmada. Contar avances por casilla, retrocesos y error final al detenerse. Separar estas mediciones del RTT.
-4. Comprobar diagonales, esquinas bloqueadas, botas, clic, toque, seguimiento, combate y una pausa de red superior a 650 ms. Verificar que al reconectar se recupera la posición confirmada. Repetir §3.5 en escritorio y móvil con el monitor visible y oculto. Revisar profundidad, colas y avisos de ambos dragones.
-
-**Referencia del 31 de diciembre de 2026**
-
-Chromium sin interfaz ni GPU, Canvas 2D, CPU virtual AMD EPYC 9V74, 1366 × 768, zoom al 100 %, Wrangler local y monitor oculto. Se comparó la versión `157b2bb` con tres pasadas de la nueva versión. Cada pasada incluye seis pulsaciones por piso con 60–75 ms de retardo simulado por sentido. Se muestran las medianas por pasada para FPS y P95, y por pulsación para los tiempos de respuesta.
-
-| Piso | FPS antes → ahora | P95 antes → ahora | Primer movimiento del personaje y la cámara | Primer movimiento confirmado ahora |
-| --- | --- | --- | --- | --- |
-| Plaza | 59,7 → 59,7 | 19,3 → 16,9 ms | 227 → 5 ms | 198 ms |
-| Cavernas | 52,6 → 60,0 | 22,9 → 17,1 ms | 239 → 7 ms | 201 ms |
-
-El primer movimiento se mide dentro del juego, antes de presentar la imagen en la pantalla física. El movimiento pasó de 4 a 13 avances visuales por casilla. En las tres pasadas con pulsaciones y retardo hubo 5 intervalos superiores a 33,4 ms en la plaza y 1 en las cavernas. Se observaron cero retrocesos y cero píxeles de error final. Una interrupción de 880 ms confirmó el límite de una casilla y la recuperación al reconectar.
-
-Dos comprobaciones adicionales con monitor visible dieron 60 FPS al caminar en los dos pisos, una a 844 × 390 con móvil emulado y otra a 1366 × 768 con un segundo jugador conectado por WebSocket en modo seguimiento. Los resultados dependen del equipo y la carga. Queda pendiente contrastarlos en teléfonos físicos.
+4. Repetir clics o toques en el mismo rumbo durante la marcha. Soltar la tecla justo antes y después de completar una casilla. Introducir una pausa de red de un segundo. Verificar que la vista espera la primera reserva, no retrocede en una misma dirección, se detiene en el destino aceptado y recupera la posición confirmada al reconectar.
+5. Comprobar diagonales, esquinas bloqueadas, botas, seguimiento y combate. Repetir §3.5 en escritorio y móvil con el monitor visible y oculto. Verificar que el ping permanece visible en línea en ambos casos y que las mediciones se suspenden al ocultar la pestaña. Revisar profundidad, colas y avisos de ambos dragones.
 
 ---
 

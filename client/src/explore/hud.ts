@@ -51,7 +51,6 @@ export class Hud {
       auto?: () => void;
       zoom?: () => void;
       monitor?: () => void;
-      preview?: (x: number, y: number) => void;
     },
   ) {
     this.keys = this.walking(motion);
@@ -217,7 +216,6 @@ export class Hud {
             stop: () => steer(0, 0),
           }
         : motion,
-      this.actions?.preview,
     );
   }
 

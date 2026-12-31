@@ -21,10 +21,12 @@
         <img src="/src/explore/art/rook.svg" alt="" />
         <span>
           <span id="zone">Havenreach</span><span id="position"></span>
-          <span id="performance" hidden aria-live="off">
-            <span>FPS <b id="perf-fps">—</b></span>
-            <span>P95 <b id="perf-p95">—</b></span>
-            <span>RTT <b id="perf-rtt">—</b></span>
+          <span id="metrics" aria-live="off">
+            <span id="ping" hidden>Ping <b id="perf-rtt">—</b> ms</span>
+            <span id="performance" hidden>
+              <span>FPS <b id="perf-fps">—</b></span>
+              <span>P95 <b id="perf-p95">—</b></span>
+            </span>
           </span>
         </span>
       </button>
@@ -185,8 +187,9 @@
             </button>
           </dt>
           <dd>
-            Pulsa <kbd>F3</kbd> o toca Monitor para ver los cuadros por segundo (FPS). El 95 % de
-            los cuadros tarda como máximo P95 ms. RTT mide la ida y vuelta a la sala en ms.
+            En línea, el ping muestra la ida y vuelta a la sala en milisegundos. Pulsa
+            <kbd>F3</kbd> o toca Monitor para ver los cuadros por segundo (FPS) y el tiempo que
+            tarda como máximo el 95 % de los cuadros (P95 en ms).
           </dd>
           <dt>Zoom</dt>
           <dd>

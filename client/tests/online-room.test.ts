@@ -75,12 +75,7 @@ describe('Private online duo', () => {
     socket.join();
     socket.emit({ type: 'welcome', seat: 0, probe: true, ...snapshot });
     const room = start.mock.calls[0][0];
-    room.onCommand = vi.fn();
     room.onReset = vi.fn();
-    expect(room.canPreview).toBe(true);
-    socket.readyState = 2;
-    expect(room.canPreview).toBe(false);
-    socket.readyState = 1;
     const probe = room.probe!;
     probe.onEcho = vi.fn();
     expect(probe.send(7)).toBe(true);
@@ -95,24 +90,22 @@ describe('Private online duo', () => {
       { type: 'command', seq: 2, command: { type: 'steer', x: 0, y: 0 } },
       { type: 'command', seq: 3, command: { type: 'stop' } },
     ]);
-    expect(room.onCommand).toHaveBeenLastCalledWith({ type: 'stop' }, 3);
     const game = new DuoWorld();
     const hero = game.join()!;
     socket.emit({ type: 'frame', frame: { ...game.tick(25).get(hero)!, ack: 3 } });
     socket.close();
     expect(room.take()).toBeUndefined();
-    expect(room.canPreview).toBe(false);
     expect(room.onReset).toHaveBeenCalledTimes(1);
     expect(room.probe).toBeUndefined();
+    const before = socket.sent.length;
     room.send({ type: 'stop' });
-    expect(room.onCommand).toHaveBeenCalledTimes(3);
+    expect(socket.sent).toHaveLength(before);
     vi.advanceTimersByTime(500);
     sockets[1].join();
-    expect(room.canPreview).toBe(false);
     sockets[1].emit({ type: 'welcome', seat: 0, ...snapshot });
     expect(room.probe).toBeUndefined();
     room.send({ type: 'stop' });
-    expect(room.onCommand).toHaveBeenLastCalledWith({ type: 'stop' }, 1);
+    expect(sockets[1].sent.at(-1)).toEqual({ type: 'command', command: { type: 'stop' }, seq: 1 });
   });
 
   it('shares only the invitation, supports manual copy and retires the link after the guest joins', async () => {
