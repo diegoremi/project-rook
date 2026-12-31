@@ -108,6 +108,14 @@ export class Motion {
     this.walkable = walkable;
   }
 
+  public reset(spawn: Tile) {
+    if (!validTile(spawn, this.walkable)) throw new RangeError('Invalid landing tile');
+    this.stop();
+    this.step = null;
+    this.current = { ...spawn };
+    this.direction = { x: 0, y: 1 };
+  }
+
   public get tile(): Tile {
     return this.current;
   }
@@ -128,6 +136,13 @@ export class Motion {
 
   public get facing(): Tile {
     return this.direction;
+  }
+
+  public face(tile: Tile): void {
+    if (this.moving) return;
+    const x = Math.sign(tile.x - this.current.x);
+    const y = Math.sign(tile.y - this.current.y);
+    if (x || y) this.direction = { x, y };
   }
 
   public get target(): Tile | null {

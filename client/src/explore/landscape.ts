@@ -1,20 +1,25 @@
 import Phaser from 'phaser';
-import { atlases, map, props } from './havenreach';
+import { surface, cavern } from './havenreach';
 
 export function preloadWorld(scene: Phaser.Scene): void {
-  scene.cache.tilemap.add('havenreach', { format: Phaser.Tilemaps.Formats.TILED_JSON, data: map });
-  for (const set of atlases) {
-    scene.load.spritesheet(set.name, set.url, {
-      frameWidth: set.tilewidth,
-      frameHeight: set.tileheight,
-      margin: set.margin,
-      spacing: set.spacing,
-    });
+  const loaded = new Set<string>();
+  for (const { key, map, atlases } of [surface, cavern]) {
+    scene.cache.tilemap.add(key, { format: Phaser.Tilemaps.Formats.TILED_JSON, data: map });
+    for (const set of atlases) {
+      if (loaded.has(set.name)) continue;
+      loaded.add(set.name);
+      scene.load.spritesheet(set.name, set.url, {
+        frameWidth: set.tilewidth,
+        frameHeight: set.tileheight,
+        margin: set.margin,
+        spacing: set.spacing,
+      });
+    }
   }
 }
 
-export function buildWorld(scene: Phaser.Scene) {
-  const tilemap = scene.make.tilemap({ key: 'havenreach', insertNull: true });
+export function buildWorld(scene: Phaser.Scene, { key, atlases, props } = surface) {
+  const tilemap = scene.make.tilemap({ key, insertNull: true });
   const sets = atlases.map((set) => {
     const texture = tilemap.addTilesetImage(set.name);
     if (!texture) throw new Error('Tileset could not be bound: ' + set.name);
@@ -30,6 +35,7 @@ export function buildWorld(scene: Phaser.Scene) {
   });
   const tall: Phaser.GameObjects.Image[] = [];
   for (const prop of props) {
+    if (prop.set === 'practice') continue; // Rendered by the training scene with live health.
     const image = scene.add
       .image(prop.x + prop.width / 2, prop.y - prop.height / 2, prop.set, prop.frame)
       .setDisplaySize(prop.width, prop.height)

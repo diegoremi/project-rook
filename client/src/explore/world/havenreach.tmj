@@ -7551,8 +7551,8 @@
                  "type":"",
                  "visible":true,
                  "width":108,
-                 "x":806,
-                 "y":469
+                 "x":934,
+                 "y":466
                 }, 
                 {
                  "gid":265,
@@ -9437,6 +9437,53 @@
         }, 
         {
          "draworder":"topdown",
+         "id":11,
+         "name":"Entrenamiento",
+         "objects":[
+                {
+                 "gid":307,
+                 "height":64,
+                 "id":772,
+                 "name":"Mu\u00f1eco",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":64,
+                 "x":816,
+                 "y":480
+                },
+                {
+                 "gid":308,
+                 "height":64,
+                 "id":773,
+                 "name":"Diana 1",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":64,
+                 "x":784,
+                 "y":480
+                },
+                {
+                 "gid":308,
+                 "height":64,
+                 "id":774,
+                 "name":"Diana 2",
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":64,
+                 "x":848,
+                 "y":480
+                }],
+         "opacity":1,
+         "type":"objectgroup",
+         "visible":true,
+         "x":0,
+         "y":0
+        },
+        {
+         "draworder":"topdown",
          "id":10,
          "name":"Logica",
          "objects":[
@@ -9519,6 +9566,18 @@
                  "width":32,
                  "x":1504,
                  "y":64
+                },
+                {
+                 "height":0,
+                 "id":775,
+                 "name":"StairsDown",
+                 "point":true,
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":752,
+                 "y":432
                 }],
          "opacity":0.3,
          "type":"objectgroup",
@@ -9526,8 +9585,8 @@
          "x":0,
          "y":0
         }],
- "nextlayerid":11,
- "nextobjectid":772,
+ "nextlayerid":12,
+ "nextobjectid":776,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.0",
@@ -9560,6 +9619,10 @@
         {
          "firstgid":282,
          "source":"details.tsj"
+        },
+        {
+         "firstgid":307,
+         "source":"practice.tsj"
         }],
  "tilewidth":32,
  "type":"map",

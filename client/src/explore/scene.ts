@@ -1,22 +1,51 @@
+import { Expedition } from './expedition';
+import { Bags } from './bags';
+import { DragonField } from './dragon-field';
+import { Stairway } from './stairway';
+import stairUrl from './art/stairs.png';
+import dragonUrl from './art/wyrms.png';
+import { SkillEffects } from './skill-effects';
+import { TrainingField } from './training-field';
+import { Spellbar } from './spellbar';
 import Phaser from 'phaser';
 import { pixelToTileX, pixelToTileY, tileToPixelX, tileToPixelY } from '../game/movement/TileMath';
 import { buildWorld, preloadWorld } from './landscape';
 import atlasUrl from './art/heroes.png';
 import pointerUrl from './art/pointer.svg?no-inline';
-import { atlases, map, terrain, spawn } from './havenreach';
+import { surface, cavern, practice, lairs } from './havenreach';
 import { frameFor } from './frames';
-import { Motion } from './motion';
+
 import { Hud } from './hud';
 
-const TILE = map.tilewidth;
+const TILE = surface.map.tilewidth;
 const FRAME = 56;
-const WIDTH = terrain.getWidth() * TILE;
-const HEIGHT = terrain.getHeight() * TILE;
 const TOP_CLEARANCE = 120;
 const BOTTOM_CLEARANCE = 220;
 
 export class Exploration extends Phaser.Scene {
-  private motion = new Motion(spawn, (x, y) => terrain.canStandAt(x, y));
+  private expedition = new Expedition();
+  private get motion() {
+    return this.expedition.active.motion;
+  }
+  private get encounter() {
+    return this.expedition.active.encounter;
+  }
+  private get world() {
+    return this.expedition.active.world;
+  }
+  private get width() {
+    return this.world.map.width * TILE;
+  }
+  private get height() {
+    return this.world.map.height * TILE;
+  }
+  private stair!: Stairway;
+  private bags!: Bags;
+  private effects!: SkillEffects;
+  private field!: TrainingField | DragonField;
+  private bar!: Spellbar;
+  private pose = 0;
+  private hurt = 0;
   private hud!: Hud;
   private hero!: Phaser.GameObjects.Image;
   private pointer!: Phaser.GameObjects.Image;
@@ -32,6 +61,8 @@ export class Exploration extends Phaser.Scene {
 
   public preload(): void {
     preloadWorld(this);
+    this.load.spritesheet('wyrms', dragonUrl, { frameWidth: 224, frameHeight: 224 });
+    this.load.spritesheet('stairs', stairUrl, { frameWidth: 96, frameHeight: 96 });
     this.load.spritesheet('heroes', atlasUrl, { frameWidth: FRAME, frameHeight: FRAME });
     this.load.svg('pointer', pointerUrl);
   }
@@ -39,19 +70,65 @@ export class Exploration extends Phaser.Scene {
   public create(): void {
     const loading = document.querySelector<HTMLElement>('#loading')!;
     if (
-      !['heroes', 'pointer', ...atlases.map((set) => set.name)].every((key) =>
-        this.textures.exists(key),
-      )
+      ![
+        'heroes',
+        'pointer',
+        'wyrms',
+        'stairs',
+        ...[...surface.atlases, ...cavern.atlases].map((set) => set.name),
+      ].every((key) => this.textures.exists(key))
     ) {
       loading.textContent = 'No se pudo cargar el mapa. Recarga la página para reintentar.';
       return;
     }
-    this.hud = new Hud(this.motion);
-    this.reveal = buildWorld(this);
-    this.grid = this.makeGrid().setDepth(HEIGHT + 1);
+    this.bags = new Bags((message) => this.bar.notify(message));
+    lairs.forEach((_, i) => {
+      if (this.bags.hasCorpse(i)) this.expedition.restoreCorpse(i);
+    });
+    this.hud = new Hud(this.motion, {
+      cast: (slot) => this.cast(slot),
+      select: (i) => {
+        this.encounter.select(i);
+        this.bags.select(i);
+        this.encounter.battle.drain();
+        this.effects.clear();
+        this.pose = this.hurt = 0;
+        this.bar.update(0);
+      },
+      cancel: () => this.expedition.cancel(),
+      stairs: () => this.goStairs(),
+      backpack: () => this.bags.toggle(),
+      dragon: (i) => this.dragon(i),
+    });
+    this.mountFloor();
+    this.scale.on('resize', this.fit, this);
+    this.input.on('pointerdown', this.walkTo, this);
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.fit, this);
+      this.input.off('pointerdown', this.walkTo, this);
+      this.hud.dispose();
+      this.bags.dispose();
+    });
+    this.ready = true;
+    this.update(0, 0);
+    loading.hidden = true;
+  }
+
+  private mountFloor() {
+    this.lastFrame = -1;
+    this.pose = this.hurt = this.rejectedUntil = 0;
+    this.hud.setFloor(this.motion, this.expedition.below);
+    this.bar = new Spellbar(this.encounter.battle, (i) => this.cast(i));
+    this.reveal = buildWorld(this, this.world);
+    this.stair = new Stairway(this, this.world.stair, this.expedition.below);
+    this.field = this.expedition.below
+      ? new DragonField(this, this.height + 5, this.reduced, (i) => this.bags.looted(i))
+      : new TrainingField(this, this.height + 4, this.reduced);
+    this.effects = new SkillEffects(this, this.reduced, this.height + 6);
+    this.grid = this.makeGrid().setDepth(this.height + 1);
     this.target = this.add
       .graphics()
-      .setDepth(HEIGHT + 2)
+      .setDepth(this.height + 2)
       .setVisible(false);
     this.shadow = this.add.ellipse(0, 0, 31, 9, 0x321b10, 0.36);
     this.hero = this.add
@@ -61,35 +138,61 @@ export class Exploration extends Phaser.Scene {
     this.pointer = this.add
       .image(0, 0, 'pointer')
       .setScale(0.87)
-      .setDepth(HEIGHT + 3);
-    this.cameras.main.setBounds(0, 0, WIDTH, HEIGHT);
+      .setDepth(this.height + 3);
+    this.cameras.main.setBounds(0, 0, this.width, this.height);
     this.fit();
-    this.scale.on('resize', this.fit, this);
-    this.input.on('pointerdown', this.walkTo, this);
-    this.events.once('shutdown', () => {
-      this.scale.off('resize', this.fit, this);
-      this.input.off('pointerdown', this.walkTo, this);
-      this.hud.dispose();
-    });
-    this.ready = true;
-    this.update(0, 0);
-    loading.hidden = true;
+  }
+
+  private changeFloor() {
+    this.hud.stop();
+    this.bags.close();
+    this.effects.clear();
+    for (const obj of this.children.getChildren().slice()) obj.destroy();
+    this.expedition.changeFloor();
+    this.mountFloor();
+    if (!this.reduced) this.cameras.main.fadeIn(240, 12, 7, 8);
+  }
+
+  private goStairs() {
+    this.hud.stop();
+    this.bags.close();
+    if (!this.expedition.useStairs()) this.bar.notify('No hay ruta a la escalera');
+  }
+
+  private dragon(index: number) {
+    const { battle } = this.encounter;
+    if (!this.expedition.below || !battle.targets[index]) return;
+    if (battle.targets[index].hp) {
+      this.bags.close();
+      this.cast(0, index);
+    } else if (this.bags.looted(index)) {
+      this.hud.stop();
+      this.bags.close();
+      battle.resetDragon(index);
+      this.bar.notify(index ? 'El Magno ha vuelto' : 'El dragón ha vuelto');
+    } else {
+      this.hud.stop();
+      if (!this.expedition.approachBody(index)) this.bar.notify('No hay ruta al cadáver');
+    }
   }
 
   private fit(): void {
     const { width, height } = this.scale.gameSize;
     this.cameras.main.setZoom(
       Math.max(
-        width / WIDTH,
-        height / HEIGHT,
-        width / 948,
-        height / 675,
-        Math.min(1.25, width / 510),
+        width / this.width,
+        height / this.height,
+        width / (this.expedition.below ? 1160 : 948),
+        height / (this.expedition.below ? 830 : 675),
+        this.expedition.below
+          ? Math.min(1.12, width / 510, height / 535)
+          : Math.min(1.25, width / 510),
       ),
     );
   }
 
   private makeGrid(): Phaser.GameObjects.Graphics {
+    const { terrain } = this.world;
     const grid = this.add.graphics().setVisible(false);
     grid.lineStyle(1, 0x1e180c, 0.34).fillStyle(0x180d20, 0.43);
     for (let x = 0; x < terrain.getWidth(); x++) {
@@ -101,9 +204,46 @@ export class Exploration extends Phaser.Scene {
     return grid;
   }
 
+  private cast(slot: number, target?: number): void {
+    if (!this.ready || this.hud.paused) return;
+    if (this.encounter.battle.skills[slot]?.range) {
+      this.hud.stop();
+      // Repeating the last attack after a kill should not start a march to
+      // a different chamber before the player has collected the drops.
+      if (target === undefined && this.expedition.below) {
+        const nearestBody = this.encounter.battle.targets.findIndex(
+          ({ hp, tile }) =>
+            !hp &&
+            Math.max(
+              Math.abs(tile.x - this.motion.tile.x),
+              Math.abs(tile.y - this.motion.tile.y),
+            ) <= 7,
+        );
+        if (nearestBody !== -1) {
+          this.bar.notify(
+            this.bags.looted(nearestBody)
+              ? 'Toca Invocar para repetir el combate'
+              : 'Toca el cuerpo para recoger el botín',
+          );
+          return;
+        }
+      }
+    }
+    const feedback = this.encounter.request(slot, target);
+    this.bar.notify(feedback);
+    this.bar.update(0);
+  }
+
   private walkTo(pointer: Phaser.Input.Pointer): void {
     if (this.hud.paused || pointer.rightButtonDown()) return;
     const point = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+    if (this.stair.pick(point)) return this.goStairs();
+    const picked = this.field.pick(point);
+    if (picked !== -1) {
+      if (this.expedition.below) return this.dragon(picked);
+      this.cast(0, picked);
+      return;
+    }
     const x = pixelToTileX(point.x, TILE);
     const y = pixelToTileY(point.y, TILE);
     this.hud.stop();
@@ -119,28 +259,97 @@ export class Exploration extends Phaser.Scene {
 
   public override update(time: number, delta: number): void {
     if (!this.ready || this.hud.paused) return;
-    this.motion.update(Math.min(delta, 250));
+    const ms = Math.min(delta, 250);
+    this.bar.notify(this.encounter.update(ms));
+    this.bar.update(ms);
+    const searched = this.bags.searching;
+    if (searched !== null && !this.expedition.withinReach(searched)) this.bags.leaveCorpse();
+    const corpse = this.expedition.arrive();
+    if (corpse !== null) this.bags.openCorpse(corpse);
+    this.hud.inventory(this.bags.opened);
     const { position, facing, progress, tile, target } = this.motion;
     const x = tileToPixelX(position.x, TILE);
     const y = tileToPixelY(position.y, TILE);
-    const frame = frameFor(this.hud.selected, facing, progress);
+    const origin = { x, y };
+    this.pose = Math.max(0, this.pose - ms);
+    this.hurt = Math.max(0, this.hurt - ms);
+    const battle = this.encounter.battle;
+    for (const event of battle.drain()) {
+      const aim = 'target' in event && event.target >= 0 ? this.field.feet(event.target) : origin;
+      if (event.type === 'cast') this.pose = 290;
+      if (event.type === 'hit') this.field.hit(event.target);
+      if (event.type === 'counter' && event.damage) this.hurt = 165;
+      this.effects.play(event, origin, aim);
+    }
+    if (this.field instanceof DragonField) {
+      for (const event of battle.drainDragonEvents()) {
+        if (event.type === 'breath') this.field.breathe(event.source, event.tiles);
+        if (event.type === 'damage') {
+          if (event.damage) this.hurt = 165;
+          this.effects.incoming(origin, event.damage, event.absorbed);
+        }
+        if (event.type === 'defeat') {
+          this.bags.drop(event.source);
+          this.bar.notify('Toca el cuerpo para recoger el botín');
+        }
+      }
+      battle.targets.forEach((enemy, i) => this.hud.route(i, !!enemy.hp, this.bags.looted(i)));
+    }
+    if (this.expedition.atStairs()) {
+      this.changeFloor();
+      return this.update(time, 0);
+    }
+    this.stair.update(this.reduced ? 0 : time, origin);
+    this.field.update(ms, this.encounter, origin);
+    this.effects.update(x, y, battle.hero.shield, ms);
+    const thrust = this.reduced || this.motion.moving ? 0 : Math.sin((Math.PI * this.pose) / 290);
+    const frame = frameFor(this.hud.selected, facing, thrust > 0.25 ? 0.35 : progress);
     if (frame !== this.lastFrame) {
       this.hero.setFrame(frame);
       this.lastFrame = frame;
     }
-    this.hero.setFlipX(facing.x < 0).setPosition(x, y - (frame % 3 === 0 ? 0 : 1));
-    this.hero.setDepth(y);
+    this.hero
+      .setFlipX(facing.x < 0)
+      .setPosition(x + facing.x * thrust * 5, y + facing.y * thrust * 5 - (frame % 3 === 0 ? 0 : 1))
+      .setRotation(facing.x * thrust * 0.14)
+      .setAlpha(this.hurt > 0 ? 0.7 : 1);
+    this.hero.setDepth(y + 0.1);
     this.shadow.setPosition(x, y - 1).setDepth(y - 0.5);
     this.reveal(x, y);
+    this.pointer.setVisible(
+      !this.stair.pick({ x, y: y - 66 }) &&
+        (this.expedition.below
+          ? this.field.pick({ x, y: y - 66 }) === -1
+          : !practice.some(
+              (p) => Math.abs(p.tile.x - position.x) < 1.5 && Math.abs(p.tile.y - position.y) < 2.5,
+            )),
+    );
     this.pointer.setPosition(x, y - 66 + (this.reduced ? 0 : 1.5 * Math.sin(time / 250)));
     this.grid.setVisible(this.hud.grid);
-    this.target.setVisible(!!target || time < this.rejectedUntil);
+    this.target.setVisible(
+      (!!target && this.target.x === target.x * TILE && this.target.y === target.y * TILE) ||
+        time < this.rejectedUntil,
+    );
     this.hud.update(tile);
     const camera = this.cameras.main;
-    camera.centerOn(x, y - 25);
+    let focusX = x;
+    let focusY = y - 25;
+    if (this.expedition.below) {
+      // Leave the dragon in shot at max bow range in portrait, and keep the
+      // nameplate above the spell dock in landscape.
+      if (camera.width / camera.zoom < 650) {
+        for (const lair of lairs) {
+          const dx = tileToPixelX(lair.x, TILE) - x;
+          const weight = Phaser.Math.Clamp((340 - Math.abs(dx)) / 119, 0, 1);
+          focusX += dx * weight * 0.48;
+        }
+      }
+      if (camera.height < 560) focusY -= 45;
+    }
+    camera.centerOn(focusX, focusY);
     // On the world edges the camera stops. Move the HUD clear of the avatar.
     const distanceTop = (y - 55) * camera.zoom;
-    const distanceBottom = (HEIGHT - y) * camera.zoom;
+    const distanceBottom = (this.height - y) * camera.zoom;
     const overlay =
       distanceTop < TOP_CLEARANCE
         ? 'north'

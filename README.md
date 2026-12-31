@@ -33,6 +33,8 @@ requires the services described below. Its protocol and saved characters are unc
 | Move a tile, or keep walking | Tap or hold WASD, arrow keys or the numeric keypad |
 | Walk diagonally | Hold two directions, use Q/E/Z/C or use numpad 7/9/1/3 |
 | Follow a route | Click or tap an open tile. Esc or movement input cancels the route |
+| Use the stairs | V or click the entrance |
+| Open the backpack | B or the backpack icon |
 | Inspect blocked tiles | Click the coordinates or press G |
 | Show controls | H or the question mark |
 
@@ -45,10 +47,74 @@ Run `npm test`, `npm run lint` and `npm run build` for both entry points.
 `npm run build -- --mode explore` creates a static exploration-only build in `dist/`.
 It omits the online entry, SignalR and the server's content directory.
 
-### Edit the exploration map in Tiled
+### Practice combat
 
-Open [havenreach.tmj](client/src/explore/world/havenreach.tmj) in Tiled (tested with
-1.11.0). Keep all seven external TSJ files and their PNGs beside it. Run `npm run dev`
+The dummy at (26, 14, 0) is the initial target. Tap it or a side target to attack
+once, or choose a skill from the dock. The hero walks into range before striking.
+Manual movement, a new destination, Escape and switching heroes cancel the approach.
+Heals and shields apply to the current hero. Open the controls with H to pause.
+
+| Character | Space | R | T | Y |
+| --- | --- | --- | --- | --- |
+| 1 · Guerrero | Corte | Curar | Torbellino | — |
+| 2 · Sacerdote | Luz sacra | Sanación | Barrera | — |
+| 3 · Mago | Arcano | Fuego | Hielo | Escudo |
+| 4 · Arquera | Disparo | Lluvia | — | — |
+
+- Select the warrior, press Space and wait for the dummy to hit back. R restores
+  health. T hits the surrounding eight tiles. From (26, 15), all three targets take damage.
+- The priest's barrier absorbs 32 damage. The mage's shield pays one mana per point
+  of damage instead. Both last up to seven seconds. Ice delays the next reply by two seconds.
+- From spawn, select the archer and press R. All three targets should lose health.
+  The shot and arrow shower reach six tiles including diagonals. The shower covers
+  a 3 × 3 square centered on the selected target.
+- Only the central dummy hits back. It leaves at least 1 HP. Targets return three
+  seconds after defeat. Health, mana and cooldowns are independent for each hero.
+  Switching heroes cancels pending projectiles and incoming hits. Reloading resets practice.
+
+Gameplay values and timings live in [training.ts](client/src/explore/training.ts).
+The new abilities belong to the single-player client. The online protocol, character
+records and multiplayer combat rules are unchanged.
+
+### Dragon caverns
+
+In this single-player prototype, press V or click the stairs at (23, 13) to walk to
+them. The upper landing leads to (23, 17, −1) between the two caverns. Walk onto
+the stairs at (23, 16, −1) or use **Subir** to return. A route targeting another
+tile can pass over the stairs. The current character, shields and cooldowns follow
+you. The inactive floor pauses, and projectiles stay on their floor.
+
+| Lair | Hit points | Attack | Loot and harvesting |
+| --- | --- | --- | --- |
+| West · Dragón | 260 | 24 damage after a 950 ms warning | 38–75 gold, fang, possible sapphire. Skin for 3 scales and 1 hide. Carve for 2 hams. |
+| East · Dragón magno | 440 | 38 damage after a 1.2 s warning, then 8 damage every 600 ms on burning tiles for 2.8 s | 120–200 gold, 3 fangs, 2 rubies and a heart. Skin for 5 red scales and 2 red hides. Carve for 4 hams. |
+
+1. Tap a dragon or its name in the top bar to walk into range and attack once.
+   Repeat with Space or use the other skills. The dragon guards its tile and locks
+   its breath direction at the start of the warning. Step out of the marked cone.
+   Shields absorb damage. A lethal hit instantly restores all HP in the caves.
+2. Click the corpse or **Botín**. The hero approaches within two tiles and opens
+   both containers. Each hero carries two reusable knives. Tap **Desollar** and
+   **Cortar carne** once each in either order, or click the knives in the pack.
+   The harvested items appear on the corpse. Tap **Recoger todo** to transfer them
+   into the open bag. An overflow stays in the corpse. After both harvests and
+   emptying the corpse, use **Invocar** to fight again.
+3. B toggles the selected hero's 16-slot backpack. Open a pouch for eight more
+   slots. Drag or use **Mover o dividir** to choose a quantity and a slot. Drop
+   onto a pouch to nest items or onto the back arrow to move up a level. The first
+   Magno drops a pouch containing a sapphire and sometimes a sword or a crown.
+
+The four packs and any unclaimed corpses share one browser-local save per origin.
+Switching heroes changes the displayed backpack. A reload returns you to town and
+resets live fights. Browser storage must be enabled to keep the loot after a reload.
+There is no account sync. See [loot.ts](client/src/explore/loot.ts) for the drop
+table and [dragons.ts](client/src/explore/dragons.ts) for the attack timings.
+
+### Edit the exploration maps in Tiled
+
+Open [havenreach.tmj](client/src/explore/world/havenreach.tmj) or
+[caverns.tmj](client/src/explore/world/caverns.tmj) in Tiled 1.11.0. Keep each
+map beside its external TSJ and PNG files (eight sets above and six below). Run `npm run dev`
 from `client`, save the map and any edited tilesets, then reload the game. Vite imports
 those files directly. The published game needs a new build to pick up local edits.
 
@@ -58,6 +124,10 @@ those files directly. The published game needs a new build to pick up local edit
 | Paint a path, paving or water | On `Senderos`, `Adoquines` or `Agua`, pick the matching terrain in the Terrains panel and use the Terrain Brush. The corner rules select edges, bends and texture variants. |
 | Move a house, tree or bridge | Use Select Objects in `Poblado`, `Bosque` or `Pasos`. Duplicate a placed object to preserve its scale, or insert a tile object from `landmarks`, `forest` or `details`. |
 | Detail the shoreline or fields | Place tile objects in `Orillas` or `Flores y piedras`. |
+| Move the training targets | On `Entrenamiento`, keep one dummy and the two boards from `practice`. Use 64 px objects with their bottom-center snapped to the middle of each tile’s lower edge. Update the training area checks in `client/tests/encounter.test.ts` if moved. |
+| Move an entrance | Move the named point `StairsDown` or `StairsUp` on `Logica` onto reachable ground, separate from `Spawn`. The client draws the lit staircase relative to this point. |
+| Move a dragon | Move the 32 × 32 blocked rectangle named `Dragon` or `Magno` on the cave map. Keep room for melee combat and the seven-tile fire cone. |
+| Expand the caverns | Paint the five terrain layers from basalt to lava and ether using the Terrain Brush. Place cliffs, braziers and treasure as objects from `cave-relics`. |
 | Move the start or a map boundary | Keep `Logica` visible. Move its single point named `Spawn` onto open ground, or adjust its four perimeter rectangles. These editor guides are invisible in play. |
 
 To enlarge the world, use **Map → Resize Map**. Keep the upper-left anchor to retain

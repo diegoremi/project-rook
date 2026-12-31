@@ -1,9 +1,15 @@
+import { HOTKEYS } from './spellbar';
 import { WalkingKeys, vectorFor } from './controls';
 import type { Motion, Tile } from './motion';
 
 export class Hud {
   public selected = 0;
   public grid = false;
+  private cave = false;
+  private zone = document.querySelector<HTMLElement>('#zone')!;
+  private paths = document.querySelector<HTMLElement>('#paths')!;
+  private backpack = document.querySelector<HTMLButtonElement>('#backpack')!;
+  private sides = ['west', 'east'].map((id) => document.getElementById(id) as HTMLButtonElement);
   private keys: WalkingKeys;
   private location = document.querySelector<HTMLButtonElement>('#location')!;
   private coords = document.querySelector<HTMLElement>('#position')!;
@@ -12,9 +18,26 @@ export class Hud {
   private last?: Tile;
   private events = new AbortController();
 
-  constructor(motion: Motion) {
+  constructor(
+    motion: Motion,
+    private actions?: {
+      cast: (i: number) => void;
+      select: (index: number) => void;
+      cancel: () => void;
+      stairs: () => void;
+      backpack: () => void;
+      dragon: (index: number) => void;
+    },
+  ) {
     this.keys = new WalkingKeys(motion);
     const { signal } = this.events;
+    this.backpack.addEventListener('click', () => this.actions?.backpack(), { signal });
+    this.paths
+      .querySelector('#up')!
+      .addEventListener('click', () => this.actions?.stairs(), { signal });
+    this.sides.forEach((button, i) =>
+      button.addEventListener('click', () => this.actions?.dragon(i), { signal }),
+    );
     const expand = document.querySelector<HTMLButtonElement>('#expand')!;
     const help = document.querySelector<HTMLButtonElement>('#help')!;
     this.portraits.forEach((button, index) =>
@@ -49,19 +72,28 @@ export class Hud {
     window.addEventListener(
       'keydown',
       (e) => {
-        if (e.altKey || e.metaKey || e.ctrlKey) return;
+        if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return;
         if (e.code === 'KeyH' || e.key === '?') {
           if (!e.repeat) this.toggleHelp();
           return;
         }
         if (this.paused) return;
+        const slot = HOTKEYS.indexOf(e.code);
+        if (slot >= 0) {
+          e.preventDefault();
+          if (!e.repeat) this.actions?.cast(slot);
+          return;
+        }
         if (vectorFor(e.code)) {
+          this.actions?.cancel();
           e.preventDefault();
           if (!e.repeat) this.keys.press(e.code);
           return;
         }
         if (e.repeat) return;
         if (/^Digit[1-4]$/.test(e.code)) this.choose(Number(e.code[5]) - 1);
+        if (e.code === 'KeyB') this.actions?.backpack();
+        if (e.code === 'KeyV') this.actions?.stairs();
         if (e.code === 'KeyG') this.toggleGrid();
         if (e.code === 'KeyF' && !expand.hidden) expand.click();
         if (e.code === 'Escape' || e.code === 'Numpad5') this.stop();
@@ -80,11 +112,41 @@ export class Hud {
     this.update(motion.tile);
   }
 
+  public setFloor(motion: Motion, cave: boolean) {
+    this.keys.clear();
+    this.keys = new WalkingKeys(motion);
+    this.cave = cave;
+    this.zone.textContent = cave ? 'Cavernas' : 'Havenreach';
+    this.paths.hidden = !cave;
+    document.body.dataset.floor = cave ? 'cave' : 'surface';
+    this.update(motion.tile);
+  }
+
+  public inventory(opened: boolean) {
+    if (this.backpack.getAttribute('aria-expanded') !== String(opened))
+      this.backpack.setAttribute('aria-expanded', String(opened));
+  }
+
+  public route(index: number, alive: boolean, empty: boolean) {
+    const label = alive ? (index ? 'Magno' : 'Dragón') : empty ? 'Invocar' : 'Botín';
+    const button = this.sides[index];
+    const span = button.querySelector('span')!;
+    if (span.textContent !== label) span.textContent = label;
+    const title =
+      (alive ? 'Atacar al ' : empty ? 'Volver a invocar al ' : 'Abrir el botín del ') +
+      (index ? 'dragón magno' : 'dragón');
+    if (button.title !== title) {
+      button.title = title;
+      button.setAttribute('aria-label', title);
+    }
+  }
+
   public get paused(): boolean {
     return this.guide.open;
   }
   public stop(): void {
     this.keys.clear();
+    this.actions?.cancel();
   }
   public dispose(): void {
     this.stop();
@@ -94,7 +156,7 @@ export class Hud {
   public update(tile: Tile): void {
     if (this.last === tile) return;
     this.last = tile;
-    this.coords.textContent = 'X ' + tile.x + '  Y ' + tile.y + '  Z 0';
+    this.coords.textContent = 'X ' + tile.x + '  Y ' + tile.y + (this.cave ? '  Z -1' : '  Z 0');
   }
 
   private choose(index: number): void {
@@ -104,6 +166,7 @@ export class Hud {
       this.portraits[index].focus({ preventScroll: true });
     }
     this.selected = index;
+    this.actions?.select(index);
     this.portraits.forEach((button, i) => button.setAttribute('aria-pressed', String(index === i)));
   }
 

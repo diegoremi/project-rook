@@ -1,0 +1,1726 @@
+{ "columns":8,
+ "image":"cave-ether.png",
+ "imageheight":512,
+ "imagewidth":256,
+ "margin":0,
+ "name":"cave-ether",
+ "objectalignment":"bottomleft",
+ "spacing":0,
+ "tilecount":128,
+ "tiledversion":"1.11.0",
+ "tileheight":32,
+ "tiles":[
+        {
+         "id":0,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":1,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":2,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":3,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":4,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":5,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":6,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":7,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":8,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":9,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":10,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":11,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":12,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":13,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":14,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":15,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":16,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":17,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":18,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":19,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":20,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":21,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":22,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":23,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":24,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":25,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":26,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":27,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":28,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":29,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":30,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":31,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":32,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":33,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":34,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":35,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":36,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":37,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":38,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":39,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":40,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":41,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":42,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":43,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":44,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":45,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":46,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":47,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":48,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":49,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":50,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":51,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":52,
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":53,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":54,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":55,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":56,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":57,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":58,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":59,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":60,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":61,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":62,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":63,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":64,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":65,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":66,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":67,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":68,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":69,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":70,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":71,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":72,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":73,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":74,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":75,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":76,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":77,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":78,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":79,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":80,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":81,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":82,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":83,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":84,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":85,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":86,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":87,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":88,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":89,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":90,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":91,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":92,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":93,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":94,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":95,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":96,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":97,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":98,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":99,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":100,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":101,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":102,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":103,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":104,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":105,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":106,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":107,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":108,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":109,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":110,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":111,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":112,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":113,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":114,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":115,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":116,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":117,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":118,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":119,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":120,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":121,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":122,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":123,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":124,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":125,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":126,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        },
+        {
+         "id":127,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":true
+                }],
+         "type":"Manantial de \u00e9ter"
+        }],
+ "tilewidth":32,
+ "type":"tileset",
+ "version":"1.10",
+ "wangsets":[
+        {
+         "colors":[
+                {
+                 "color":"#15faac",
+                 "name":"Manantial de \u00e9ter",
+                 "probability":1,
+                 "tile":64
+                }],
+         "name":"Manantial de \u00e9ter",
+         "tile":64,
+         "type":"corner",
+         "wangtiles":[
+                {
+                 "tileid":0,
+                 "wangid":[0, 0, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":1,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":2,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":3,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":4,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":5,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":6,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":7,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":8,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":9,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":10,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":11,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":12,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":13,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":14,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":15,
+                 "wangid":[0, 0, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":16,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":17,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":18,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":19,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":20,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":21,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":22,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":23,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":24,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":25,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":26,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":27,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":28,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":29,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":30,
+                 "wangid":[0, 0, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":31,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":32,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":33,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":34,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":35,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":36,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":37,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":38,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":39,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":40,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":41,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":42,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":43,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":44,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":45,
+                 "wangid":[0, 0, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":46,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":47,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":48,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":49,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":50,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":51,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":52,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":53,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":54,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":55,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":56,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":57,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":58,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":59,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":60,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":61,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":62,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":63,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":64,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":65,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":66,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":67,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":68,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":69,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":70,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":71,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":72,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":73,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":74,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":75,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":76,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":77,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":78,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":79,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":80,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":81,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":82,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":83,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":84,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":85,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":86,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":87,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":88,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":89,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":90,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":91,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":92,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":93,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":94,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":95,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":96,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":97,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":98,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":99,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":100,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":101,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":102,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":103,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":104,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":105,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":106,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":107,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":108,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":109,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":110,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":111,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":112,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":113,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":114,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":115,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":116,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":117,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":118,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":119,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":120,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":121,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":122,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":123,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":124,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":125,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":126,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":127,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                }]
+        }]
+}

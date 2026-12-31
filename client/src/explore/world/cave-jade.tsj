@@ -1,0 +1,1726 @@
+{ "columns":8,
+ "image":"cave-jade.png",
+ "imageheight":512,
+ "imagewidth":256,
+ "margin":0,
+ "name":"cave-jade",
+ "objectalignment":"bottomleft",
+ "spacing":0,
+ "tilecount":128,
+ "tiledversion":"1.11.0",
+ "tileheight":32,
+ "tiles":[
+        {
+         "id":0,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":1,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":2,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":3,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":4,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":5,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":6,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":7,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":8,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":9,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":10,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":11,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":12,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":13,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":14,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":15,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":16,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":17,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":18,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":19,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":20,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":21,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":22,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":23,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":24,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":25,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":26,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":27,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":28,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":29,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":30,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":31,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":32,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":33,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":34,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":35,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":36,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":37,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":38,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":39,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":40,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":41,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":42,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":43,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":44,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":45,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":46,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":47,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":48,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":49,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":50,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":51,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":52,
+         "type":"Caverna de jade"
+        },
+        {
+         "id":53,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":54,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":55,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":56,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":57,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":58,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":59,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":60,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":61,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":62,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":63,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":64,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":65,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":66,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":67,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":68,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":69,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":70,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":71,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":72,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":73,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":74,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":75,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":76,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":77,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":78,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":79,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":80,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":81,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":82,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":83,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":84,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":85,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":86,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":87,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":88,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":89,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":90,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":91,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":92,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":93,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":94,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":95,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":96,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":97,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":98,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":99,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":100,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":101,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":102,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":103,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":104,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":105,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":106,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":107,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":108,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":109,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":110,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":111,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":112,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":113,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":114,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":115,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":116,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":117,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":118,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":119,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":120,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":121,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":122,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":123,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":124,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":125,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":126,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        },
+        {
+         "id":127,
+         "properties":[
+                {
+                 "name":"blocked",
+                 "type":"bool",
+                 "value":false
+                }],
+         "type":"Caverna de jade"
+        }],
+ "tilewidth":32,
+ "type":"tileset",
+ "version":"1.10",
+ "wangsets":[
+        {
+         "colors":[
+                {
+                 "color":"#34766f",
+                 "name":"Caverna de jade",
+                 "probability":1,
+                 "tile":64
+                }],
+         "name":"Caverna de jade",
+         "tile":64,
+         "type":"corner",
+         "wangtiles":[
+                {
+                 "tileid":0,
+                 "wangid":[0, 0, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":1,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":2,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":3,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":4,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":5,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":6,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":7,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":8,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":9,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":10,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":11,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":12,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":13,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":14,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":15,
+                 "wangid":[0, 0, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":16,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":17,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":18,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":19,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":20,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":21,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":22,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":23,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":24,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":25,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":26,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":27,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":28,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":29,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":30,
+                 "wangid":[0, 0, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":31,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":32,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":33,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":34,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":35,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":36,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":37,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":38,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":39,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":40,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":41,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":42,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":43,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":44,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":45,
+                 "wangid":[0, 0, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":46,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":47,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":48,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":49,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":50,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":51,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":52,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":53,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":54,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":55,
+                 "wangid":[0, 1, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":56,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":57,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":58,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":59,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":60,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":61,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":62,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":63,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":64,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":65,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":66,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":67,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":68,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":69,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":70,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":71,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":72,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":73,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":74,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":75,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":76,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":77,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":78,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":79,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":80,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":81,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":82,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":83,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":84,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":85,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":86,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":87,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":88,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":89,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":90,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":91,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":92,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":93,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":94,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":95,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":96,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":97,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":98,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":99,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":100,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":101,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":102,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":103,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":104,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":105,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":106,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":107,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":108,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":109,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":110,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":111,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":112,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":113,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":114,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":115,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":116,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":117,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":118,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":119,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":120,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":121,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":122,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":123,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":124,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":125,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":126,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":127,
+                 "wangid":[0, 1, 0, 1, 0, 1, 0, 1]
+                }]
+        }]
+}

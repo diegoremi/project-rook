@@ -19,9 +19,24 @@
         aria-pressed="false"
       >
         <img src="/src/explore/art/rook.svg" alt="" />
-        <span>Havenreach<span id="position"></span></span>
+        <span><span id="zone">Havenreach</span><span id="position"></span></span>
       </button>
+      <nav class="plaque" id="paths" aria-label="Rutas de las cavernas" hidden>
+        <button id="west" title="Ir al dragón"><span>Dragón</span></button>
+        <button id="up" aria-keyshortcuts="V" title="Ir a la escalera (V)">Subir</button>
+        <button id="east" title="Ir al dragón magno"><span>Magno</span></button>
+      </nav>
       <div class="tools">
+        <button
+          id="backpack"
+          class="plaque icon"
+          title="Mochila (B)"
+          aria-label="Mochila"
+          aria-keyshortcuts="B"
+          aria-expanded="false"
+        >
+          <i></i>
+        </button>
         <button
           id="help"
           class="plaque icon"
@@ -52,28 +67,102 @@
         </button>
       </div>
     </header>
-    <nav id="heroes" class="plaque" aria-label="Elegir personaje">
-      <button aria-pressed="true" aria-keyshortcuts="1">
-        <span class="portrait"><kbd>1</kbd></span
-        >Guerrero
-      </button>
-      <button aria-pressed="false" aria-keyshortcuts="2">
-        <span class="portrait"><kbd>2</kbd></span
-        >Sacerdote
-      </button>
-      <button aria-pressed="false" aria-keyshortcuts="3">
-        <span class="portrait"><kbd>3</kbd></span
-        >Mago
-      </button>
-      <button aria-pressed="false" aria-keyshortcuts="4">
-        <span class="portrait"><kbd>4</kbd></span
-        >Arquero
-      </button>
-    </nav>
+    <aside id="dock" aria-label="Personajes y combate">
+      <div id="notice" role="status" hidden></div>
+      <div id="buff" hidden></div>
+      <div id="skill-tip" role="tooltip" hidden></div>
+      <div class="plaque tray">
+        <nav id="heroes" aria-label="Elegir personaje">
+          <button aria-pressed="true" aria-keyshortcuts="1">
+            <span class="portrait"><kbd>1</kbd></span
+            >Guerrero
+          </button>
+          <button aria-pressed="false" aria-keyshortcuts="2">
+            <span class="portrait"><kbd>2</kbd></span
+            >Sacerdote
+          </button>
+          <button aria-pressed="false" aria-keyshortcuts="3">
+            <span class="portrait"><kbd>3</kbd></span
+            >Mago
+          </button>
+          <button aria-pressed="false" aria-keyshortcuts="4">
+            <span class="portrait"><kbd>4</kbd></span
+            >Arquera
+          </button>
+        </nav>
+        <section id="stats" aria-label="Estado del personaje">
+          <div class="stat">
+            <svg viewBox="0 0 18 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path
+                fill="#ffb06a"
+                d="M3 0h4v2h4V0h4v2h2v2h1v4h-2v2h-2v2h-2v2h-2v2H8v-2H6v-2H4v-2H2V8H0V4h1V2h2Z"
+              />
+              <path
+                fill="#aa1633"
+                d="M3 1h4v2h4V1h4v2h1v2h1v3h-2v2h-2v2h-2v2H9v1H8v-2H6v-2H4V9H2V7H1V4h2Z"
+              />
+              <path fill="#ff3a3c" d="M3 2h4v2h4V2h4v6h-3v2h-2v2H8v-2H6V9H4V7H2V4h1Z" />
+              <path fill="#fff5da" d="M4 3h3v2H5v2H3V5h1Z" />
+            </svg>
+            <div class="meter" id="hp" role="meter" aria-label="Vida" aria-valuemin="0">
+              <b></b>
+            </div>
+          </div>
+          <div class="stat">
+            <svg viewBox="0 0 18 18" aria-hidden="true" shape-rendering="crispEdges">
+              <path
+                fill="#99eeff"
+                d="M8 0h2v2h2v3h2v2h2v3h1v4h-2v2h-2v2H5v-2H3v-2H1v-4h1V7h2V5h2V2h2Z"
+              />
+              <path
+                fill="#1956ca"
+                d="M8 2h2v2h1v2h2v2h2v2h1v4h-2v1h-2v2H6v-2H4v-2H2v-3h1V8h2V6h2V4h1Z"
+              />
+              <path fill="#299df9" d="M8 3h2v3h2v3h2v4H4V9h1V7h2V5h1Z" />
+              <path fill="#f8ffff" d="M7 7h2v2H7v3H5V9h2Z" />
+            </svg>
+            <div class="meter" id="mp" role="meter" aria-label="Maná" aria-valuemin="0">
+              <b></b>
+            </div>
+          </div>
+        </section>
+        <nav id="spells" aria-label="Habilidades"></nav>
+      </div>
+    </aside>
     <dialog id="guide" aria-labelledby="guide-title">
       <form method="dialog" class="plaque">
         <h1 id="guide-title">Controles</h1>
         <dl>
+          <dt>Atacar</dt>
+          <dd>
+            Toca el muñeco, una diana o un dragón. Con <kbd>Espacio</kbd> repites el ataque básico.
+          </dd>
+          <dt>Habilidades</dt>
+          <dd>Toca un icono o usa <kbd>R</kbd>, <kbd>T</kbd> o <kbd>Y</kbd> según tu personaje.</dd>
+          <dt>Cavernas</dt>
+          <dd>
+            Toca la escalera o pulsa <kbd>V</kbd> para ir a ella. Bajo tierra, elige Dragón o Magno
+            para acercarte y atacar.
+          </dd>
+          <dt>Esquivar</dt>
+          <dd>
+            Sal de las casillas marcadas antes del aliento. El fuego del Magno sigue quemando. Un
+            golpe letal te devuelve toda la vida.
+          </dd>
+          <dt>Botín</dt>
+          <dd>
+            Toca el cuerpo. Usa Desollar y Cortar carne una vez por dragón. Pulsa Recoger todo.
+            Cuando esté vacío, toca Invocar para repetir.
+          </dd>
+          <dt>Mochila</dt>
+          <dd>
+            <kbd>B</kbd> abre la mochila de tu personaje. Arrastra objetos o usa Mover o dividir.
+            Toca una bolsa para abrirla.
+          </dd>
+          <dt>Entrenar</dt>
+          <dd>
+            El muñeco responde al recibir daño. Prueba una cura o activa tu escudo antes del golpe.
+          </dd>
           <dt>Caminar</dt>
           <dd>Flechas o <kbd>W A S D</kbd></dd>
           <dt>Diagonal</dt>
