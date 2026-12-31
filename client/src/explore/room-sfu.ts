@@ -178,7 +178,9 @@ export class RoomSfu implements VoiceBackend {
     const response = await fetch(url, {
       method,
       headers: { Authorization: `Bearer ${this.secret}`, 'Content-Type': 'application/json' },
-      redirect: 'error',
+      // The Worker's 2026-10-01 compatibility date rejects 'error' before
+      // sending. Never follow a redirect with the SFU secret. A 3xx fails below.
+      redirect: 'manual',
       signal: AbortSignal.timeout(6000),
       body: JSON.stringify(body),
     });

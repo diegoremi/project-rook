@@ -117,9 +117,24 @@ describe('Room voice through the Cloudflare Realtime SFU', () => {
       expect(String(url).startsWith(base)).toBe(true);
       expect(options).toMatchObject({
         headers: { Authorization: 'Bearer secret' },
-        redirect: 'error',
+        redirect: 'manual',
       });
     }
+  });
+
+  it('rejects a redirected session request without forwarding credentials or publishing', async () => {
+    request.mockResolvedValueOnce(Response.redirect('https://elsewhere.invalid/', 307));
+    sfu.receive(0, offer);
+    await flush();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith(
+      base + 'new',
+      expect.objectContaining({ redirect: 'manual' }),
+    );
+    expect(send.mock.calls).toEqual([
+      [0, failed],
+      [1, failed],
+    ]);
   });
 
   it('releases even late allocations without forwarding to a replacement link', async () => {
