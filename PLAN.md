@@ -190,6 +190,7 @@ Coordenadas actuales para comprobar el recorrido, en orden X, Y, Z. Los marcador
 2. Comparar capturas con la cuadrícula (`G`) en escritorio y en móvil vertical y horizontal. Mantener la ventana fija para cada comparación. Comprobar tamaño de casilla, personaje y arco al 80 %, 100 % y 120 %, acceso a los controles y visibilidad de ambas guaridas al entrar en escritorio al 100 %.
 3. Recargar con un zoom distinto del predeterminado, comprobar el porcentaje en `H` y restablecerlo con `0` o tocando el porcentaje.
 4. En dos navegadores, activar seguimiento con `P`, cruzar, combatir y volver. Comprobar que el zoom de un jugador no cambia la vista del otro y que al reconectar dentro del plazo de gracia de la sala activa (15 segundos) se conservan el piso y la posición confirmados.
+5. En las cavernas, probar 667 × 375 y 844 × 390 en horizontal. Comparar la invitación y el panel de compañero mientras patrullan ambos dragones. Verificar que los controles no tapen el nombre, la vida ni el aviso de ataque de cada dragón visible y que tocar su nombre siga seleccionando el objetivo correcto. Repetir al girar la pantalla y al cambiar el zoom.
 
 ---
 

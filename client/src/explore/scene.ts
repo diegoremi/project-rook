@@ -305,6 +305,7 @@ export class Exploration extends Phaser.Scene {
 
   private fit(): void {
     const { width, height } = this.scale.gameSize;
+    this.hud.invalidateBounds();
     this.cameras.main.setZoom(cameraZoom(width, height, this.hud.zoom));
   }
 
@@ -555,15 +556,6 @@ export class Exploration extends Phaser.Scene {
       this.shadow.setPosition(x, y - 1);
       this.reveal(x, y);
     }
-    this.pointer.setVisible(
-      !this.stair.pick({ x, y: y - 66 }) &&
-        (this.expedition.below
-          ? this.field.pick({ x, y: y - 66 }) === -1
-          : !practice.some(
-              (p) => Math.abs(p.tile.x - position.x) < 1.5 && Math.abs(p.tile.y - position.y) < 2.5,
-            )),
-    );
-    this.pointer.setPosition(x, y - 66 + (this.reduced ? 0 : 1.5 * Math.sin(time / 250)));
     this.grid.setVisible(this.hud.grid);
     this.target.setVisible(
       (!!target && this.target.x === target.x * TILE && this.target.y === target.y * TILE) ||
@@ -594,6 +586,20 @@ export class Exploration extends Phaser.Scene {
     if (this.lastOverlay !== overlay) {
       document.body.dataset.edge = overlay;
       this.lastOverlay = overlay;
+      this.hud.invalidateBounds();
     }
+    if (this.field instanceof DragonField) {
+      const compact = camera.height <= 560 && camera.width > camera.height;
+      this.field.drawHealth(this.encounter, origin, compact ? this.hud.controlBounds : undefined);
+    }
+    this.pointer.setVisible(
+      !this.stair.pick({ x, y: y - 66 }) &&
+        (this.expedition.below
+          ? this.field.pick({ x, y: y - 66 }) === -1
+          : !practice.some(
+              (p) => Math.abs(p.tile.x - position.x) < 1.5 && Math.abs(p.tile.y - position.y) < 2.5,
+            )),
+    );
+    this.pointer.setPosition(x, y - 66 + (this.reduced ? 0 : 1.5 * Math.sin(time / 250)));
   }
 }

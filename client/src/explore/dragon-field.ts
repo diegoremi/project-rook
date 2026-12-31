@@ -5,6 +5,7 @@ import type { Tile } from './motion';
 import { talonTrail } from './talon-trail';
 import { jawOpen, paintDragon, RIG } from './dragon-rig';
 import { DragonFire } from './dragon-fire';
+import { placeDragonLabel } from './dragon-label';
 import { cavern, lairs } from './havenreach';
 
 type Point = { x: number; y: number };
@@ -14,6 +15,7 @@ const STRIKE_MS = 480;
 const ROAR_MS = 540;
 const ARRIVAL_MS = 640;
 const ALERT_MS = 1150;
+const ALERT_OFFSET = 12;
 const { sin, cos, round, min, max, abs, PI } = Math;
 
 function figure(scene: Phaser.Scene, tile: Tile, index: number, depth: number) {
@@ -229,20 +231,48 @@ export class DragonField {
       );
   }
 
-  private health(fig: Figure, i: number, hp: number, maxHp: number, hero: Point) {
-    const { x, y, bar, label, size } = fig;
-    const baseY = y - size - 12;
+  drawHealth(encounter: Encounter, hero: Point, controls?: readonly DOMRect[]) {
+    this.figures.forEach((fig, i) => {
+      if (!fig.alive) return;
+      const { hp, maxHp } = encounter.battle.targets[i];
+      this.health(fig, i, hp, maxHp, hero, controls);
+    });
+  }
+
+  private health(
+    fig: Figure,
+    i: number,
+    hp: number,
+    maxHp: number,
+    hero: Point,
+    controls?: readonly DOMRect[],
+  ) {
+    const { bar, label } = fig;
     const w = i ? 146 : 116;
-    const behind = abs(hero.x - x) < w / 2 + 22 && abs(hero.y - 25 - baseY + 12) < 40;
-    label.setVisible(!behind);
-    bar.clear();
-    if (behind) return;
     const title = (i ? 'Dragón magno' : 'Dragón') + '  ·  ' + hp;
     if (label.text !== title) label.setText(title);
+    // The alert can switch sides and rises up to 35 units above the bar.
+    const alertRoom = fig.alert ? ALERT_OFFSET + 5 : 0;
+    const anchor = controls
+      ? placeDragonLabel(
+          label.scene.cameras.main,
+          controls,
+          fig,
+          max(w + 6, label.width) + 2 * alertRoom,
+          max(label.height + 5, fig.alert ? 35 : 0),
+        )
+      : { x: fig.x, y: fig.y - fig.size - 12 };
+    bar.clear();
+    if (!anchor || (abs(hero.x - anchor.x) < w / 2 + 22 && abs(hero.y - 25 - anchor.y + 12) < 40)) {
+      label.setVisible(false);
+      return;
+    }
+    const { x, y: baseY } = anchor;
+    label.setVisible(true);
     label.setPosition(x, baseY - 5);
     if (fig.alert) {
       // Put the sight cue on the side facing the hero so it fits on narrow screens.
-      const offset = max(w, label.width) / 2 + 12;
+      const offset = max(w, label.width) / 2 + ALERT_OFFSET;
       const cx = round(x + (hero.x < x ? -offset : offset));
       const lift = this.reduced ? 0 : 6 * sin(PI * min(1, (ALERT_MS - fig.alert) / 270));
       const top = round(baseY - 27 - lift);
@@ -271,7 +301,7 @@ export class DragonField {
     const preparations = encounter.battle.breaths;
     this.figures.forEach((fig, i) => {
       const { body, shadow, label, bar, light, sparks, strike, stride, size } = fig;
-      const { hp, maxHp, tile } = encounter.battle.targets[i];
+      const { hp, tile } = encounter.battle.targets[i];
       if (!hp) {
         if (fig.alive) {
           fig.alive = false;
@@ -377,7 +407,6 @@ export class DragonField {
         fig.emit = null;
       }
       this.illuminate(fig, i, frozen ? 0 : charge);
-      this.health(fig, i, hp, maxHp, hero);
     });
     this.fire.update(ms, encounter.battle);
   }

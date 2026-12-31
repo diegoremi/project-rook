@@ -25,6 +25,13 @@ export class Hud {
   private portraits = document.querySelectorAll<HTMLButtonElement>('#heroes button');
   private last?: Tile;
   private events = new AbortController();
+  private controls = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '#location, #paths, .tools, #duo, #dock, #support, #notice, #buff',
+    ),
+  );
+  private bounds?: DOMRect[];
+  private observer?: ResizeObserver;
 
   constructor(
     motion: Motion,
@@ -44,6 +51,10 @@ export class Hud {
   ) {
     this.keys = this.walking(motion);
     const { signal } = this.events;
+    if (typeof ResizeObserver !== 'undefined') {
+      this.observer = new ResizeObserver(() => this.invalidateBounds());
+      for (const control of this.controls) this.observer.observe(control);
+    }
     this.renderZoom();
     this.zoomOut.addEventListener('click', () => this.setZoom(this.percent - ZOOM_STEP), {
       signal,
@@ -152,6 +163,19 @@ export class Hud {
     return this.percent;
   }
 
+  // The invitation, party panel and spell tray can change size independently.
+  // Share one layout measurement between dragons until the HUD changes.
+  get controlBounds() {
+    if (!this.observer) this.invalidateBounds();
+    return (this.bounds ??= this.controls
+      .map((control) => control.getBoundingClientRect())
+      .filter((rect) => rect.width && rect.height));
+  }
+
+  invalidateBounds() {
+    this.bounds = undefined;
+  }
+
   private setZoom(value: number) {
     if (value === this.percent || value < MIN_ZOOM || value > MAX_ZOOM) return;
     this.percent = value;
@@ -187,6 +211,7 @@ export class Hud {
     this.keys = this.walking(motion);
     this.last = undefined;
     this.cave = cave;
+    this.invalidateBounds();
     this.zone.textContent = cave ? 'Cavernas' : 'Havenreach';
     this.paths.hidden = !cave;
     document.body.dataset.floor = cave ? 'cave' : 'surface';
@@ -225,6 +250,7 @@ export class Hud {
   public dispose(): void {
     this.stop();
     this.events.abort();
+    this.observer?.disconnect();
   }
 
   public update(tile: Tile): void {
