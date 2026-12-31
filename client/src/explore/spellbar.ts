@@ -50,6 +50,7 @@ export class Spellbar {
   private bar = document.querySelector<HTMLElement>('#spells')!;
   private timer = 0;
   private current = -1;
+  private attack = 0;
   private target = 0;
   private buttons: HTMLButtonElement[] = [];
 
@@ -71,7 +72,8 @@ export class Spellbar {
           ? 'Cuerpo a cuerpo'
           : skill.range + ' casillas';
     const affinities = this.battle.targets[this.target]?.affinities;
-    const hit = isAttack(skill.id) && affinities ? previewHit(skill.id, affinities) : null;
+    const hit =
+      isAttack(skill.id) && affinities ? previewHit(skill.id, affinities, this.attack) : null;
     const tip =
       skill.description +
       '\n' +
@@ -143,12 +145,15 @@ export class Spellbar {
     const { battle } = this;
     const changed = battle.targets[this.target]?.affinities !== battle.targets[target]?.affinities;
     this.target = target;
-    if (battle.selected !== this.current || changed) {
+    if (battle.selected !== this.current || changed || this.attack !== battle.gear.attack) {
+      const focused = this.buttons.findIndex((button) => button === document.activeElement);
       if (battle.selected !== this.current) this.timer = 0;
       this.current = battle.selected;
+      this.attack = battle.gear.attack;
       this.tooltip.hidden = true;
       this.buttons = battle.skills.map((skill, i) => this.button(skill, i));
       this.bar.replaceChildren(...this.buttons);
+      this.buttons[focused]?.focus({ preventScroll: true });
     }
     const hero = battle.hero;
     meter(this.health, hero.hp, hero.maxHp);

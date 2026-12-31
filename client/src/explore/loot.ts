@@ -1,24 +1,24 @@
 import { lairs } from './havenreach';
+import { dropsFor, equipment, gear, slots, type GearStats } from './equipment';
 import type { Tile } from './motion';
 
 // Frames in the 4 × 4 item atlas. A container owns its contents, even when moved.
 export const goods = {
-  pack: { name: 'Mochila', frame: 0, max: 1, size: 16 },
-  skin: { name: 'Cuchillo de desuello', frame: 1, max: 1 },
-  carve: { name: 'Cuchillo de carnicero', frame: 2, max: 1 },
-  gold: { name: 'Monedas de oro', frame: 3, max: 999 },
-  scales: { name: 'Escamas de dragón', frame: 4, max: 99 },
-  hide: { name: 'Cuero de dragón', frame: 5, max: 99 },
-  ham: { name: 'Jamón de dragón', frame: 6, max: 99 },
-  fang: { name: 'Colmillo de dragón', frame: 7, max: 99 },
-  redScales: { name: 'Escamas de dragón magno', frame: 8, max: 99 },
-  redHide: { name: 'Cuero de dragón magno', frame: 9, max: 99 },
-  ruby: { name: 'Rubí', frame: 10, max: 99 },
-  heart: { name: 'Corazón de dragón', frame: 11, max: 99 },
-  pouch: { name: 'Bolsa', frame: 12, max: 1, size: 8 },
-  crown: { name: 'Corona de oro', frame: 13, max: 1 },
-  sword: { name: 'Espada antigua', frame: 14, max: 1 },
-  sapphire: { name: 'Zafiro', frame: 15, max: 99 },
+  ...equipment,
+  pack: { rarity: 'common' as const, name: 'Mochila', frame: 0, max: 1, size: 60 },
+  skin: { rarity: 'common' as const, name: 'Cuchillo de desuello', frame: 1, max: 1 },
+  carve: { rarity: 'common' as const, name: 'Cuchillo de carnicero', frame: 2, max: 1 },
+  gold: { rarity: 'common' as const, name: 'Monedas de oro', frame: 3, max: 999 },
+  scales: { rarity: 'rare' as const, name: 'Escamas de dragón', frame: 4, max: 99 },
+  hide: { rarity: 'rare' as const, name: 'Cuero de dragón', frame: 5, max: 99 },
+  ham: { rarity: 'common' as const, name: 'Jamón de dragón', frame: 6, max: 99 },
+  fang: { rarity: 'rare' as const, name: 'Colmillo de dragón', frame: 7, max: 99 },
+  redScales: { rarity: 'epic' as const, name: 'Escamas de dragón magno', frame: 8, max: 99 },
+  redHide: { rarity: 'epic' as const, name: 'Cuero de dragón magno', frame: 9, max: 99 },
+  ruby: { rarity: 'epic' as const, name: 'Rubí', frame: 10, max: 99 },
+  heart: { rarity: 'legendary' as const, name: 'Corazón de dragón', frame: 11, max: 99 },
+  pouch: { rarity: 'common' as const, name: 'Bolsa', frame: 12, max: 1, size: 8 },
+  sapphire: { rarity: 'veryRare' as const, name: 'Zafiro', frame: 15, max: 99 },
 };
 
 export type Item = keyof typeof goods;
@@ -36,13 +36,11 @@ interface Corpse extends Contents {
   tile: Tile;
 }
 interface Save {
+  equipped: Pack[];
+  stash: Pack;
   packs: Pack[];
   bodies: Record<number, Corpse>;
   next: number[];
-}
-interface LegacySave {
-  packs: Pack[];
-  bodies: (Contents | null)[];
 }
 
 function empty(size: number): Pack {
@@ -52,6 +50,10 @@ function empty(size: number): Pack {
 function stack(id: Item, count = 1): Stack {
   const spec = goods[id];
   return 'size' in spec ? { id, count, inside: empty(spec.size) } : { id, count };
+}
+
+function emptyGear() {
+  return Array.from({ length: 4 }, () => empty(slots.length));
 }
 
 function starter(): Pack {
@@ -168,33 +170,32 @@ function pending(body: Corpse) {
   return body.skin > 0 || body.carve > 0 || body.items.some(Boolean);
 }
 
-// Original saves kept one shared container per lair, sometimes with multiple
-// harvest charges. Keep their IDs, contents and "first kill" history intact.
-function migrate({ packs, bodies }: LegacySave): Save | undefined {
-  if (!Array.isArray(bodies) || bodies.length !== lairs.length) return;
-  const next = [0, 1];
-  const migrated: Save = { packs, bodies: {}, next };
-  for (const [source, body] of bodies.entries()) {
-    if (body === null) continue;
-    if (!validContents(body)) return;
-    migrated.bodies[source] = { ...body, source, tile: lairs[source] };
-    next[source] += lairs.length;
-  }
-  return migrated;
-}
-
 function read(saved: string | null): Save | undefined {
   if (!saved) return;
   try {
-    const state: Save | LegacySave = JSON.parse(saved);
+    const state: Save = JSON.parse(saved);
     if (
       !Array.isArray(state?.packs) ||
       state.packs.length !== 4 ||
       !state.packs.every((p) => validPack(p, goods.pack.size))
     )
       return;
-    if (!('next' in state)) return migrate(state);
-    const { bodies, next } = state;
+    const { bodies, next, equipped, stash } = state;
+    if (
+      !Array.isArray(equipped) ||
+      equipped.length !== 4 ||
+      !validPack(stash, 60) ||
+      !equipped.every(
+        (pack, hero) =>
+          validPack(pack, slots.length) &&
+          pack.every((s, i) => {
+            if (!s) return true;
+            const piece = gear(s.id);
+            return piece?.slot === slots[i] && piece.classes.includes(hero);
+          }),
+      )
+    )
+      return;
     if (
       !Array.isArray(next) ||
       next.length !== lairs.length ||
@@ -218,6 +219,23 @@ function read(saved: string | null): Save | undefined {
       )
         return;
     }
+    const seen = new Set<Item>();
+    function unique(pack: Pack): boolean {
+      for (const item of pack) {
+        if (!item) continue;
+        if (item.inside && !unique(item.inside)) return false;
+        if (goods[item.id].rarity !== 'unique') continue;
+        if (seen.has(item.id) || next[1] === 1) return false;
+        seen.add(item.id);
+      }
+      return true;
+    }
+    if (
+      ![...state.packs, ...equipped, stash, ...Object.values(bodies).map((b) => b.items)].every(
+        unique,
+      )
+    )
+      return;
     return state;
   } catch {
     // Invalid or truncated browser data must not prevent the game from launching.
@@ -225,15 +243,40 @@ function read(saved: string | null): Save | undefined {
 }
 
 export class Loot {
+  readonly equipped: Pack[];
+  readonly stash: Pack;
   readonly packs: Pack[];
   readonly bodies: Record<number, Corpse>;
   private readonly next: number[];
 
-  constructor(saved: string | null = null) {
-    const state = read(saved);
+  constructor(saved: string | null = null, state = read(saved)) {
+    this.equipped = state?.equipped ?? emptyGear();
+    this.stash = state?.stash ?? empty(60);
     this.packs = state?.packs ?? Array.from({ length: 4 }, starter);
     this.bodies = state?.bodies ?? {};
     this.next = state?.next ?? [0, 1];
+  }
+
+  static restore(saved: string) {
+    const state = read(saved);
+    if (!state) return undefined;
+    return new Loot(null, state);
+  }
+
+  stats(hero: number): GearStats {
+    const stats = { attack: 0, defense: 0, speed: 0 };
+    for (const stack of this.equipped[hero]) {
+      const item = stack && gear(stack.id);
+      if (!item) continue;
+      stats.attack += item.attack;
+      stats.defense += item.defense;
+      stats.speed += item.speed;
+    }
+    return stats;
+  }
+
+  nextBody(source: number) {
+    return this.next[source];
   }
 
   get corpses(): readonly CorpseMarker[] {
@@ -246,7 +289,13 @@ export class Loot {
     const bodies = Object.fromEntries(
       Object.entries(this.bodies).filter(([, body]) => pending(body)),
     );
-    return JSON.stringify({ packs: this.packs, bodies, next: this.next });
+    return JSON.stringify({
+      packs: this.packs,
+      equipped: this.equipped,
+      stash: this.stash,
+      bodies,
+      next: this.next,
+    });
   }
 
   hasCorpse(id: number): boolean {
@@ -271,7 +320,7 @@ export class Loot {
     for (const key of Object.keys(this.bodies)) {
       if (!this.hasCorpse(Number(key))) delete this.bodies[Number(key)];
     }
-    const body: Corpse = { source, tile: { ...tile }, items: empty(8), skin: 1, carve: 1 };
+    const body: Corpse = { source, tile: { ...tile }, items: empty(28), skin: 1, carve: 1 };
     this.bodies[id] = body;
     const magno = source === 1;
     const gold = (magno ? 120 : 38) + Math.floor(roll() * (magno ? 81 : 38));
@@ -281,11 +330,11 @@ export class Loot {
       if (first || roll() < 0.4) {
         const pouch = stack('pouch');
         pouch.inside![0] = stack('sapphire');
-        const rare = roll();
-        if (rare < 0.4) pouch.inside![1] = stack(rare < 0.2 ? 'sword' : 'crown');
+        if (roll() < 0.4) pouch.inside![1] = stack('ruby');
         deposit(body, pouch);
       }
     } else if (roll() < 0.25) deposit(body, stack('sapphire'));
+    deposit(body, ...dropsFor(source, first).map((id) => stack(id)));
     return id;
   }
 

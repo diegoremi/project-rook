@@ -52,7 +52,7 @@ describe('Inventory transfers', () => {
     const rare = chest.findIndex((s) => s?.id === 'pouch');
     expect(move(chest, rare, root, 2)).toBe(1);
     const inner = pouch[0]!.inside!;
-    expect(inner[1]?.id).toBe('sword');
+    expect(inner[1]?.id).toBe('ruby');
     expect(move(root, 2, pouch)).toBe(0);
     expect(move(root, 2, inner)).toBe(0);
     expect(move(root, 0, inner)).toBe(1);
@@ -154,29 +154,12 @@ describe('Dragon loot', () => {
     expect(new Loot(loot.serialize()).serialize()).toEqual(loot.serialize());
   });
 
-  it('loads old lair containers without changing remaining tools, gold or first-kill history', () => {
-    const packs = new Loot().packs;
-    packs[2][2]!.inside![1] = { id: 'ruby', count: 3 };
-    const items: Pack = Array(8).fill(null);
-    items[1] = { id: 'gold', count: 593 };
-    const bodies = [
-      { items: Array(8).fill(null), skin: 0, carve: 0 },
-      { items, skin: 2, carve: 1 },
-    ];
-    const loaded = new Loot(JSON.stringify({ packs, bodies }));
-    expect(loaded.packs).toEqual(packs);
-    expect(loaded.corpses).toEqual([{ id: 1, source: 1, tile: lairs[1] }]);
-    const loot = new Loot(loaded.serialize());
-    expect(loot.looted(0)).toBe(true);
-    expect(loot.bodies[1].items).toEqual(items);
-    expect(loot.harvest(1, 0, 'skin')).toBeNull();
-    expect(loot.harvest(1, 1, 'skin')).toBeNull();
-    expect(loot.harvest(1, 0, 'skin')).toBeTruthy();
-    expect(total(loot.bodies[1].items, 'redHide')).toBe(4);
-    expect(loot.bodies[1].carve).toBe(1);
-    const next = loot.drop(1, () => 0.99);
-    expect(total(loot.bodies[next].items, 'pouch')).toBe(0);
-    expect(total(loot.bodies[1].items, 'gold')).toBe(593);
+  it('starts from the new loadout instead of reviving previous loot and corpses', () => {
+    const old = new Loot();
+    old.packs[0][4] = { id: 'gold', count: 23 };
+    const previous = JSON.stringify({ packs: old.packs, bodies: [null, null] });
+    expect(Loot.restore(previous)).toBeUndefined();
+    expect(new Loot(previous).serialize()).toEqual(new Loot().serialize());
   });
 
   it('removes spent containers from saves while retaining unique IDs and first Magno reward history', () => {
@@ -208,7 +191,7 @@ describe('Dragon loot', () => {
 describe('Bags panel', () => {
   let bags: Bags;
   const button = (query: string) => document.querySelector<HTMLButtonElement>(query)!;
-  const pack = (i: number) => button(`[data-side="pack"] [data-slot="${i}"]`);
+  const pack = (i: number) => button(`[data-side="pack"] .bag-grid [data-slot="${i}"]`);
   const body = (i: number) => button(`[data-side="loot"] [data-slot="${i}"]`);
   const click = (act: string) => button(`[data-act="${act}"]`).click();
 
@@ -289,8 +272,8 @@ describe('Bags panel', () => {
     click('skin');
     click('carve');
     click('take');
-    expect(pack(5).title).toContain('Escamas de dragón · 3');
-    expect(pack(7).title).toContain('Jamón de dragón · 2');
+    expect(pack(23).title).toContain('Escamas de dragón · 3');
+    expect(pack(25).title).toContain('Jamón de dragón · 2');
     expect(bags.corpses.map((c) => c.id)).toEqual([first]);
     bags.openCorpse(first);
     expect(body(0).title).toContain('57');

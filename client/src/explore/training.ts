@@ -1,6 +1,7 @@
 import { computeDamage } from '../game/combat/CombatSystem';
 import { resolveHit, type Attack, type Affinities, type Affinity } from './affinities';
 import { Dragons, dragonStats, hasSight, type Walkable, type DragonEvent } from './dragons';
+import type { GearStats } from './equipment';
 import type { Tile } from './motion';
 
 export type { DragonEvent } from './dragons';
@@ -93,7 +94,8 @@ interface Target {
 
 function adventurer(hp: number, mp: number) {
   const hero: Hero = { hp, maxHp: hp, mp, maxMp: mp, shield: null, shieldMs: 0, absorb: 0 };
-  return { hero, readyAt: [] as number[], recoverAt: 0 };
+  const gear: GearStats = { attack: 0, defense: 0, speed: 0 };
+  return { hero, gear, readyAt: [] as number[], recoverAt: 0 };
 }
 
 function createParty() {
@@ -122,6 +124,7 @@ function syncManaShield(hero: Hero): void {
 
 interface Impact {
   id: Attack;
+  attackBonus: number;
   at: number;
   victims: number[];
 }
@@ -217,6 +220,13 @@ export class Training {
   public get hero(): Hero {
     return this.party.members[this.selected].hero;
   }
+  public get gear(): Readonly<GearStats> {
+    return this.party.members[this.selected].gear;
+  }
+
+  public setGear(stats: GearStats): void {
+    this.party.members[this.selected].gear = { ...stats };
+  }
 
   public select(index: number): void {
     if (!Number.isInteger(index) || !kits[index] || index === this.selected) return;
@@ -277,7 +287,8 @@ export class Training {
     } else {
       const delay = flight(id, reach);
       this.party.members[this.selected].recoverAt = this.party.now + RECOVERY_MS;
-      this.impacts.push({ id, at: this.now + delay, victims });
+      // Swapping weapons after launch cannot change an in-flight attack.
+      this.impacts.push({ id, at: this.now + delay, victims, attackBonus: this.gear.attack });
       this.impacts.sort((a, b) => a.at - b.at);
       this.events.push({ type: 'cast', id, target: self ? -1 : target, delay });
     }
@@ -332,11 +343,11 @@ export class Training {
     this.now = until;
   }
 
-  private hit({ id, victims }: Impact): void {
+  private hit({ id, victims, attackBonus }: Impact): void {
     for (const target of victims) {
       const enemy = this.targets[target];
       if (!enemy.hp) continue;
-      const hit = resolveHit(id, enemy, this.roll);
+      const hit = resolveHit(id, enemy, this.roll, attackBonus);
       enemy.hp -= hit.amount;
       this.events.push({ type: 'hit', id, target, ...hit });
       if (this.dragons) {
@@ -362,8 +373,9 @@ export class Training {
     this.events.push({ type: 'counter', target: 0, ...this.hurt(computeDamage(16, 4)) });
   }
 
-  private hurt(incoming: number) {
+  private hurt(raw: number) {
     const hero = this.hero;
+    const incoming = Math.max(1, raw - this.gear.defense);
     const absorbed = Math.min(incoming, hero.absorb);
     hero.absorb -= absorbed;
     if (hero.shield === 'mana') hero.mp -= absorbed;

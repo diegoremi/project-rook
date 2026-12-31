@@ -30,11 +30,11 @@ export function isAttack(id: string): id is Attack {
 
 // Preview and actual hits use the same post-defense numbers. Only the final
 // damage is rounded, and resistance still allows a point of chip damage.
-export function previewHit(id: Attack, affinities: Affinities) {
+export function previewHit(id: Attack, affinities: Affinities, attackBonus = 0) {
   const { power, element } = attacks[id];
   const affinity = affinities[element] ?? 'neutral';
   const { multiplier, chance } = rules[affinity];
-  const raw = computeDamage(power, BASE_DEFENSE) * multiplier;
+  const raw = computeDamage(power + attackBonus, BASE_DEFENSE) * multiplier;
   const damage = Math.max(1, Math.round(raw));
   const criticalDamage = chance ? Math.max(1, Math.round(raw * CRITICAL_MULTIPLIER)) : null;
   return { affinity, multiplier, chance, damage, criticalDamage };
@@ -44,8 +44,13 @@ export function resolveHit(
   id: Attack,
   victim: { hp: number; affinities: Affinities },
   roll: () => number,
+  attackBonus = 0,
 ) {
-  const { affinity, chance, damage, criticalDamage } = previewHit(id, victim.affinities);
+  const { affinity, chance, damage, criticalDamage } = previewHit(
+    id,
+    victim.affinities,
+    attackBonus,
+  );
   const critical = criticalDamage !== null && roll() < chance;
   const amount = Math.min(victim.hp, critical ? criticalDamage : damage);
   return { affinity, critical, amount };

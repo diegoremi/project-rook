@@ -101,6 +101,7 @@ export class Motion {
   private step: { to: Tile; elapsed: number; duration: number } | null = null;
   private route: Tile[] = [];
   private goal: Tile | null = null;
+  private speedMultiplier = 1;
 
   constructor(spawn: Tile, walkable: Walkable) {
     if (!validTile(spawn, walkable)) throw new RangeError('Invalid or blocked spawn tile');
@@ -118,6 +119,10 @@ export class Motion {
 
   public get tile(): Tile {
     return this.current;
+  }
+
+  public setSpeed(percent: number): void {
+    this.speedMultiplier = Number.isFinite(percent) && percent > 0 ? 1 + percent / 100 : 1;
   }
 
   public get position(): Tile {
@@ -188,6 +193,8 @@ export class Motion {
   }
 
   public update(deltaMs: number): void {
+    // Scale only future travel, preserving the exact position if boots change mid-step.
+    deltaMs *= this.speedMultiplier;
     if (!Number.isFinite(deltaMs)) return;
     while (deltaMs > 0) {
       if (!this.step) this.beginStep();

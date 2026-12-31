@@ -291,3 +291,331 @@ body[data-edge='south'] .inventory-windows {
     padding-block: 9px;
   }
 }
+
+/* Shared inventory and loot window */
+.inventory-windows {
+  --bag-width: clamp(275px, min(25vw, 39vh), 338px);
+  --cell: calc((var(--bag-width) - 2 * var(--bag-pad) - 22px) / 5);
+}
+.bag-window[data-side='pack'] .bag-grid,
+.bag-window[data-side='loot'] .bag-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #a37d47 #161421;
+  overscroll-behavior: contain;
+  align-content: start;
+  padding: 7px 3px;
+  margin: 0;
+}
+.bag-window[data-side='pack'] .bag-grid {
+  max-height: calc(3.6 * var(--cell) + 12px);
+}
+.bag-window[data-side='loot'] .bag-grid {
+  max-height: min(42vh, calc(6.6 * var(--cell) + 15px));
+}
+.bag-grid .bag-cell {
+  height: auto;
+}
+.bag-art.gear-art {
+  background-image: url('./art/equipment.webp');
+  background-size: 600% 600%;
+}
+[data-rarity='common'] {
+  --tone: #d8d2c1;
+}
+[data-rarity='rare'] {
+  --tone: #72c7ff;
+}
+[data-rarity='veryRare'] {
+  --tone: #52edbe;
+}
+[data-rarity='epic'] {
+  --tone: #cc93ff;
+}
+[data-rarity='legendary'] {
+  --tone: #ffb240;
+}
+[data-rarity='unique'] {
+  --tone: #ff6581;
+}
+.bag-cell[data-rarity] {
+  box-shadow:
+    inset 0 0 0 1.5px var(--tone),
+    inset 0 -4px 9px color-mix(in srgb, var(--tone) 24%, transparent),
+    0 1px 2px #000;
+  background: radial-gradient(ellipse at bottom, #413343, #14131c 80%);
+}
+.bag-cell[data-rarity='unique']::after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  top: 3px;
+  left: 3px;
+  background: #fff5ba;
+  transform: rotate(45deg);
+  box-shadow: 0 0 4px 2px #ff446d;
+}
+.bag-cell .unusable {
+  position: absolute;
+  bottom: 1px;
+  left: 1px;
+  color: #ff9e97;
+  font: bold 15px/1 system-ui;
+  background: #220a11e8;
+  padding: 0 2px 1px;
+  border-radius: 2px;
+}
+.inventory-windows[aria-busy='true'] .bag-content {
+  cursor: progress;
+}
+.inventory-windows[aria-busy='true'] .bag-content button {
+  cursor: progress;
+}
+.paper-doll {
+  padding: 7px 3px;
+  margin-top: 4px;
+  border-top: 1px solid #796040;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  grid-template-columns: var(--cell) minmax(0, 1fr) var(--cell);
+  gap: 6px;
+  grid-auto-flow: column;
+  background: radial-gradient(ellipse at 50% 78%, #63513445, transparent 66%);
+}
+.wear-hero {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1/4;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse closest-side, #493548, #241b2760, transparent);
+}
+.hero-art {
+  width: min(100%, calc(2.6 * var(--cell)));
+  aspect-ratio: 1;
+  background: url('./art/heroes.png') no-repeat 0 0/300% 2000%;
+  image-rendering: pixelated;
+  z-index: 1;
+  filter: drop-shadow(0 3px 1px #050506b0);
+}
+.wear-hero::after {
+  content: '';
+  position: absolute;
+  top: 79%;
+  width: 72%;
+  height: 10%;
+  border: 1px solid #d0a25d9e;
+  background: radial-gradient(ellipse, #fff09366, #bb713630 62%, transparent 65%);
+  border-radius: 50%;
+  box-shadow:
+    0 0 14px #ffa13140,
+    inset 0 0 9px #e99b4d77;
+}
+.wear-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.wear-slot button {
+  background: linear-gradient(155deg, #211c28, #111019);
+  box-shadow:
+    0 0 0 1px #070509,
+    inset 0 0 0 1px #967653,
+    inset 0 0 8px #050509;
+}
+.wear-slot small {
+  position: absolute;
+  font: 600 11px/1 system-ui;
+  color: #d3b994;
+  text-shadow: 0 1px 2px #000;
+}
+.wear-slot:nth-child(-n + 3) small {
+  left: calc(100% + 6px);
+}
+.wear-slot:nth-child(n + 4) small {
+  right: calc(100% + 6px);
+}
+.wear-slot:nth-child(2) small,
+.wear-slot:nth-child(5) small {
+  top: 1px;
+}
+.wear-slot button svg {
+  width: 57%;
+  fill: #725b4150;
+  stroke: #ae9471;
+  stroke-width: 1.35;
+  stroke-linejoin: round;
+}
+.wear-slot.fits button {
+  outline: 2px solid #ffdf84;
+  box-shadow: 0 0 8px #f1a638aa;
+}
+.bonuses {
+  display: flex;
+  justify-content: space-around;
+  gap: 3px;
+  padding: 7px 0;
+  border-block: 1px solid #604f3c;
+  background: #08070e8c;
+}
+.bonuses span {
+  font: 700 12px/1.15 system-ui;
+  color: #cbbba5;
+}
+.bonuses b {
+  color: #ffda7d;
+  font-size: 14px;
+}
+.bag-tabs {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.bag-tabs button {
+  flex: 1;
+  min-height: 30px;
+  color: #cfbdac;
+  font-weight: bold;
+  border-radius: 3px 3px 0 0;
+}
+.bag-tabs [aria-pressed='true'],
+.bag-tabs .over {
+  color: #ffe89f;
+  background: linear-gradient(#55412d, #302525);
+  box-shadow: inset 0 1px #c09862;
+}
+.bag-tabs small {
+  font: 600 12px system-ui;
+}
+.bag-controls {
+  position: sticky;
+  bottom: 0;
+  background: #111018;
+  padding-top: 4px;
+  z-index: 1;
+}
+.item-commands {
+  display: flex;
+  gap: 5px;
+}
+.item-commands button {
+  flex: 1;
+  padding-inline: 3px;
+  font-size: 14px;
+}
+.item-commands [data-act='equip'] {
+  color: #251304;
+  background: linear-gradient(#ffe9a9, #dba13e);
+  text-shadow: none;
+}
+.item-readout {
+  position: fixed;
+  z-index: 4;
+  top: calc(var(--bag-top) + 4px);
+  right: calc(var(--bag-width) + var(--bag-inset) + 9px);
+  pointer-events: none;
+  max-width: 258px;
+}
+.item-readout.is-loot {
+  left: calc(var(--bag-width) + var(--bag-inset) + 9px);
+  right: auto;
+}
+.item-details {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid color-mix(in srgb, var(--tone) 70%, #392930);
+  border-radius: 5px;
+  background: linear-gradient(130deg, #211d2a, #131019);
+  padding: 7px;
+  text-align: left;
+}
+.item-details strong {
+  font-size: 16px;
+  color: var(--tone);
+  line-height: 1.1;
+}
+.item-details small,
+.item-details span {
+  display: block;
+  font: 500 13px/1.3 system-ui;
+  color: #f1e8d9;
+}
+.item-details small {
+  color: var(--tone);
+  font-weight: 650;
+}
+.item-details span.restricted {
+  color: #ffafa0;
+}
+.item-details .bag-art {
+  width: 46px;
+}
+.item-readout .item-details {
+  box-shadow: 0 3px 9px #09061499;
+}
+@media (max-height: 810px) {
+  .inventory-windows {
+    --cell: min(46px, calc((var(--bag-width) - 2 * var(--bag-pad) - 22px) / 5));
+  }
+  .bag-window[data-side='pack'] .bag-grid {
+    max-height: 145px;
+  }
+  .wear-slot small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 930px) {
+  .inventory-windows {
+    --bag-width: clamp(212px, 29vw, 266px);
+  }
+  .wear-slot small {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .inventory-windows {
+    --bag-width: min(275px, 75vw);
+  }
+  .inventory-windows:has([data-side='loot']) {
+    --bag-width: min(240px, calc(50vw - 8px));
+  }
+  .bag-window[data-side='pack'] .bag-grid,
+  .bag-window[data-side='loot'] .bag-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .item-readout {
+    display: none;
+  }
+  .item-commands {
+    flex-wrap: wrap;
+  }
+  .item-commands button {
+    min-width: 64px;
+    font-size: 13px;
+  }
+  .bag-tabs button {
+    font-size: 13px;
+  }
+  .item-details .bag-art {
+    display: none;
+  }
+  .bonuses span,
+  .bonuses b {
+    font-size: 11px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+@media (max-height: 560px) {
+  .inventory-windows {
+    --bag-width: clamp(170px, 30vw, 255px);
+  }
+  .bag-controls {
+    position: static;
+  }
+}

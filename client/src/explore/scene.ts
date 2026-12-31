@@ -1,5 +1,6 @@
 import { Remains } from './remains';
 import { Expedition } from './expedition';
+import type { InventoryStore } from './inventory-store';
 import { Bags } from './bags';
 import { DragonField } from './dragon-field';
 import { Stairway } from './stairway';
@@ -25,6 +26,16 @@ const TOP_CLEARANCE = 120;
 const BOTTOM_CLEARANCE = 220;
 
 export class Exploration extends Phaser.Scene {
+  constructor(private readonly store: InventoryStore) {
+    super('Havenreach');
+  }
+
+  private syncGear() {
+    const stats = this.bags.stats;
+    this.encounter.battle.setGear(stats);
+    this.motion.setSpeed(stats.speed);
+  }
+
   private expedition = new Expedition(() => this.bags.corpses);
   private remains?: Remains;
   private get motion() {
@@ -86,7 +97,11 @@ export class Exploration extends Phaser.Scene {
       loading.textContent = 'No se pudo cargar el mapa. Recarga la página para reintentar.';
       return;
     }
-    this.bags = new Bags((message) => this.bar.notify(message));
+    this.bags = new Bags(
+      (message) => this.bar.notify(message),
+      this.store,
+      () => this.syncGear(),
+    );
     lairs.forEach((_, i) => {
       try {
         const readyAt = Number(localStorage.getItem('project-rook.respawn.' + i));
@@ -128,6 +143,7 @@ export class Exploration extends Phaser.Scene {
     this.lastFrame = -1;
     this.pose = this.hurt = this.rejectedUntil = 0;
     this.hud.setFloor(this.motion, this.expedition.below);
+    this.syncGear();
     this.bar = new Spellbar(this.encounter.battle, (i) => this.cast(i));
     this.reveal = buildWorld(this, this.world);
     this.stair = new Stairway(this, this.world.stair, this.expedition.below);
