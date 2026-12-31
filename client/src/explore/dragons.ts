@@ -1,4 +1,4 @@
-import { routeTo, type Tile } from './motion';
+import { distance, hasSight, routeTo, type Tile, type Walkable } from './motion';
 import type { Affinities } from './affinities';
 
 export type DragonEvent =
@@ -8,7 +8,6 @@ export type DragonEvent =
   | { type: 'respawn'; source: number }
   | { type: 'defeat'; source: number; tile: Tile };
 
-export type Walkable = (x: number, y: number) => boolean;
 export type DragonMode = 'patrol' | 'chase' | 'return' | 'dead';
 type Target = { tile: Tile; hp: number; maxHp: number; respawnMs: number };
 type DamageResult = { damage: number; absorbed: number };
@@ -39,7 +38,7 @@ type Dragon = {
 
 const RANGE = 7;
 const SIGHT = 8;
-const LEASH = 10;
+export const DRAGON_LEASH = 10;
 const BURN_INTERVAL = 600;
 const BURN_DURATION = 2800;
 const THINK_MS = 50;
@@ -68,33 +67,6 @@ export const dragonStats = [
     respawn: 30000,
   },
 ];
-
-const distance = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-
-// Follow the ray through cell boundaries. A diagonal gap between two rocks is
-// closed to sight and contact attacks, just as it is to walking.
-export function hasSight(from: Tile, to: Tile, open: Walkable): boolean {
-  const dx = Math.abs(to.x - from.x),
-    dy = Math.abs(to.y - from.y);
-  const sx = Math.sign(to.x - from.x),
-    sy = Math.sign(to.y - from.y);
-  let x = from.x,
-    y = from.y;
-  for (let i = 0, j = 0; i < dx || j < dy; ) {
-    const crossing = (2 * i + 1) * dy - (2 * j + 1) * dx;
-    if (crossing === 0 && (!open(x + sx, y) || !open(x, y + sy))) return false;
-    if (crossing <= 0) {
-      x += sx;
-      i++;
-    }
-    if (crossing >= 0) {
-      y += sy;
-      j++;
-    }
-    if (!open(x, y)) return false;
-  }
-  return true;
-}
 
 function cone(origin: Tile, aim: Tile, spread: number, open: Walkable): Tile[] {
   const dx = aim.x - origin.x;
@@ -253,7 +225,7 @@ export class Dragons {
 
   private canEnter(d: Dragon, x: number, y: number) {
     return (
-      distance(d.home, { x, y }) <= LEASH &&
+      distance(d.home, { x, y }) <= DRAGON_LEASH &&
       this.open(x, y) &&
       !this.actors.some(
         (other) =>
@@ -322,8 +294,8 @@ export class Dragons {
       const locked = d.mode === 'chase' && d.focus === player.id;
       const range = distance(d.target.tile, player.tile);
       if (
-        range > (locked ? LEASH : SIGHT) ||
-        distance(d.home, player.tile) > LEASH ||
+        range > (locked ? DRAGON_LEASH : SIGHT) ||
+        distance(d.home, player.tile) > DRAGON_LEASH ||
         !hasSight(d.target.tile, player.tile, this.open)
       )
         continue;
@@ -360,7 +332,7 @@ export class Dragons {
     } else if (
       d.mode === 'chase' &&
       (now >= d.trackUntil ||
-        !players.some((p) => p.id === d.focus && distance(home, p.tile) <= LEASH))
+        !players.some((p) => p.id === d.focus && distance(home, p.tile) <= DRAGON_LEASH))
     ) {
       d.mode = 'return';
       d.stepAt = now;
@@ -388,7 +360,7 @@ export class Dragons {
         target.tile,
         hero.tile,
         stats.spread,
-        (x, y) => distance(home, { x, y }) <= LEASH && this.open(x, y),
+        (x, y) => distance(home, { x, y }) <= DRAGON_LEASH && this.open(x, y),
       );
       d.breath = { at: now + stats.warning, duration: stats.warning, tiles };
       return;

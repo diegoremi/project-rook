@@ -16,7 +16,6 @@ export interface RoomSave {
 
 type Welcome = Extract<ServerMessage, { type: 'welcome' }>;
 type Result = 'ok' | 'invalid' | 'conflict';
-const seats = [0, 1] as const;
 const between = (n: number, min: number, max: number) =>
   Number.isSafeInteger(n) && n >= min && n <= max;
 const target = (n: number) => n === ALLY || between(n, -1, 2);
@@ -162,9 +161,7 @@ export class RoomSession {
     const updates = this.world.tick(elapsed);
     const frames = new Map<Seat, Frame>();
     let changed = false;
-    for (const seat of seats) {
-      const id = this.ids.get(seat);
-      if (id === undefined) continue;
+    for (const [seat, id] of this.ids) {
       const frame = updates.get(id)!;
       for (const { source, tile, remaining } of frame.drops) {
         this.loot.drop(source, tile);
@@ -172,7 +169,7 @@ export class RoomSession {
         changed = true;
       }
       // Never let a client generate a second copy of this kill.
-      frame.drops = [];
+      frame.drops.length = 0;
       frames.set(seat, frame);
     }
     if (changed && this.save) {

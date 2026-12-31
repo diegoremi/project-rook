@@ -121,6 +121,7 @@ export class ConnectionManager {
   private readonly events: ConnectionEvents;
   private readonly serverUrl: string;
   private accessToken: string | null = null;
+  private gameEvents?: GameEvents;
 
   constructor(events: ConnectionEvents, serverUrl: string = SERVER_URL_DEFAULT) {
     this.events = events;
@@ -143,159 +144,68 @@ export class ConnectionManager {
     const conn = builder.build();
 
     conn.onreconnecting(() => this.emit('Reconnecting'));
-    conn.onreconnected(() => this.emit('Connected'));
-    conn.onclose(() => this.emit('Disconnected'));
+    conn.onreconnected(() => {
+      this.emit('Connected');
+      this.gameEvents?.onReconnected();
+    });
+    conn.onclose(() => {
+      this.emit('Disconnected');
+      this.gameEvents?.onDisconnected();
+    });
+
+    // Bind once per connection, even if a restarted scene replaces its callbacks.
+    conn.on('PlayerMoved', (event: PlayerMovedEvent) => this.gameEvents?.onPlayerMoved(event));
+    conn.on('MoveRejected', (event: MoveRejectedEvent) => this.gameEvents?.onMoveRejected(event));
+    conn.on('PlayerEntered', (event: PlayerEnteredEvent) => this.gameEvents?.onPlayerEntered(event));
+    conn.on('PlayerLeft', (event: PlayerLeftEvent) => this.gameEvents?.onPlayerLeft(event));
+    conn.on('OtherPlayerMoved', (event: OtherPlayerMovedEvent) => this.gameEvents?.onOtherPlayerMoved(event));
+    conn.on('ChatMessage', (event: ChatMessageEvent) => this.gameEvents?.onChatMessage(event));
+    conn.on('ChatRejected', (event: ChatRejectedEvent) => this.gameEvents?.onChatRejected(event));
+    conn.on('CreatureMoved', (event: CreatureMovedEvent) => this.gameEvents?.onCreatureMoved(event));
+    conn.on('CreatureEntered', (event: CreatureEnteredEvent) => this.gameEvents?.onCreatureEntered(event));
+    conn.on('CreatureLeft', (event: CreatureLeftEvent) => this.gameEvents?.onCreatureLeft(event));
+    conn.on('CreatureDamaged', (event: CreatureDamagedEvent) => this.gameEvents?.onCreatureDamaged(event));
+    conn.on('CreatureDied', (event: CreatureDiedEvent) => this.gameEvents?.onCreatureDied(event));
+    conn.on('CreatureRespawned', (event: CreatureRespawnedEvent) => this.gameEvents?.onCreatureRespawned(event));
+    conn.on('PlayerHealthChanged', (event: PlayerHealthChangedEvent) => this.gameEvents?.onPlayerHealthChanged(event));
+    conn.on('PlayerDamaged', (event: PlayerDamagedEvent) => this.gameEvents?.onPlayerDamaged(event));
+    conn.on('PlayerDefeated', (event: PlayerDefeatedEvent) => this.gameEvents?.onPlayerDefeated(event));
+    conn.on('ExperienceGained', (event: ExperienceGainedEvent) => this.gameEvents?.onExperienceGained(event));
+    conn.on('AttackRejected', (event: AttackRejectedEvent) => this.gameEvents?.onAttackRejected(event));
+    conn.on('CorpseCreated', (event: CorpseCreatedEvent) => this.gameEvents?.onCorpseCreated(event));
+    conn.on('CorpseRemoved', (event: CorpseRemovedEvent) => this.gameEvents?.onCorpseRemoved(event));
+    conn.on('ItemPickedUp', (event: ItemPickedUpEvent) => this.gameEvents?.onItemPickedUp(event));
+    conn.on('InventoryUpdated', (event: InventoryUpdatedEvent) => this.gameEvents?.onInventoryUpdated(event));
+    conn.on('InventoryRejected', (event: InventoryRejectedEvent) => this.gameEvents?.onInventoryRejected(event));
+    conn.on('GroundItemCreated', (event: GroundItemCreatedEvent) => this.gameEvents?.onGroundItemCreated(event));
+    conn.on('GroundItemRemoved', (event: GroundItemRemovedEvent) => this.gameEvents?.onGroundItemRemoved(event));
+    conn.on('GroundItemRejected', (event: GroundItemRejectedEvent) => this.gameEvents?.onGroundItemRejected(event));
+    conn.on('BankSnapshot', (event: BankSnapshotEvent) => this.gameEvents?.onBankSnapshot(event));
+    conn.on('BankUpdated', (event: BankUpdatedEvent) => this.gameEvents?.onBankUpdated(event));
+    conn.on('BankRejected', (event: BankRejectedEvent) => this.gameEvents?.onBankRejected(event));
+    conn.on('NpcEntered', (event: NpcEnteredEvent) => this.gameEvents?.onNpcEntered(event));
+    conn.on('NpcLeft', (event: NpcLeftEvent) => this.gameEvents?.onNpcLeft(event));
+    conn.on('DialogueResponse', (event: DialogueResponseEvent) => this.gameEvents?.onDialogueResponse(event));
+    conn.on('ShopOpened', (event: ShopOpenedEvent) => this.gameEvents?.onShopOpened(event));
+    conn.on('ShopClosed', (event: ShopClosedEvent) => this.gameEvents?.onShopClosed(event));
+    conn.on('PurchaseResult', (event: PurchaseResultEvent) => this.gameEvents?.onPurchaseResult(event));
+    conn.on('ShopRejected', (event: ShopRejectedEvent) => this.gameEvents?.onShopRejected(event));
+    conn.on('NpcRejected', (event: ShopRejectedEvent) => this.gameEvents?.onShopRejected(event));
+    conn.on('HealthChanged', (event: HealthChangedEvent) => this.gameEvents?.onHealthChanged(event));
+    conn.on('QuestAccepted', (event: QuestAcceptedEvent) => this.gameEvents?.onQuestAccepted(event));
+    conn.on('QuestProgress', (event: QuestProgressEvent) => this.gameEvents?.onQuestProgress(event));
+    conn.on('QuestCompleted', (event: QuestCompletedEvent) => this.gameEvents?.onQuestCompleted(event));
+    conn.on('QuestLogSnapshot', (event: QuestLogSnapshot) => this.gameEvents?.onQuestLogSnapshot(event));
+    conn.on('QuestRejected', (event: QuestRejectedEvent) => this.gameEvents?.onQuestRejected(event));
+    conn.on('DoorUnlocked', (event: DoorUnlockedEvent) => this.gameEvents?.onDoorUnlocked(event));
+    conn.on('SkillProgress', (event: SkillProgressEvent) => this.gameEvents?.onSkillProgress(event));
+    conn.on('LevelUp', (event: LevelUpEvent) => this.gameEvents?.onLevelUp(event));
+    conn.on('DeathPenalty', (event: DeathPenaltyEvent) => this.gameEvents?.onDeathPenalty(event));
     return conn;
   }
 
   public setGameEvents(events: GameEvents): void {
-    this.connection.on('PlayerMoved', (event: PlayerMovedEvent) => {
-      events.onPlayerMoved(event);
-    });
-    this.connection.on('MoveRejected', (event: MoveRejectedEvent) => {
-      events.onMoveRejected(event);
-    });
-    this.connection.on('PlayerEntered', (event: PlayerEnteredEvent) => {
-      events.onPlayerEntered(event);
-    });
-    this.connection.on('PlayerLeft', (event: PlayerLeftEvent) => {
-      events.onPlayerLeft(event);
-    });
-    this.connection.on('OtherPlayerMoved', (event: OtherPlayerMovedEvent) => {
-      events.onOtherPlayerMoved(event);
-    });
-    this.connection.on('ChatMessage', (event: ChatMessageEvent) => {
-      events.onChatMessage(event);
-    });
-    this.connection.on('ChatRejected', (event: ChatRejectedEvent) => {
-      events.onChatRejected(event);
-    });
-    this.connection.on('CreatureMoved', (event: CreatureMovedEvent) => {
-      events.onCreatureMoved(event);
-    });
-    this.connection.on('CreatureEntered', (event: CreatureEnteredEvent) => {
-      events.onCreatureEntered(event);
-    });
-    this.connection.on('CreatureLeft', (event: CreatureLeftEvent) => {
-      events.onCreatureLeft(event);
-    });
-    this.connection.on('CreatureDamaged', (event: CreatureDamagedEvent) => {
-      events.onCreatureDamaged(event);
-    });
-    this.connection.on('CreatureDied', (event: CreatureDiedEvent) => {
-      events.onCreatureDied(event);
-    });
-    this.connection.on('CreatureRespawned', (event: CreatureRespawnedEvent) => {
-      events.onCreatureRespawned(event);
-    });
-    this.connection.on('PlayerHealthChanged', (event: PlayerHealthChangedEvent) => {
-      events.onPlayerHealthChanged(event);
-    });
-    this.connection.on('PlayerDamaged', (event: PlayerDamagedEvent) => {
-      events.onPlayerDamaged(event);
-    });
-    this.connection.on('PlayerDefeated', (event: PlayerDefeatedEvent) => {
-      events.onPlayerDefeated(event);
-    });
-    this.connection.on('ExperienceGained', (event: ExperienceGainedEvent) => {
-      events.onExperienceGained(event);
-    });
-    this.connection.on('AttackRejected', (event: AttackRejectedEvent) => {
-      events.onAttackRejected(event);
-    });
-    this.connection.on('CorpseCreated', (event: CorpseCreatedEvent) => {
-      events.onCorpseCreated(event);
-    });
-    this.connection.on('CorpseRemoved', (event: CorpseRemovedEvent) => {
-      events.onCorpseRemoved(event);
-    });
-    this.connection.on('ItemPickedUp', (event: ItemPickedUpEvent) => {
-      events.onItemPickedUp(event);
-    });
-    this.connection.on('InventoryUpdated', (event: InventoryUpdatedEvent) => {
-      events.onInventoryUpdated(event);
-    });
-    this.connection.on('InventoryRejected', (event: InventoryRejectedEvent) => {
-      events.onInventoryRejected(event);
-    });
-    this.connection.on('GroundItemCreated', (event: GroundItemCreatedEvent) => {
-      events.onGroundItemCreated(event);
-    });
-    this.connection.on('GroundItemRemoved', (event: GroundItemRemovedEvent) => {
-      events.onGroundItemRemoved(event);
-    });
-    this.connection.on('GroundItemRejected', (event: GroundItemRejectedEvent) => {
-      events.onGroundItemRejected(event);
-    });
-    this.connection.on('BankSnapshot', (event: BankSnapshotEvent) => {
-      events.onBankSnapshot(event);
-    });
-    this.connection.on('BankUpdated', (event: BankUpdatedEvent) => {
-      events.onBankUpdated(event);
-    });
-    this.connection.on('BankRejected', (event: BankRejectedEvent) => {
-      events.onBankRejected(event);
-    });
-    this.connection.on('NpcEntered', (event: NpcEnteredEvent) => {
-      events.onNpcEntered(event);
-    });
-    this.connection.on('NpcLeft', (event: NpcLeftEvent) => {
-      events.onNpcLeft(event);
-    });
-    this.connection.on('DialogueResponse', (event: DialogueResponseEvent) => {
-      events.onDialogueResponse(event);
-    });
-    this.connection.on('ShopOpened', (event: ShopOpenedEvent) => {
-      events.onShopOpened(event);
-    });
-    this.connection.on('ShopClosed', (event: ShopClosedEvent) => {
-      events.onShopClosed(event);
-    });
-    this.connection.on('PurchaseResult', (event: PurchaseResultEvent) => {
-      events.onPurchaseResult(event);
-    });
-    this.connection.on('ShopRejected', (event: ShopRejectedEvent) => {
-      events.onShopRejected(event);
-    });
-    this.connection.on('NpcRejected', (event: ShopRejectedEvent) => {
-      events.onShopRejected(event);
-    });
-    this.connection.on('HealthChanged', (event: HealthChangedEvent) => {
-      events.onHealthChanged(event);
-    });
-    this.connection.on('QuestAccepted', (event: QuestAcceptedEvent) => {
-      events.onQuestAccepted(event);
-    });
-    this.connection.on('QuestProgress', (event: QuestProgressEvent) => {
-      events.onQuestProgress(event);
-    });
-    this.connection.on('QuestCompleted', (event: QuestCompletedEvent) => {
-      events.onQuestCompleted(event);
-    });
-    this.connection.on('QuestLogSnapshot', (event: QuestLogSnapshot) => {
-      events.onQuestLogSnapshot(event);
-    });
-    this.connection.on('QuestRejected', (event: QuestRejectedEvent) => {
-      events.onQuestRejected(event);
-    });
-    this.connection.on('DoorUnlocked', (event: DoorUnlockedEvent) => {
-      events.onDoorUnlocked(event);
-    });
-    this.connection.on('SkillProgress', (event: SkillProgressEvent) => {
-      events.onSkillProgress(event);
-    });
-    this.connection.on('LevelUp', (event: LevelUpEvent) => {
-      events.onLevelUp(event);
-    });
-    this.connection.on('DeathPenalty', (event: DeathPenaltyEvent) => {
-      events.onDeathPenalty(event);
-    });
-    this.connection.onreconnected(() => {
-      events.onReconnected();
-    });
-    this.connection.onclose(() => {
-      events.onDisconnected();
-    });
+    this.gameEvents = events;
   }
 
   public async startAsync(): Promise<void> {

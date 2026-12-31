@@ -1,12 +1,12 @@
-import { hasSight } from './dragons';
 import { cavern, surface } from './havenreach';
 import type { Pack } from './loot';
-import type { Tile } from './motion';
+import { distance, hasSight, type Tile } from './motion';
 
 export type GroundRef = { side: 'ground'; id: number; tile: Tile; path?: number[] };
 export type Pile = { ref: GroundRef; items: Pack };
 export const GROUND_SLOTS = 20;
 export const GROUND_REACH = 3;
+export const CORPSE_REACH = 2;
 
 export function groundKey({ id, tile }: GroundRef): string {
   return [id, tile.x, tile.y].join(':');
@@ -28,7 +28,7 @@ export function withinReach(world: typeof surface, origin: Tile, ref: GroundRef)
   if (!validGround(ref) || ref.id !== (world === surface ? 0 : 1)) return false;
   const { tile } = ref;
   return (
-    Math.max(Math.abs(tile.x - origin.x), Math.abs(tile.y - origin.y)) <= GROUND_REACH &&
+    distance(tile, origin) <= GROUND_REACH &&
     hasSight(origin, tile, (x, y) => world.terrain.canStandAt(x, y))
   );
 }

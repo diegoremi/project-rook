@@ -14,8 +14,8 @@ export function tileToPixel(
   tileSize: number,
 ): PixelPosition {
   return {
-    pixelX: position.tileX * tileSize + tileSize / 2,
-    pixelY: position.tileY * tileSize + tileSize / 2,
+    pixelX: tileToPixelX(position.tileX, tileSize),
+    pixelY: tileToPixelY(position.tileY, tileSize),
   };
 }
 
@@ -24,8 +24,8 @@ export function pixelToTile(
   tileSize: number,
 ): TilePosition {
   return {
-    tileX: Math.floor(position.pixelX / tileSize),
-    tileY: Math.floor(position.pixelY / tileSize),
+    tileX: pixelToTileX(position.pixelX, tileSize),
+    tileY: pixelToTileY(position.pixelY, tileSize),
   };
 }
 

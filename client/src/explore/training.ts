@@ -1,8 +1,8 @@
 import { computeDamage } from '../game/combat/CombatSystem';
 import { isAttack, resolveHit, type Attack, type Affinities, type Affinity } from './affinities';
-import { Dragons, dragonStats, hasSight, type Walkable, type DragonEvent } from './dragons';
+import { Dragons, dragonStats, type DragonEvent } from './dragons';
 import type { GearStats } from './equipment';
-import type { Tile } from './motion';
+import { distance, hasSight, type Tile, type Walkable } from './motion';
 
 export type { DragonEvent } from './dragons';
 export type Floor = 'surface' | 'cave';
@@ -129,10 +129,6 @@ function createParty() {
     now: 0,
     members: [adventurer(160, 70), adventurer(115, 120), adventurer(100, 150), adventurer(125, 90)],
   };
-}
-
-function distance(a: Tile, b: Tile): number {
-  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 }
 
 function clearShield(hero: Hero): void {
@@ -273,7 +269,10 @@ export class Training {
     return this.view?.pursuit[index] ?? this.dragons?.pursuit(index);
   }
 
-  snapshot(): BattleView {
+  snapshot(shared?: BattleView): BattleView {
+    // Creatures and effects belong to the floor. Each caster has private cooldowns.
+    const cooldowns = this.skills.map((_, i) => this.remaining(i));
+    if (shared?.targets === this.targets) return { ...shared, cooldowns };
     return {
       targets: this.targets,
       breaths: this.breaths,
@@ -281,7 +280,7 @@ export class Training {
       modes: this.targets.map((_, i) => this.dragonMode(i)),
       frozen: this.targets.map((_, i) => this.dragonFrozen(i)),
       pursuit: this.targets.map((_, i) => this.dragonAim(i)),
-      cooldowns: this.skills.map((_, i) => this.remaining(i)),
+      cooldowns,
     };
   }
 
@@ -445,20 +444,20 @@ export class Training {
     const end = this.now + deltaMs;
     if (!(deltaMs > 0) || !Number.isFinite(end)) return;
     const solo = players.length === 1 && players[0].battle === this;
-    const actors = players.map(({ id, tile, reserved, battle }) => ({
-      id,
-      tile,
-      reserved,
-      hurt: (raw: number) => battle.hurt(raw),
-    }));
+    const actors =
+      this.dragons && !solo
+        ? players.map(({ id, tile, reserved, battle }) => ({
+            id,
+            tile,
+            reserved,
+            hurt: (raw: number) => battle.hurt(raw),
+          }))
+        : undefined;
     // Resolve events in time order, even when a single frame includes several impacts.
     while (this.now < end) {
-      const next = Math.min(
-        end,
-        ...players.map(({ battle }) => Math.min(battle.impacts[0]?.at ?? Infinity, battle.replyAt)),
-        ...this.respawns,
-        this.dragons?.next(this.now) ?? Infinity,
-      );
+      let next = Math.min(end, ...this.respawns, this.dragons?.next(this.now) ?? Infinity);
+      for (const { battle } of players)
+        next = Math.min(next, battle.impacts[0]?.at ?? Infinity, battle.replyAt);
       this.advance(next);
       for (const { battle, tile } of players) {
         if (!solo) battle.advanceHero(next);
@@ -467,7 +466,7 @@ export class Training {
         if (battle.replyAt <= next) battle.counter(tile);
       }
       if (solo) this.dragons?.update(next, players[0].tile, players[0].reserved);
-      else this.dragons?.updateParty(next, actors);
+      else if (actors) this.dragons?.updateParty(next, actors);
     }
   }
 
@@ -479,9 +478,10 @@ export class Training {
     const seconds = (start: number) =>
       Math.max(0, Math.floor((this.party.now - start) / 1000)) -
       Math.max(0, Math.floor((before - start) / 1000));
+    const mana = 4 * seconds(0);
     for (const { hero, recoverAt } of this.party.members) {
-      hero.mp = Math.min(hero.maxMp, hero.mp + 4 * seconds(0));
-      hero.hp = Math.min(hero.maxHp, hero.hp + 6 * seconds(recoverAt));
+      if (hero.mp < hero.maxMp) hero.mp = Math.min(hero.maxMp, hero.mp + mana);
+      if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + 6 * seconds(recoverAt));
       if (hero.shield) {
         hero.shieldMs -= elapsed;
         if (hero.shieldMs <= 0) clearShield(hero);

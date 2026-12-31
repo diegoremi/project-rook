@@ -55,27 +55,26 @@ public sealed class GameLoopService : BackgroundService
     {
         GameWorld gameWorld = sp.GetRequiredService<GameWorld>();
         SessionStore sessionStore = sp.GetRequiredService<SessionStore>();
-        IClock clock = sp.GetRequiredService<IClock>();
         IHubContext<GameHub> hubContext = sp.GetRequiredService<IHubContext<GameHub>>();
         GameMap map = sp.GetRequiredService<GameMap>();
-        int interestRadius = sp.GetRequiredService<GameHubOptions>().InterestRadius;
+        GameHubOptions options = sp.GetRequiredService<GameHubOptions>();
         var itemDefinitions = sp.GetRequiredService<Dictionary<string, ItemDefinition>>();
         NpcManager npcManager = sp.GetRequiredService<NpcManager>();
 
         List<WorldPlayer> players = BuildWorldPlayers(sessionStore);
         IReadOnlyList<GameEvent> events = gameWorld.Tick(players);
 
-        bool invincible = sp.GetRequiredService<GameHubOptions>().Invincible;
-        ApplyEvents(events, sessionStore, map, gameWorld, hubContext, interestRadius, invincible);
-        UpdateCreatureVisibility(sessionStore, gameWorld, hubContext, interestRadius);
-        UpdateCorpseVisibility(sessionStore, gameWorld, hubContext, interestRadius, itemDefinitions);
-        UpdateNpcVisibility(sessionStore, npcManager, hubContext, interestRadius);
+        ApplyEvents(events, sessionStore, map, gameWorld, hubContext, options.InterestRadius, options.Invincible);
+        UpdateCreatureVisibility(sessionStore, gameWorld, hubContext, options.InterestRadius);
+        UpdateCorpseVisibility(sessionStore, gameWorld, hubContext, options.InterestRadius, itemDefinitions);
+        UpdateNpcVisibility(sessionStore, npcManager, hubContext, options.InterestRadius);
     }
 
     private static List<WorldPlayer> BuildWorldPlayers(SessionStore sessionStore)
     {
-        var players = new List<WorldPlayer>();
-        foreach (GuestSession session in sessionStore.GetAll())
+        var sessions = sessionStore.GetAll();
+        var players = new List<WorldPlayer>(sessions.Count);
+        foreach (GuestSession session in sessions)
         {
             players.Add(new WorldPlayer(
                 session.PlayerId,
@@ -151,7 +150,7 @@ public sealed class GameLoopService : BackgroundService
                     break;
 
                 case PlayerDamagedGameEvent e:
-                    ApplyPlayerDamage(sessionStore, hubContext, e, interestRadius);
+                    ApplyPlayerDamage(sessionStore, hubContext, e);
                     break;
 
                 case PlayerDefeatedGameEvent e when invincible:
@@ -190,8 +189,7 @@ public sealed class GameLoopService : BackgroundService
     private static void ApplyPlayerDamage(
         SessionStore sessionStore,
         IHubContext<GameHub> hubContext,
-        PlayerDamagedGameEvent e,
-        int interestRadius)
+        PlayerDamagedGameEvent e)
     {
         string? connectionId = sessionStore.GetConnectionId(e.PlayerId);
         if (connectionId is null)
@@ -279,13 +277,14 @@ public sealed class GameLoopService : BackgroundService
                         penalty.Summary));
             }
 
-            SendToNearbyExcept(hubContext, sessionStore, oldPos, interestRadius, connectionId,
-                "PlayerLeft", new PlayerLeftEvent(e.PlayerId));
+            SendToNearby(hubContext, sessionStore, oldPos, interestRadius,
+                "PlayerLeft", new PlayerLeftEvent(e.PlayerId), excludeConnectionId: connectionId);
 
-            SendToNearbyExcept(hubContext, sessionStore, session.Position, interestRadius, connectionId,
+            SendToNearby(hubContext, sessionStore, session.Position, interestRadius,
                 "PlayerEntered", new PlayerEnteredEvent(
                     session.PlayerId, session.DisplayName, session.ColorHex,
-                    session.Position.X, session.Position.Y, session.Direction.ToString()));
+                    session.Position.X, session.Position.Y, session.Direction.ToString()),
+                excludeConnectionId: connectionId);
         }
     }
 
@@ -298,17 +297,15 @@ public sealed class GameLoopService : BackgroundService
         foreach (var (connId, session) in sessionStore.GetAllWithConnectionIds())
         {
             IReadOnlyList<CreatureInstance> visible = gameWorld.GetCreaturesInRange(session.Position, interestRadius);
-            var visibleIds = new HashSet<string>(visible.Select(c => c.Id));
+            var changes = VisibilityChanges<CreatureInstance>.Compare(
+                session.VisibleCreatureIds, visible, static creature => creature.Id);
 
-            var noLongerVisible = session.VisibleCreatureIds.Except(visibleIds).ToList();
-            var newlyVisible = visibleIds.Except(session.VisibleCreatureIds).ToList();
-
-            foreach (string creatureId in noLongerVisible)
+            foreach (string creatureId in changes.Left)
             {
                 hubContext.Clients.Client(connId).SendAsync("CreatureLeft", new CreatureLeftEvent(creatureId));
             }
 
-            foreach (CreatureInstance creature in visible.Where(c => newlyVisible.Contains(c.Id)))
+            foreach (CreatureInstance creature in changes.Entered)
             {
                 hubContext.Clients.Client(connId).SendAsync("CreatureEntered", new CreatureEnteredEvent(
                     creature.Id, creature.Definition.Id, creature.Definition.Name,
@@ -317,7 +314,7 @@ public sealed class GameLoopService : BackgroundService
                     creature.Direction.ToString()));
             }
 
-            session.VisibleCreatureIds = visibleIds;
+            session.VisibleCreatureIds = changes.VisibleIds;
         }
     }
 
@@ -330,45 +327,23 @@ public sealed class GameLoopService : BackgroundService
     {
         foreach (var (connId, session) in sessionStore.GetAllWithConnectionIds())
         {
-            IReadOnlyList<Corpse> visibleCorpses = gameWorld.GetCorpsesInRange(session.Position, interestRadius);
-            var visibleCorpseIds = new HashSet<string>(visibleCorpses.Select(c => c.Id));
+            IReadOnlyList<Corpse> visible = gameWorld.GetCorpsesInRange(session.Position, interestRadius);
+            var changes = VisibilityChanges<Corpse>.Compare(
+                session.VisibleCorpseIds, visible, static corpse => corpse.Id);
 
-            var noLongerVisible = session.VisibleCorpseIds.Except(visibleCorpseIds).ToList();
-            var newlyVisible = visibleCorpseIds.Except(session.VisibleCorpseIds).ToList();
-
-            foreach (string corpseId in noLongerVisible)
+            foreach (string corpseId in changes.Left)
             {
                 hubContext.Clients.Client(connId).SendAsync("CorpseRemoved", new CorpseRemovedEvent(corpseId));
             }
 
-            foreach (Corpse corpse in visibleCorpses.Where(c => newlyVisible.Contains(c.Id)))
+            foreach (Corpse corpse in changes.Entered)
             {
-                CorpseItemInfo[] items = BuildCorpseItemInfos(corpse, itemDefinitions);
-                hubContext.Clients.Client(connId).SendAsync("CorpseCreated", new CorpseCreatedEvent(
-                    corpse.Id, corpse.Position.X, corpse.Position.Y, corpse.CreatureName, items));
+                hubContext.Clients.Client(connId).SendAsync("CorpseCreated",
+                    CorpseMapper.Created(corpse, itemDefinitions));
             }
 
-            session.VisibleCorpseIds = visibleCorpseIds;
+            session.VisibleCorpseIds = changes.VisibleIds;
         }
-    }
-
-    private static CorpseItemInfo[] BuildCorpseItemInfos(
-        Corpse corpse,
-        IReadOnlyDictionary<string, ItemDefinition> itemDefinitions)
-    {
-        var items = new List<CorpseItemInfo>();
-        var slots = corpse.Items.GetAllSlots();
-        for (int i = 0; i < slots.Count; i++)
-        {
-            if (slots[i] is not null)
-            {
-                ItemStack stack = slots[i]!;
-                string name = itemDefinitions.TryGetValue(stack.ItemId, out ItemDefinition? def)
-                    ? def.Name : stack.ItemId;
-                items.Add(new CorpseItemInfo(stack.ItemId, name, stack.Quantity, i));
-            }
-        }
-        return items.ToArray();
     }
 
     private static void UpdateNpcVisibility(
@@ -380,24 +355,22 @@ public sealed class GameLoopService : BackgroundService
         foreach (var (connId, session) in sessionStore.GetAllWithConnectionIds())
         {
             IReadOnlyList<NpcInstance> visible = npcManager.GetInRange(session.Position, interestRadius);
-            var visibleIds = new HashSet<string>(visible.Select(n => n.Id));
+            var changes = VisibilityChanges<NpcInstance>.Compare(
+                session.VisibleNpcIds, visible, static npc => npc.Id);
 
-            var noLongerVisible = session.VisibleNpcIds.Except(visibleIds).ToList();
-            var newlyVisible = visibleIds.Except(session.VisibleNpcIds).ToList();
-
-            foreach (string npcId in noLongerVisible)
+            foreach (string npcId in changes.Left)
             {
                 hubContext.Clients.Client(connId).SendAsync("NpcLeft", new NpcLeftEvent(npcId));
             }
 
-            foreach (NpcInstance npc in visible.Where(n => newlyVisible.Contains(n.Id)))
+            foreach (NpcInstance npc in changes.Entered)
             {
                 hubContext.Clients.Client(connId).SendAsync("NpcEntered", new NpcEnteredEvent(
                     npc.Id, npc.Definition.Name, npc.Definition.Color,
                     npc.Position.X, npc.Position.Y));
             }
 
-            session.VisibleNpcIds = visibleIds;
+            session.VisibleNpcIds = changes.VisibleIds;
         }
     }
 
@@ -407,42 +380,20 @@ public sealed class GameLoopService : BackgroundService
         Position position,
         int radius,
         string method,
-        object arg)
-    {
-        List<string> ids = GetNearbyConnectionIds(sessionStore, position, radius);
-        if (ids.Count > 0)
-        {
-            hubContext.Clients.Clients(ids).SendAsync(method, arg);
-        }
-    }
-
-    private static void SendToNearbyExcept(
-        IHubContext<GameHub> hubContext,
-        SessionStore sessionStore,
-        Position position,
-        int radius,
-        string excludeConnectionId,
-        string method,
-        object arg)
-    {
-        List<string> ids = GetNearbyConnectionIds(sessionStore, position, radius);
-        ids.Remove(excludeConnectionId);
-        if (ids.Count > 0)
-        {
-            hubContext.Clients.Clients(ids).SendAsync(method, arg);
-        }
-    }
-
-    private static List<string> GetNearbyConnectionIds(SessionStore sessionStore, Position source, int radius)
+        object arg,
+        string? excludeConnectionId = null)
     {
         List<string> ids = new();
         foreach (var (connId, session) in sessionStore.GetAllWithConnectionIds())
         {
-            if (InterestArea.IsInRange(source, session.Position, radius))
+            if (connId != excludeConnectionId && InterestArea.IsInRange(position, session.Position, radius))
             {
                 ids.Add(connId);
             }
         }
-        return ids;
+        if (ids.Count > 0)
+        {
+            hubContext.Clients.Clients(ids).SendAsync(method, arg);
+        }
     }
 }

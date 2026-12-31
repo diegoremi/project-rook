@@ -11,7 +11,6 @@
  */
 
 import Phaser from 'phaser';
-import { GameConfig } from '../config/GameConfig';
 import type { PlayerEntity } from '../entities/SlicePlayer';
 import type { Inventory, InventoryEntry } from '../inventory/Inventory';
 
@@ -32,7 +31,6 @@ export class Hud {
   private inventoryUnsubscribe: (() => void) | null = null;
   private currentHealth = 0;
   private maxHealth = 0;
-  private pickupTimer: Phaser.Time.TimerEvent | null = null;
   private messageTimer: Phaser.Time.TimerEvent | null = null;
 
   constructor(scene: Phaser.Scene) {
@@ -101,9 +99,7 @@ export class Hud {
 
   public bindPlayer(player: PlayerEntity): void {
     this.nameText.setText(player.displayNameText);
-    this.maxHealth = player.maxHealthValue;
-    this.currentHealth = player.healthValue;
-    this.drawHp();
+    this.setHealth(player.healthValue, player.maxHealthValue);
   }
 
   public setHealth(health: number, maxHealth: number): void {
@@ -133,7 +129,6 @@ export class Hud {
   public destroy(): void {
     this.inventoryUnsubscribe?.();
     this.inventoryUnsubscribe = null;
-    this.pickupTimer?.remove();
     this.messageTimer?.remove();
     this.layer.destroy();
     this.messageText.destroy();
@@ -161,6 +156,3 @@ export class Hud {
     this.hpLabel.setText(`HP ${this.currentHealth}/${this.maxHealth}`);
   }
 }
-
-// Re-export for tests that need to assert against the configured cap.
-export const _INVENTORY_CAPACITY_FOR_TESTS = GameConfig.inventoryCapacity;

@@ -65,6 +65,7 @@ function figure(scene: Phaser.Scene, tile: Tile, index: number, depth: number) {
     size,
     shadow,
     light,
+    lightCharge: -1,
     bar,
     sparks,
     shake: 0,
@@ -186,13 +187,14 @@ export class DragonField {
     const { sparks, light, size, x, y } = fig;
     const color = i ? 0xff520d : 0x36efac;
     const t = this.time;
-    light.clear();
-    sparks.clear();
-    for (let k = 0; k < 5; k++) {
-      light
-        .fillStyle(color, 0.038 + 0.02 * charge)
-        .fillEllipse(0, -size * 0.45, size * (1.43 - k * 0.18), size * (1.29 - k * 0.14));
+    // Keep the glow geometry while the dragon moves. Arrival rings share this layer.
+    if (fig.lightCharge !== charge || fig.arrival) {
+      light.clear().fillStyle(color, 0.038 + 0.02 * charge);
+      for (let k = 0; k < 5; k++)
+        light.fillEllipse(0, -size * 0.45, size * (1.43 - k * 0.18), size * (1.29 - k * 0.14));
+      fig.lightCharge = fig.arrival ? -1 : charge;
     }
+    sparks.clear();
     for (let k = 0; k < 27; k++) {
       const u = (k * 0.387 + t * (0.00019 + 0.00007 * (k % 4))) % 1;
       const px = x + size * (0.48 * cos(k * 3.3) + 0.06 * sin(u * 8 + k));
@@ -277,6 +279,7 @@ export class DragonField {
           shadow.setVisible(false);
           label.setVisible(false);
           light.clear();
+          fig.lightCharge = -1;
           sparks.clear();
           bar.clear();
           fig.shake = fig.roar = fig.arrival = 0;

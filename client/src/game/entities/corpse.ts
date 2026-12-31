@@ -1,4 +1,5 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import { tileToPixelX, tileToPixelY } from '../movement/TileMath';
 import { GeometricPalette } from '../rendering/geometric-palette';
 
 const CORPSE_SIZE = 20;
@@ -14,12 +15,12 @@ export class CorpseEntity {
     scene: Phaser.Scene,
     corpseId: string,
     creatureName: string,
-    tileX: number,
-    tileY: number,
+    public readonly tileX: number,
+    public readonly tileY: number,
     tileSize: number,
   ) {
-    const pixelX = tileX * tileSize + tileSize / 2;
-    const pixelY = tileY * tileSize + tileSize / 2;
+    const pixelX = tileToPixelX(tileX, tileSize);
+    const pixelY = tileToPixelY(tileY, tileSize);
 
     this.sprite = scene.add.rectangle(0, 0, CORPSE_SIZE, CORPSE_SIZE, CORPSE_COLOR);
     this.sprite.setStrokeStyle(2, CORPSE_BORDER);
@@ -35,18 +36,6 @@ export class CorpseEntity {
 
     this.container = scene.add.container(pixelX, pixelY, [this.sprite, this.nameText]);
     this.container.name = corpseId;
-  }
-
-  public get corpseId(): string {
-    return this.container.name;
-  }
-
-  public get pixelX(): number {
-    return this.container.x;
-  }
-
-  public get pixelY(): number {
-    return this.container.y;
   }
 
   public destroy(): void {

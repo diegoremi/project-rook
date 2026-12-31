@@ -1,7 +1,7 @@
 import type { TileCoordinate } from '../game/movement/predicted-tile-movement';
 
 export type Tile = Readonly<TileCoordinate>;
-type Walkable = (x: number, y: number) => boolean;
+export type Walkable = (x: number, y: number) => boolean;
 
 const CARDINAL_MS = 200;
 const DIAGONAL_MS = 300;
@@ -15,6 +15,34 @@ const DIRECTIONS: Tile[] = [
   { x: -1, y: 1 },
   { x: -1, y: -1 },
 ];
+
+// Diagonals count as one tile for interaction range. Travel time is calculated separately.
+export const distance = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+// Follow the ray through cell boundaries. A diagonal gap between two rocks is
+// closed to sight and contact attacks, just as it is to walking.
+export function hasSight(from: Tile, to: Tile, open: Walkable): boolean {
+  const dx = Math.abs(to.x - from.x),
+    dy = Math.abs(to.y - from.y);
+  const sx = Math.sign(to.x - from.x),
+    sy = Math.sign(to.y - from.y);
+  let x = from.x,
+    y = from.y;
+  for (let i = 0, j = 0; i < dx || j < dy; ) {
+    const crossing = (2 * i + 1) * dy - (2 * j + 1) * dx;
+    if (crossing === 0 && (!open(x + sx, y) || !open(x, y + sy))) return false;
+    if (crossing <= 0) {
+      x += sx;
+      i++;
+    }
+    if (crossing >= 0) {
+      y += sy;
+      j++;
+    }
+    if (!open(x, y)) return false;
+  }
+  return true;
+}
 
 function validTile({ x, y }: Tile, walkable: Walkable): boolean {
   return Number.isSafeInteger(x) && Number.isSafeInteger(y) && walkable(x, y);

@@ -33,18 +33,25 @@ function write(node: HTMLElement, value: string) {
   if (node.textContent !== value) node.textContent = value;
 }
 
-function meter(node: HTMLElement, value: number, max: number) {
+function meter(id: string) {
+  const node = document.getElementById(id)!;
   const label = node.querySelector('b')!;
-  if (label.textContent === value + ' / ' + max) return;
-  label.textContent = value + ' / ' + max;
-  node.setAttribute('aria-valuemax', String(max));
-  node.setAttribute('aria-valuenow', String(value));
-  node.style.setProperty('--fill', (100 * value) / max + '%');
+  let previous: number;
+  let limit: number;
+  return (value: number, max: number) => {
+    if (previous === value && limit === max) return;
+    previous = value;
+    limit = max;
+    label.textContent = value + ' / ' + max;
+    node.setAttribute('aria-valuemax', String(max));
+    node.setAttribute('aria-valuenow', String(value));
+    node.style.setProperty('--fill', (100 * value) / max + '%');
+  };
 }
 
 export class Spellbar {
-  private health = document.querySelector<HTMLElement>('#hp')!;
-  private mana = document.querySelector<HTMLElement>('#mp')!;
+  private health = meter('hp');
+  private mana = meter('mp');
   private status = document.querySelector<HTMLElement>('#buff')!;
   private notice = document.querySelector<HTMLElement>('#notice')!;
   private tooltip = document.querySelector<HTMLElement>('#skill-tip')!;
@@ -59,7 +66,7 @@ export class Spellbar {
   private current = -1;
   private attack = 0;
   private target = 0;
-  private buttons: HTMLButtonElement[] = [];
+  private buttons: { button: HTMLButtonElement; recharge: HTMLElement; skill: Skill }[] = [];
 
   constructor(
     private battle: Training,
@@ -146,7 +153,7 @@ export class Spellbar {
       hide();
       this.cast(i);
     };
-    return button;
+    return { button, recharge: button.querySelector<HTMLElement>('.recharge')!, skill };
   }
 
   notify(message: string | null) {
@@ -195,18 +202,18 @@ export class Spellbar {
       newRecipient ||
       this.attack !== battle.gear.attack
     ) {
-      const focused = this.buttons.findIndex((button) => button === document.activeElement);
+      const focused = this.buttons.findIndex(({ button }) => button === document.activeElement);
       if (battle.selected !== this.current) this.timer = 0;
       this.current = battle.selected;
       this.attack = battle.gear.attack;
       this.tooltip.hidden = true;
       this.buttons = battle.skills.map((skill, i) => this.button(skill, i));
-      this.bar.replaceChildren(...this.buttons);
-      this.buttons[focused]?.focus({ preventScroll: true });
+      this.bar.replaceChildren(...this.buttons.map(({ button }) => button));
+      this.buttons[focused]?.button.focus({ preventScroll: true });
     }
     const hero = battle.hero;
-    meter(this.health, hero.hp, hero.maxHp);
-    meter(this.mana, hero.mp, hero.maxMp);
+    this.health(hero.hp, hero.maxHp);
+    this.mana(hero.mp, hero.maxMp);
     const duration = Math.ceil(hero.shieldMs / 1000);
     const shield = hero.shield === 'ward' ? 'Barrera ' + hero.absorb : 'Escudo de maná';
     const protectiveTarget = battle.targets.find((t) => t.absorb > 0);
@@ -225,26 +232,27 @@ export class Spellbar {
     write(this.status, status);
     if (this.status.hidden === !!status) this.status.hidden = !status;
     this.timer -= ms;
-    if (this.notice.hidden !== this.timer <= 0) this.notice.hidden = this.timer <= 0;
-    this.buttons.forEach((button, i) => {
+    const expired = this.timer <= 0;
+    if (this.notice.hidden !== expired) this.notice.hidden = expired;
+    this.buttons.forEach(({ button, recharge, skill }, i) => {
       const left = battle.remaining(i);
-      const skill = battle.skills[i];
       button.classList.toggle('depleted', hero.mp < skill.cost);
       const warded =
         skill.id === 'ward' && recipient >= 0 ? !!ally.absorb : hero.shield === skill.id;
       button.classList.toggle('buffed', warded);
-      const label = button.querySelector<HTMLElement>('.recharge')!;
+      const ready = left === 0;
+      if (ready && recharge.hidden) return;
       const value =
         left > 1000
           ? Math.ceil(left / 1000).toString()
           : left
             ? (Math.ceil(left / 100) / 10).toFixed(1)
             : '';
-      write(label, value);
-      if (left || !label.hidden) {
-        label.hidden = !left;
-        label.style.setProperty('--time', Math.ceil((left * 100) / skill.cooldown) + '%');
-      }
+      write(recharge, value);
+      if (recharge.hidden !== ready) recharge.hidden = ready;
+      const time = Math.ceil((left * 100) / skill.cooldown) + '%';
+      if (recharge.style.getPropertyValue('--time') !== time)
+        recharge.style.setProperty('--time', time);
     });
   }
 }

@@ -1,3 +1,4 @@
+import { remainingRespawn, saveRespawn } from './local-respawns';
 import { Remains } from './remains';
 import { GroundField, preloadGround } from './ground-field';
 import { GroundInput, withinReach } from './ground-input';
@@ -19,10 +20,9 @@ import { buildWorld, preloadWorld } from './landscape';
 import atlasUrl from './art/heroes.png';
 import pointerUrl from './art/pointer.svg?no-inline';
 import { surface, cavern, practice, lairs } from './havenreach';
-import { frameFor } from './frames';
 
 import { Hud } from './hud';
-import { Companion } from './companion';
+import { Companion, HeroPose } from './companion';
 import type { DuoClient } from './duo-client';
 import { DuoPanel } from './duo-panel';
 import { ALLY, type TrainingEvent } from './training';
@@ -73,8 +73,7 @@ export class Exploration extends Phaser.Scene {
   private effects!: SkillEffects;
   private field!: TrainingField | DragonField;
   private bar!: Spellbar;
-  private pose = 0;
-  private hurt = 0;
+  private readonly pose = new HeroPose();
   private hud!: Hud;
   private panel!: DuoPanel;
   private companion!: Companion;
@@ -88,7 +87,6 @@ export class Exploration extends Phaser.Scene {
   private reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private reveal!: (x: number, y: number) => void;
   private ready = false;
-  private lastFrame = -1;
   private lastOverlay = '';
 
   public preload(): void {
@@ -127,14 +125,7 @@ export class Exploration extends Phaser.Scene {
       },
     );
     if (!this.duo.online) {
-      lairs.forEach((_, i) => {
-        try {
-          const readyAt = Number(localStorage.getItem('project-rook.respawn.' + i));
-          this.expedition.restoreRespawn(i, readyAt - Date.now());
-        } catch {
-          /* In-memory timers work if browser storage is disabled. */
-        }
-      });
+      lairs.forEach((_, i) => this.expedition.restoreRespawn(i, remainingRespawn(i)));
       this.duo.onDrop = (source, tile) => this.bags.drop(source, tile);
     }
     const follow = () => this.duo.send({ type: 'follow' });
@@ -163,7 +154,7 @@ export class Exploration extends Phaser.Scene {
         this.duo.send({ type: 'select', index: i, gear: this.bags.stats });
         this.encounter.battle.drain();
         this.effects.clear();
-        this.pose = this.hurt = 0;
+        this.pose.reset();
         this.bar.update(0, this.encounter.target, this.encounter.supportTarget);
       },
       cancel: () => {
@@ -193,8 +184,8 @@ export class Exploration extends Phaser.Scene {
   }
 
   private mountFloor() {
-    this.lastFrame = -1;
-    this.pose = this.hurt = this.rejectedUntil = 0;
+    this.pose.reset();
+    this.rejectedUntil = 0;
     this.hud.setFloor(this.motion, this.expedition.below);
     this.syncGear();
     this.bar = new Spellbar(this.encounter.battle, (i) => this.cast(i));
@@ -450,16 +441,11 @@ export class Exploration extends Phaser.Scene {
   }
 
   private play(event: TrainingEvent, origin: { x: number; y: number }, other: boolean) {
-    if (event.type === 'cast') {
-      if (other) this.companion.cast();
-      else this.pose = 290;
-    }
+    const pose = other ? this.companion.pose : this.pose;
+    if (event.type === 'cast') pose.cast();
     if (event.type === 'hit' && event.amount && event.affinity !== 'resistant')
       this.field.hit(event.target);
-    if (event.type === 'counter' && event.damage) {
-      if (other) this.companion.hit();
-      else this.hurt = 165;
-    }
+    if (event.type === 'counter' && event.damage) pose.hit();
     if (other && (event.type === 'heal' || event.type === 'cast') && event.target === ALLY)
       this.effects.play({ ...event, target: CASTER }, origin);
     else this.effects.play(event, origin);
@@ -499,13 +485,12 @@ export class Exploration extends Phaser.Scene {
       } else this.bar.notify('No se pudo llegar al objeto.');
     }
     this.hud.inventory(this.bags.opened);
-    const { position, facing, progress, tile, target } = this.motion;
+    const { position, tile, target } = this.motion;
     this.ground.showRange(tile);
     const x = tileToPixelX(position.x, TILE);
     const y = tileToPixelY(position.y, TILE);
     const origin = { x, y };
-    this.pose = Math.max(0, this.pose - ms);
-    this.hurt = Math.max(0, this.hurt - ms);
+    this.pose.advance(ms);
     const battle = this.encounter.battle;
     this.companion.update(
       ms,
@@ -523,10 +508,7 @@ export class Exploration extends Phaser.Scene {
         const victim = other ? otherFeet : origin;
         if (event.type === 'breath') this.field.breathe(event.source, event.tiles);
         if (event.type === 'damage') {
-          if (event.damage) {
-            if (other) this.companion.hit();
-            else this.hurt = 165;
-          }
+          if (event.damage) (other ? this.companion.pose : this.pose).hit();
           this.effects.incoming(victim, event.damage, event.absorbed, swipe, other);
         }
         swipe = event.type === 'melee';
@@ -534,20 +516,10 @@ export class Exploration extends Phaser.Scene {
         if (event.type === 'respawn')
           this.bar.notify(event.source ? 'El Magno ha vuelto' : 'El dragón ha vuelto');
         if (event.type === 'defeat') {
-          if (this.duo.active) {
-            this.bar.notify('Toca el cuerpo para recoger el botín');
-            continue;
+          if (!this.duo.active) {
+            this.bags.drop(event.source, event.tile);
+            saveRespawn(event.source, battle.targets[event.source].respawnMs);
           }
-          this.bags.drop(event.source, event.tile);
-          try {
-            localStorage.setItem(
-              'project-rook.respawn.' + event.source,
-              String(Date.now() + battle.targets[event.source].respawnMs),
-            );
-          } catch {
-            /* Storage is optional. */
-          }
-
           this.bar.notify('Toca el cuerpo para recoger el botín');
         }
       }
@@ -570,20 +542,24 @@ export class Exploration extends Phaser.Scene {
       battle.targets.findIndex((t) => t.absorb > 0),
       ally ? { ...otherFeet, shield: ally.hero.shield } : undefined,
     );
-    const thrust = this.reduced || this.motion.moving ? 0 : Math.sin((Math.PI * this.pose) / 290);
-    const frame = frameFor(this.hud.selected, facing, thrust > 0.25 ? 0.35 : progress);
-    if (frame !== this.lastFrame) {
-      this.hero.setFrame(frame);
-      this.lastFrame = frame;
+    this.pose.draw(
+      this.hero,
+      x,
+      y,
+      this.hud.selected,
+      this.motion,
+      this.reduced || this.motion.moving,
+    );
+    // Phaser queues a scene-wide sort even when setDepth receives the same value.
+    if (this.hero.depth !== y + 0.1) {
+      this.hero.setDepth(y + 0.1);
+      this.shadow.setDepth(y - 0.5);
     }
-    this.hero
-      .setFlipX(facing.x < 0)
-      .setPosition(x + facing.x * thrust * 5, y + facing.y * thrust * 5 - (frame % 3 === 0 ? 0 : 1))
-      .setRotation(facing.x * thrust * 0.14)
-      .setAlpha(this.hurt > 0 ? 0.7 : 1);
-    this.hero.setDepth(y + 0.1);
-    this.shadow.setPosition(x, y - 1).setDepth(y - 0.5);
-    this.reveal(x, y);
+    // The shadow tracks the feet, independent of the attack animation.
+    if (this.shadow.x !== x || this.shadow.y !== y - 1) {
+      this.shadow.setPosition(x, y - 1);
+      this.reveal(x, y);
+    }
     this.pointer.setVisible(
       !this.stair.pick({ x, y: y - 66 }) &&
         (this.expedition.below

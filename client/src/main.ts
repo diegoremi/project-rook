@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { HubConnectionBuilder } from '@microsoft/signalr';
 import { AuthClient } from './networking/auth-client';
 import { ConnectionManager } from './networking/connection-manager';
 import { SessionStore } from './networking/session-store';
@@ -27,21 +26,12 @@ const connectionManager = new ConnectionManager({
   onStateChange: renderStatus,
 });
 
-let game: Phaser.Game | null = null;
-let characterPanel: CharacterPanel | null = null;
+let game: Phaser.Game | undefined;
 
-declare global {
-  interface Window {
-    __connectionManager: typeof connectionManager;
-    __game: Phaser.Game | undefined;
-    __HubConnectionBuilder: typeof HubConnectionBuilder;
-    __authClient: AuthClient;
-  }
+// Keep scene inspection available in development without publishing clients or tokens.
+if (import.meta.env.DEV) {
+  Object.defineProperty(window, '__game', { configurable: true, get: () => game });
 }
-
-window.__connectionManager = connectionManager;
-window.__HubConnectionBuilder = HubConnectionBuilder;
-window.__authClient = authClient;
 
 window.addEventListener('beforeunload', () => {
   void connectionManager.stopAsync();
@@ -91,57 +81,49 @@ function wireVerticalSliceLauncher(): void {
 
 function exitVerticalSlice(): void {
   document.body.classList.remove('vertical-slice-mode');
-  if (game) {
-    game.destroy(true);
-    game = null;
-    window.__game = undefined;
-  }
-  const gameScreen = requireElement('game-screen');
-  gameScreen.style.display = 'none';
-  const launcher = requireElement('vertical-slice-launcher');
-  launcher.style.display = 'flex';
+  game?.destroy(true);
+  game = undefined;
+  requireElement('game-screen').style.display = 'none';
+  requireElement('vertical-slice-launcher').style.display = 'flex';
 }
 
-function enterVerticalSlice(): void {
-  const gameScreen = requireElement('game-screen');
-  gameScreen.style.display = 'block';
-
-  if (game) {
-    game.destroy(true);
-    game = null;
-  }
-
-  document.body.classList.add('vertical-slice-mode');
-
+function startGame(width: number, height: number, scene: Phaser.Types.Core.GameConfig['scene']) {
+  game?.destroy(true);
+  requireElement('game-screen').style.display = 'block';
   game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game-container',
-    width: VERTICAL_SLICE_WIDTH,
-    height: VERTICAL_SLICE_HEIGHT,
+    width,
+    height,
     backgroundColor: '#0d1117',
     pixelArt: true,
     roundPixels: true,
     antialias: false,
-    scene: [VerticalSliceBootScene, VerticalSliceScene],
+    scene,
   });
-  game.events.once('ready', () => {
-    const scene = game?.scene.getScene('VerticalSliceScene');
-    if (scene) {
-      scene.events.once('vertical-slice-exit', () => exitVerticalSlice());
-    }
+  return game;
+}
+
+function enterVerticalSlice(): void {
+  document.body.classList.add('vertical-slice-mode');
+  const slice = startGame(VERTICAL_SLICE_WIDTH, VERTICAL_SLICE_HEIGHT, [
+    VerticalSliceBootScene,
+    VerticalSliceScene,
+  ]);
+  slice.events.once('ready', () => {
+    slice.scene.getScene('VerticalSliceScene')?.events.once('vertical-slice-exit', exitVerticalSlice);
   });
-  window.__game = game;
 }
 
 function showCharacterPanel(account: AccountInfo): void {
   authPanel.hide();
-  document.getElementById('game-screen')!.style.display = 'none';
-  document.getElementById('vertical-slice-launcher')!.style.display = 'none';
+  requireElement('game-screen').style.display = 'none';
+  requireElement('vertical-slice-launcher').style.display = 'none';
   document.body.classList.remove('vertical-slice-mode');
 
   const panelRoot = requireElement('character-panel');
   panelRoot.style.display = 'flex';
-  characterPanel = new CharacterPanel(panelRoot, authClient, account, {
+  const characterPanel = new CharacterPanel(panelRoot, authClient, account, {
     onCharacterSelected: (character) => {
       enterWorld(account, character);
     },
@@ -149,7 +131,6 @@ function showCharacterPanel(account: AccountInfo): void {
       void authClient.logout(account.token).finally(() => {
         sessionStore.clear();
         panelRoot.style.display = 'none';
-        characterPanel = null;
         authPanel.show();
       });
     },
@@ -158,33 +139,14 @@ function showCharacterPanel(account: AccountInfo): void {
 }
 
 function enterWorld(account: AccountInfo, character: CharacterSummary): void {
-  document.getElementById('character-panel')!.style.display = 'none';
-  document.getElementById('vertical-slice-launcher')!.style.display = 'none';
-  const gameScreen = requireElement('game-screen');
-  gameScreen.style.display = 'block';
-
-  if (game) {
-    game.destroy(true);
-    game = null;
-  }
-
+  requireElement('character-panel').style.display = 'none';
+  requireElement('vertical-slice-launcher').style.display = 'none';
   document.body.classList.remove('vertical-slice-mode');
 
-  game = new Phaser.Game({
-    type: Phaser.AUTO,
-    parent: 'game-container',
-    width: GAME_WIDTH,
-    height: GAME_HEIGHT,
-    backgroundColor: '#0d1117',
-    pixelArt: true,
-    roundPixels: true,
-    antialias: false,
-    scene: [BootScene, GameScene],
-  });
-  game.registry.set('connectionManager', connectionManager);
-  game.registry.set('account', account);
-  game.registry.set('character', character);
-  window.__game = game;
+  const world = startGame(GAME_WIDTH, GAME_HEIGHT, [BootScene, GameScene]);
+  world.registry.set('connectionManager', connectionManager);
+  world.registry.set('account', account);
+  world.registry.set('character', character);
 
   connectionManager.setAccessToken(account.token);
   void connectionManager.startAsync();

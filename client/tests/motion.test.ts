@@ -1,8 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { Motion } from '../src/explore/motion';
+import { distance, hasSight, Motion } from '../src/explore/motion';
 
 const spawn = { x: 2, y: 2 };
 const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < 7 && y < 7;
+
+describe('Tile interaction range and visibility', () => {
+  it('counts diagonal steps once, regardless of direction', () => {
+    const target = { x: 0, y: 5 };
+    expect(distance(spawn, target)).toBe(3);
+    expect(distance(target, spawn)).toBe(3);
+    expect(distance(spawn, spawn)).toBe(0);
+  });
+
+  it('blocks sight through either side of a diagonal corner and at the destination', () => {
+    const target = { x: 4, y: 4 };
+    expect(hasSight(spawn, target, inside)).toBe(true);
+    for (const [wallX, wallY] of [
+      [2, 3],
+      [3, 2],
+      [4, 4],
+    ]) {
+      const open = (x: number, y: number) => x !== wallX || y !== wallY;
+      expect(hasSight(spawn, target, open)).toBe(false);
+    }
+  });
+});
 
 describe('Exploration movement', () => {
   it.each([

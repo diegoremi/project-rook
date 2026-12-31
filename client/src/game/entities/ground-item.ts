@@ -1,4 +1,5 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import { tileToPixelX, tileToPixelY } from '../movement/TileMath';
 import { GeometricPalette } from '../rendering/geometric-palette';
 
 export class GroundItemEntity {
@@ -9,16 +10,14 @@ export class GroundItemEntity {
   constructor(
     scene: Phaser.Scene,
     groundItemId: string,
-    _itemId: string,
     itemName: string,
     quantity: number,
-    tileX: number,
-    tileY: number,
+    public readonly tileX: number,
+    public readonly tileY: number,
     tileSize: number,
-    _colorHex: number,
   ) {
-    const pixelX = tileX * tileSize + tileSize / 2;
-    const pixelY = tileY * tileSize + tileSize / 2;
+    const pixelX = tileToPixelX(tileX, tileSize);
+    const pixelY = tileToPixelY(tileY, tileSize);
 
     this.body = scene.add.rectangle(0, 0, 12, 12, GeometricPalette.item);
     this.body.setAngle(45);
@@ -48,14 +47,6 @@ export class GroundItemEntity {
 
   public get pixelY(): number {
     return this.container.y;
-  }
-
-  public get tileX(): number {
-    return Math.round(this.container.x / 32 - 0.5);
-  }
-
-  public get tileY(): number {
-    return Math.round(this.container.y / 32 - 0.5);
   }
 
   public destroy(): void {

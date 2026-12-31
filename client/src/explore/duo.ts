@@ -1,13 +1,14 @@
 import { Encounter } from './encounter';
 import type { GearStats } from './equipment';
 import { cavern, lairs, practice, surface } from './havenreach';
-import { Motion, type Tile } from './motion';
+import { distance, Motion, type Tile } from './motion';
 import {
   ALLY,
   Training,
   type BattleView,
   type DragonEvent,
   type Hero,
+  type Participant,
   type TrainingEvent,
 } from './training';
 
@@ -48,7 +49,6 @@ export interface Frame {
   drops: { source: number; tile: Tile; remaining: number }[];
 }
 
-const gap = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 function makeFloor(below: boolean) {
   const world = below ? cavern : surface;
   const open = (x: number, y: number) => world.terrain.canStandAt(x, y);
@@ -71,7 +71,7 @@ function enter(level: Level, previous?: Training) {
   return { motion, encounter, level };
 }
 
-class Seat {
+class Seat implements Participant {
   active: ReturnType<typeof enter>;
   following = false;
   auto = -1;
@@ -96,6 +96,18 @@ class Seat {
   get battle() {
     return this.encounter.battle;
   }
+  get tile() {
+    return this.motion.tile;
+  }
+  get reserved() {
+    return this.motion.nextTile;
+  }
+  get hero() {
+    return this.battle.hero;
+  }
+  get selected() {
+    return this.battle.selected;
+  }
   stop() {
     this.following = false;
     this.auto = -1;
@@ -103,13 +115,13 @@ class Seat {
     this.encounter.cancel();
   }
   view(): PlayerView {
-    const { motion, battle } = this;
+    const { motion } = this;
     return {
       id: this.id,
-      selected: battle.selected,
+      selected: this.selected,
       below: this.level.below,
-      hero: battle.hero,
-      tile: motion.tile,
+      hero: this.hero,
+      tile: this.tile,
       position: motion.position,
       facing: motion.facing,
       progress: motion.progress,
@@ -153,13 +165,14 @@ export class DuoWorld {
   }
 
   private peer(s: Seat) {
-    return Array.from(this.seats.values()).find((other) => other !== s);
+    for (const other of this.seats.values()) if (other !== s) return other;
   }
 
+  // Live hero and tile getters keep support spells current between floor changes.
   private link() {
     for (const s of this.seats.values()) {
       const other = this.peer(s);
-      const ally = other?.level === s.level ? other.view() : undefined;
+      const ally = other?.level === s.level ? other : undefined;
       const old = s.battle.ally;
       s.battle.ally = ally;
       if (!ally && s.encounter.supportTarget === ALLY) s.encounter.focusSupport(-1);
@@ -171,7 +184,6 @@ export class DuoWorld {
     const s = this.seats.get(id);
     if (!s) return;
     const { motion, encounter, battle, level } = s;
-    const peer = this.peer(s);
     switch (input.type) {
       case 'stop':
         s.stop();
@@ -192,20 +204,19 @@ export class DuoWorld {
         break;
       }
       case 'select':
-        s.stop();
-        encounter.select(input.index);
-        battle.setGear(input.gear);
-        motion.setSpeed(input.gear.speed);
-        this.link();
-        break;
       case 'gear':
+        if (input.type === 'select') {
+          s.stop();
+          encounter.select(input.index);
+        }
         battle.setGear(input.gear);
         motion.setSpeed(input.gear.speed);
         break;
       case 'focus':
         encounter.focusSupport(input.target);
         break;
-      case 'follow':
+      case 'follow': {
+        const peer = this.peer(s);
         if (!peer) break;
         if (s.following) {
           s.stop();
@@ -216,8 +227,9 @@ export class DuoWorld {
         s.following = true;
         if (battle.selected === 1 && battle.ally) encounter.focusSupport(ALLY);
         break;
+      }
       case 'auto': {
-        if (!level.below || !peer) break;
+        if (!level.below || !this.peer(s)) break;
         if (input.target === undefined && s.auto >= 0) {
           s.stop();
           break;
@@ -249,12 +261,12 @@ export class DuoWorld {
     const { motion, level } = s;
     const destination = leader.level === level ? leader.motion.tile : level.world.stair;
     if (leader.level !== level) {
-      if (!motion.target || gap(motion.target, destination) > 0)
+      if (!motion.target || distance(motion.target, destination) > 0)
         motion.goTo(destination.x, destination.y);
       return;
     }
     // Stop a few tiles short, with a clear line of sight for the healer.
-    const ready = (p: Tile) => gap(p, destination) <= 3 && s.battle.hasSight(p, destination);
+    const ready = (p: Tile) => distance(p, destination) <= 3 && s.battle.hasSight(p, destination);
     if (ready(motion.nextTile ?? motion.tile)) {
       if (motion.target) motion.stop();
       motion.face(destination);
@@ -288,51 +300,50 @@ export class DuoWorld {
   }
 
   tick(ms: number) {
-    const all = [...this.seats.values()];
-    for (const s of all) {
+    const town: Seat[] = [];
+    const caves: Seat[] = [];
+    let changedFloor = false;
+    for (const s of this.seats.values()) {
       s.motion.update(ms);
-      if (!s.motion.target && !s.motion.moving && !gap(s.motion.tile, s.level.world.stair)) {
+      if (!s.motion.target && !s.motion.moving && !distance(s.tile, s.level.world.stair)) {
         s.auto = -1;
         s.active = enter(s.level.below ? this.town : this.caves, s.battle);
+        changedFloor = true;
       }
+      (s.level.below ? caves : town).push(s);
     }
-    this.link();
-    for (const level of [this.town, this.caves]) {
-      const players = all
-        .filter((s) => s.level === level)
-        .map((s) => ({
-          id: s.id,
-          battle: s.battle,
-          tile: s.motion.tile,
-          reserved: s.motion.nextTile,
-        }));
-      level.battle.updateParty(ms, players);
+    if (changedFloor) this.link();
+    // Empty floors still advance their respawn timers.
+    this.town.battle.updateParty(ms, town);
+    this.caves.battle.updateParty(ms, caves);
+    for (const s of this.seats.values()) this.drive(s);
+    const updates = new Map<Seat, { player: PlayerView; events: TrainingEvent[] }>();
+    for (const s of this.seats.values()) {
+      updates.set(s, { player: s.view(), events: s.battle.drain() });
     }
-    for (const s of all) this.drive(s);
-    const events = new Map(all.map((s) => [s, s.battle.drain()]));
     const dragons = this.caves.battle.drainDragonEvents();
     const revives = this.town.battle.drain();
-    const owner = all.find((s) => s.level.below);
     const frames = new Map<number, Frame>();
-    for (const s of all) {
+    for (const [s, { player, events }] of updates) {
       const other = this.peer(s);
+      const peer = other && updates.get(other);
       const { motion, encounter, battle } = s;
       const frame: Frame = {
-        me: s.view(),
-        peer: other?.view(),
+        me: player,
+        peer: peer?.player,
         goal: motion.target,
-        reserved: motion.nextTile,
+        reserved: s.reserved,
         following: s.following,
         auto: s.auto >= 0,
         target: encounter.target,
         recipient: encounter.supportTarget,
-        battle: battle.snapshot(),
-        events: [...events.get(s)!, ...(s.level.below ? [] : revives)],
-        other: other?.level === s.level ? events.get(other)! : [],
+        battle: battle.snapshot(other && frames.get(other.id)?.battle),
+        events: !s.level.below && revives.length ? events.concat(revives) : events,
+        other: peer?.player.below === s.level.below ? peer.events : [],
         dragons: s.level.below ? dragons : [],
         notice: s.notice,
         drops:
-          s === owner
+          s === caves[0] && dragons.length
             ? dragons.flatMap((e) =>
                 e.type === 'defeat'
                   ? [

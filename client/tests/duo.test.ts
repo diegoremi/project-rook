@@ -56,6 +56,21 @@ describe('Two tabs in one Havenreach world', () => {
     expect(moving.second.peer).toEqual(moving.first.me);
   });
 
+  it('wards the new hero after a class change in the same tick and keeps cooldowns private', () => {
+    const { world, warrior, priest, step } = pair();
+    world.command(priest, { type: 'focus', target: ALLY });
+    world.command(warrior, { type: 'select', index: 2, gear });
+    world.command(priest, { type: 'cast', slot: 2 });
+    const { first, second } = step();
+    expect(first.me.hero.shield).toBe('ward');
+    expect(second.peer).toEqual(first.me);
+    expect(first.battle.cooldowns).toEqual([0, 0, 0, 0]);
+    expect(second.battle.cooldowns).toHaveLength(3);
+    expect(second.battle.cooldowns[2]).toBeGreaterThan(0);
+    world.command(warrior, { type: 'select', index: 0, gear });
+    expect(step().first.me.hero.shield).toBeNull();
+  });
+
   it('follows down and back up, allowing support only on the same floor', () => {
     const { world, warrior, priest, until, step } = pair();
     world.command(priest, { type: 'follow' });

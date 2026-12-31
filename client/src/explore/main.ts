@@ -2,36 +2,29 @@ import Phaser from 'phaser';
 import { Exploration } from './scene';
 
 import { InventoryStore } from './inventory-store';
-import { DuoClient } from './duo-client';
-import { lairs } from './havenreach';
+import type { DuoClient } from './duo-client';
 
 async function launch() {
   if (import.meta.env.MODE === 'duo') {
     const { openLobby } = await import('./online-lobby');
     openLobby((room) => start(room.store, room));
-    return;
-  }
-  let store: InventoryStore;
-  try {
-    store = await InventoryStore.open();
-  } catch {
-    const loading = document.querySelector<HTMLElement>('#loading')!;
-    loading.textContent = 'No se pudo abrir el inventario de Havenreach.';
-    const retry = document.createElement('button');
-    retry.textContent = 'Reintentar';
-    retry.onclick = () => location.reload();
-    loading.append(retry);
-    return;
-  }
-  const respawns = lairs.map((_, i) => {
+  } else {
+    const { LocalDuo } = await import('./local-duo');
+    let store: InventoryStore;
     try {
-      return Number(localStorage.getItem('project-rook.respawn.' + i)) - Date.now();
+      store = await InventoryStore.open();
     } catch {
-      return 0;
+      const loading = document.querySelector<HTMLElement>('#loading')!;
+      loading.textContent = 'No se pudo abrir el inventario de Havenreach.';
+      const retry = document.createElement('button');
+      retry.textContent = 'Reintentar';
+      retry.onclick = () => location.reload();
+      loading.append(retry);
+      return;
     }
-  });
-  const duo = await new DuoClient().open(respawns);
-  start(store, duo);
+    const duo = await new LocalDuo().open();
+    start(store, duo);
+  }
 }
 
 function start(store: InventoryStore, duo: DuoClient) {

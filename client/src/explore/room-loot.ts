@@ -1,12 +1,10 @@
 import type { PlayerView } from './duo';
-import { withinReach } from './ground';
+import { CORPSE_REACH, withinReach } from './ground';
 import { cavern, surface } from './havenreach';
 import { applyAction, type Action, type Container } from './inventory-actions';
 import { Loot } from './loot';
-import type { Tile } from './motion';
+import { distance, type Tile } from './motion';
 import type { Seat } from './room-protocol';
-
-const CORPSE_REACH = 2;
 
 // Use the last authoritative simulation position, including for drag-and-drop
 // between containers. A previously opened window is not proof of proximity.
@@ -15,7 +13,7 @@ function allowed(loot: Loot, player: PlayerView, action: Action) {
   const corpse = (id: number) => {
     if (!below || !Number.isSafeInteger(id) || !loot.hasCorpse(id)) return false;
     const body = loot.bodies[id].tile;
-    return Math.max(Math.abs(tile.x - body.x), Math.abs(tile.y - body.y)) <= CORPSE_REACH;
+    return distance(tile, body) <= CORPSE_REACH;
   };
   const canUse = (ref: Container) => {
     if (!ref || !Number.isSafeInteger(ref.id)) return false;

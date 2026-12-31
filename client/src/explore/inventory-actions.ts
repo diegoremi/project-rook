@@ -2,7 +2,8 @@ import { cavern, lairs } from './havenreach';
 import { GROUND_SLOTS, groundKey, validGround, type GroundRef } from './ground';
 import { gear, slots } from './equipment';
 import { type Item, type Knife, type Loot, type Pack, move, takeAll } from './loot';
-import type { Tile } from './motion';
+import { DRAGON_LEASH } from './dragons';
+import { distance, type Tile } from './motion';
 
 export type Container =
   | { side: 'gear' | 'pack' | 'loot' | 'stash'; id: number; path?: number[] }
@@ -131,7 +132,7 @@ function execute(loot: Loot, action: Action): boolean {
         !index(tile.x) ||
         !index(tile.y) ||
         !cavern.terrain.canStandAt(tile.x, tile.y) ||
-        Math.max(Math.abs(tile.x - lairs[source].x), Math.abs(tile.y - lairs[source].y)) > 10
+        distance(tile, lairs[source]) > DRAGON_LEASH
       )
         return false;
       loot.drop(source, Math.random, { x: tile.x, y: tile.y });

@@ -9,7 +9,10 @@ export class Hud {
   private zone = document.querySelector<HTMLElement>('#zone')!;
   private paths = document.querySelector<HTMLElement>('#paths')!;
   private backpack = document.querySelector<HTMLButtonElement>('#backpack')!;
-  private sides = ['west', 'east'].map((id) => document.getElementById(id) as HTMLButtonElement);
+  private sides = ['west', 'east'].map((id) => {
+    const button = document.getElementById(id) as HTMLButtonElement;
+    return { button, span: button.querySelector('span')!, label: '' };
+  });
   private keys: WalkingKeys;
   private location = document.querySelector<HTMLButtonElement>('#location')!;
   private coords = document.querySelector<HTMLElement>('#position')!;
@@ -44,7 +47,7 @@ export class Hud {
     this.paths
       .querySelector('#up')!
       .addEventListener('click', () => this.actions?.stairs(), { signal });
-    this.sides.forEach((button, i) =>
+    this.sides.forEach(({ button }, i) =>
       button.addEventListener('click', () => this.actions?.dragon(i), { signal }),
     );
     const expand = document.querySelector<HTMLButtonElement>('#expand')!;
@@ -143,6 +146,7 @@ export class Hud {
   public setFloor(motion: Motion, cave: boolean) {
     this.keys.clear();
     this.keys = this.walking(motion);
+    this.last = undefined;
     this.cave = cave;
     this.zone.textContent = cave ? 'Cavernas' : 'Havenreach';
     this.paths.hidden = !cave;
@@ -158,10 +162,11 @@ export class Hud {
   public route(index: number, remaining: number, loot: boolean) {
     const seconds = Math.ceil(remaining / 1000);
     const label = seconds ? (loot ? 'Botín · ' : '') + seconds + ' s' : index ? 'Magno' : 'Dragón';
-    const button = this.sides[index];
-    const span = button.querySelector('span')!;
-    if (span.textContent === label && button.hasAttribute('aria-label')) return;
-    span.textContent = label;
+    const side = this.sides[index];
+    if (side.label === label) return;
+    side.label = label;
+    side.span.textContent = label;
+    const { button } = side;
     const name = index ? 'dragón magno' : 'dragón';
     button.disabled = seconds > 0 && !loot;
     const title = seconds
@@ -184,7 +189,7 @@ export class Hud {
   }
 
   public update(tile: Tile): void {
-    if (this.last === tile) return;
+    if (this.last?.x === tile.x && this.last.y === tile.y) return;
     this.last = tile;
     this.coords.textContent = 'X ' + tile.x + '  Y ' + tile.y + (this.cave ? '  Z -1' : '  Z 0');
   }

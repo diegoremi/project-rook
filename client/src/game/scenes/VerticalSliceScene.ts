@@ -33,22 +33,12 @@ import { Hud } from '../ui/Hud';
 import { MovementValidator, type TileBlocker } from '../movement/MovementValidator';
 import { GameStateAdapter } from '../network/GameStateAdapter';
 import type { DirectionName } from '../movement/Direction';
+import { tileToPixel } from '../movement/TileMath';
 import { GeometricPalette } from '../rendering/geometric-palette';
 
 const PLAYER_ID = 'player-local';
 const SLIME_ID = 'slime-1';
 const COIN_ID = 'coin-1';
-
-const KEY_TO_DIRECTION: Readonly<Record<string, DirectionName>> = {
-  KeyW: 'up',
-  KeyA: 'left',
-  KeyS: 'down',
-  KeyD: 'right',
-  ArrowUp: 'up',
-  ArrowLeft: 'left',
-  ArrowDown: 'down',
-  ArrowRight: 'right',
-};
 
 export class VerticalSliceScene extends Phaser.Scene {
   private readonly tileSize = TILE_SIZE;
@@ -128,7 +118,6 @@ export class VerticalSliceScene extends Phaser.Scene {
     this.cameras.main.setLerp(0.15, 0.15);
 
     this.hud.bindPlayer(this.player);
-    this.hud.setHealth(this.player.healthValue, this.player.maxHealthValue);
     this.hud.bindInventory(this.inventory);
     this.hud.showMessage('Use WASD/Arrows · Space attacks · E to interact', 3000);
   }
@@ -265,7 +254,7 @@ export class VerticalSliceScene extends Phaser.Scene {
       this.attackClock(),
     );
 
-    this.spawnSlashEffect(outcome.hit);
+    this.spawnSlashEffect();
 
     if (!outcome.hit) {
       if (outcome.reason === 'no-target') {
@@ -285,15 +274,12 @@ export class VerticalSliceScene extends Phaser.Scene {
     }
   }
 
-  private spawnSlashEffect(hit: boolean): void {
-    const inFront = this.player.tileInFront;
-    const px = inFront.tileX * this.tileSize + this.tileSize / 2;
-    const py = inFront.tileY * this.tileSize + this.tileSize / 2;
+  private spawnSlashEffect(): void {
+    const { pixelX, pixelY } = tileToPixel(this.player.tileInFront, this.tileSize);
     const direction: 'horizontal' | 'vertical' = (this.player.direction === 'left' || this.player.direction === 'right')
       ? 'horizontal'
       : 'vertical';
-    this.effectPlayer.playAttackSlash(px, py, direction);
-    void hit;
+    this.effectPlayer.playAttackSlash(pixelX, pixelY, direction);
   }
 
   private tryInteract(): void {
@@ -340,8 +326,6 @@ export class VerticalSliceScene extends Phaser.Scene {
     return Math.abs(a.tileX - b.tileX) + Math.abs(a.tileY - b.tileY);
   }
 }
-
-export const _INTERNAL_KEYMAP = KEY_TO_DIRECTION;
 
 function colorForWorldTile(tile: WorldTileId): number {
   switch (tile) {

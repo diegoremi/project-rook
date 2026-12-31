@@ -28,7 +28,7 @@ artifacts/
 # --- Node / client ---
 node_modules/
 client/dist/
-client/.vite/
+.vite/
 *.log
 npm-debug.log*
 .eslintcache

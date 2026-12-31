@@ -1,11 +1,5 @@
-export type DragSource =
-  | { kind: 'backpack'; slotIndex: number; itemId: string; quantity: number }
-  | { kind: 'ground'; groundItemId: string; itemId: string; quantity: number }
-  | { kind: 'bank'; slotIndex: number; itemId: string; quantity: number };
-
-export type DragTarget =
-  | { kind: 'backpack'; slotIndex: number }
-  | { kind: 'bank'; slotIndex: number };
+export type DragTarget = { kind: 'backpack' | 'bank'; slotIndex: number };
+type DragSource = DragTarget | { kind: 'ground'; groundItemId: string };
 
 export type DropAction =
   | { type: 'moveBackpack'; fromSlot: number; toSlot: number }
@@ -28,8 +22,4 @@ export function resolveDrop(source: DragSource, target: DragTarget): DropAction 
     return { type: 'withdrawBank', bankSlotIndex: source.slotIndex, quantity: 1 };
   }
   return null;
-}
-
-export function canDropOnTarget(source: DragSource, target: DragTarget): boolean {
-  return resolveDrop(source, target) !== null;
 }

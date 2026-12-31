@@ -1,5 +1,6 @@
 import { cavern, lairs, practice, surface } from './havenreach';
-import { Motion, type Tile } from './motion';
+import { CORPSE_REACH } from './ground';
+import { distance, Motion, type Tile } from './motion';
 import { Encounter } from './encounter';
 import type { CorpseMarker } from './loot';
 
@@ -21,8 +22,6 @@ function floor(world: typeof surface, targets: Tile[]) {
   if (world === cavern) occupants.push(...encounter.battle.targets);
   return { world, motion, encounter };
 }
-
-const distance = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 /** One live simulation per floor. Preserve the state of enemies left behind. */
 export class Expedition {
@@ -84,7 +83,7 @@ export class Expedition {
 
   withinReach(id: number) {
     const body = this.bodies().find((b) => b.id === id);
-    return !!body && this.below && distance(this.active.motion.tile, body.tile) <= 2;
+    return !!body && this.below && distance(this.active.motion.tile, body.tile) <= CORPSE_REACH;
   }
 
   approachBody(id: number) {
@@ -94,7 +93,9 @@ export class Expedition {
     const { motion } = this.active;
     const { x, y } = body.tile;
     const spots: Tile[] = [];
-    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) spots.push({ x: x + i, y: y + j });
+    for (let i = -CORPSE_REACH; i <= CORPSE_REACH; i++) {
+      for (let j = -CORPSE_REACH; j <= CORPSE_REACH; j++) spots.push({ x: x + i, y: y + j });
+    }
     const cost = (p: Tile) => Math.hypot(p.x - motion.tile.x, p.y - motion.tile.y);
     spots.sort((a, b) => cost(a) - cost(b));
     if (!spots.some((p) => motion.goTo(p.x, p.y))) return false;

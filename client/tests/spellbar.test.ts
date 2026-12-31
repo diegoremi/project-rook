@@ -39,6 +39,27 @@ describe('Combat controls', () => {
     document.body.replaceChildren();
   });
 
+  it('keeps the HUD stable when a new snapshot displays the same values', () => {
+    const motion = new Motion(hero, () => true);
+    hud.setFloor(motion, true);
+    hud.route(0, 4000, true);
+    keys('Digit2');
+    battle.cast(2, hero, -1);
+    bar.update(0);
+    const observer = new MutationObserver(() => {});
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+    hud.update({ ...hero });
+    hud.route(0, 3999, true);
+    bar.update(16);
+    expect(observer.takeRecords()).toEqual([]);
+    observer.disconnect();
+
+    hud.setFloor(motion, false);
+    expect(document.querySelector('#position')?.textContent).toContain('Z 0');
+    hud.update({ ...hero, x: 1 });
+    expect(document.querySelector('#position')?.textContent).toContain('X 1');
+  });
+
   it('switches routes and binds the backpack and stairs to their shortcuts', () => {
     hud.setFloor(new Motion(hero, () => true), true);
     expect(document.querySelector('#position')?.textContent).toContain('Z -1');

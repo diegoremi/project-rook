@@ -46,7 +46,7 @@ function loadLevel(key: string, data: string, stairs: string) {
 }
 export const surface = loadLevel('havenreach', level, 'StairsDown');
 export const cavern = loadLevel('caverns', underground, 'StairsUp');
-export const { map, terrain, props, spawn, atlases } = surface;
+export const { map, terrain, props, spawn } = surface;
 export const lairs = ['Dragon', 'Magno'].map(cavern.marker);
 
 // Frame 0 is the sparring dummy. Other practice objects are passive archery targets.

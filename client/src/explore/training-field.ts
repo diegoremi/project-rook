@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { drawSupportRing } from './companion';
 import type { Encounter } from './encounter';
 import { practice } from './havenreach';
 import { WARD_ABSORB } from './training';
@@ -46,13 +47,8 @@ export class TrainingField {
       const aid = scene.add
         .graphics()
         .setPosition(feet.x, feet.y)
-        .setDepth(feet.y - 0.45)
-        .fillStyle(0x45ffab, 0.24)
-        .fillEllipse(0, 0, 39, 17)
-        .lineStyle(3, 0x063a2e)
-        .strokeEllipse(0, 0, 38, 16)
-        .lineStyle(1.5, 0x92ffbc)
-        .strokeEllipse(0, 0, 38, 16);
+        .setDepth(feet.y - 0.45);
+      drawSupportRing(aid);
       const label = scene.add
         .text(feet.x, feet.y - (primary ? 68 : 47), '', {
           fontFamily: 'Georgia,serif',

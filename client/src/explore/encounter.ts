@@ -1,8 +1,5 @@
-import type { Walkable } from './dragons';
-import type { Motion, Tile } from './motion';
+import { distance, type Motion, type Tile, type Walkable } from './motion';
 import { ALLY, Training, type Floor } from './training';
-
-const distance = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 /** A requested attack may have to wait for the current step, or for a route into range. */
 export class Encounter {

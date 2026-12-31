@@ -1,4 +1,5 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import { tileToPixelX, tileToPixelY } from '../movement/TileMath';
 import { type DirectionName } from '../movement/Direction';
 import { GeometricPalette } from '../rendering/geometric-palette';
 
@@ -6,12 +7,12 @@ const BODY_SIZE = 18;
 const NAME_OFFSET_Y = -24;
 const NAME_FONT_SIZE = '11px';
 const DEFAULT_MOVE_DURATION_MS = 200;
+const ANGLE_BY_DIRECTION: Record<DirectionName, number> = { up: 0, right: 90, down: 180, left: -90 };
 
 export class PlayerEntity {
   private readonly container: Phaser.GameObjects.Container;
   private readonly body: Phaser.GameObjects.Triangle;
   private readonly nameText: Phaser.GameObjects.Text;
-  private currentDirection: DirectionName = 'down';
   private _isMoving = false;
   private activeMove: Phaser.Tweens.Tween | null = null;
 
@@ -20,16 +21,15 @@ export class PlayerEntity {
     tileX: number,
     tileY: number,
     tileSize: number,
-    _color: number,
     displayName: string,
   ) {
-    const pixelX = tileX * tileSize + tileSize / 2;
-    const pixelY = tileY * tileSize + tileSize / 2;
+    const pixelX = tileToPixelX(tileX, tileSize);
+    const pixelY = tileToPixelY(tileY, tileSize);
 
     this.body = scene.add.triangle(0, 0, 0, BODY_SIZE, BODY_SIZE / 2, 0, BODY_SIZE, BODY_SIZE, GeometricPalette.player);
     this.body.setStrokeStyle(2, GeometricPalette.playerOutline);
     this.body.setOrigin(0.5, 0.5);
-    this.updateDirectionMarker();
+    this.setDirection('down');
 
     this.nameText = scene.add.text(0, NAME_OFFSET_Y, displayName, {
       fontFamily: 'monospace',
@@ -48,7 +48,7 @@ export class PlayerEntity {
     this.activeMove?.stop();
     this.activeMove?.remove();
     this.activeMove = null;
-    this.container.setPosition(tileX * tileSize + tileSize / 2, tileY * tileSize + tileSize / 2);
+    this.container.setPosition(tileToPixelX(tileX, tileSize), tileToPixelY(tileY, tileSize));
     this.updateDepth(tileSize);
   }
 
@@ -58,8 +58,8 @@ export class PlayerEntity {
     tileSize: number,
     durationMs: number = DEFAULT_MOVE_DURATION_MS,
   ): void {
-    const targetX = tileX * tileSize + tileSize / 2;
-    const targetY = tileY * tileSize + tileSize / 2;
+    const targetX = tileToPixelX(tileX, tileSize);
+    const targetY = tileToPixelY(tileY, tileSize);
 
     if (this.container.x === targetX && this.container.y === targetY) {
       return;
@@ -83,8 +83,7 @@ export class PlayerEntity {
   }
 
   public setDirection(direction: DirectionName): void {
-    this.currentDirection = direction;
-    this.updateDirectionMarker();
+    this.body.setAngle(ANGLE_BY_DIRECTION[direction]);
   }
 
   public setMoving(moving: boolean): void {
@@ -96,10 +95,6 @@ export class PlayerEntity {
     return this.container;
   }
 
-  public get direction(): DirectionName {
-    return this.currentDirection;
-  }
-
   public get isMoving(): boolean {
     return this._isMoving;
   }
@@ -108,16 +103,6 @@ export class PlayerEntity {
     this.activeMove?.stop();
     this.activeMove?.remove();
     this.container.destroy();
-  }
-
-  private updateDirectionMarker(): void {
-    const angleByDirection: Record<DirectionName, number> = {
-      up: 0,
-      right: 90,
-      down: 180,
-      left: -90,
-    };
-    this.body.setAngle(angleByDirection[this.currentDirection]);
   }
 
   private updateDepth(tileSize: number): void {

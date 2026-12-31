@@ -326,10 +326,8 @@ public sealed class GameHub : Hub
 
             if (outcome.CreatedCorpse is not null)
             {
-                Corpse corpse = outcome.CreatedCorpse;
-                CorpseItemInfo[] items = BuildCorpseItemInfos(corpse);
-                CorpseCreatedEvent corpseEvent = new(corpse.Id, corpse.Position.X, corpse.Position.Y, corpse.CreatureName, items);
-                SendToNearbyIncludingSelf(session, "CorpseCreated", corpseEvent);
+                SendToNearbyIncludingSelf(session, "CorpseCreated",
+                    CorpseMapper.Created(outcome.CreatedCorpse, _itemDefinitions));
             }
         }
 
@@ -388,7 +386,7 @@ public sealed class GameHub : Hub
             return null;
         }
 
-        CorpseItemInfo[] items = BuildCorpseItemInfos(corpse);
+        CorpseItemInfo[] items = CorpseMapper.Items(corpse, _itemDefinitions);
         return new CorpseInfo(corpse.Id, corpse.Position.X, corpse.Position.Y, corpse.CreatureName, items);
     }
 
@@ -1116,7 +1114,13 @@ public sealed class GameHub : Hub
         }
     }
 
-    public async Task BuyFromNpc(string npcId, string itemId, int quantity)
+    public Task BuyFromNpc(string npcId, string itemId, int quantity) =>
+        TradeWithNpc(npcId, itemId, quantity, buying: true);
+
+    public Task SellToNpc(string npcId, string itemId, int quantity) =>
+        TradeWithNpc(npcId, itemId, quantity, buying: false);
+
+    private async Task TradeWithNpc(string npcId, string itemId, int quantity, bool buying)
     {
         if (await RequireSessionAsync() is not GuestSession session)
         {
@@ -1134,7 +1138,7 @@ public sealed class GameHub : Hub
         if (npc is null || npc.Definition.ShopId is null)
         {
             await Clients.Caller.SendAsync("ShopRejected",
-                new ShopRejectedEvent(npcId, "I have nothing to sell."));
+                new ShopRejectedEvent(npcId, buying ? "I have nothing to sell." : "I do not buy anything."));
             return;
         }
 
@@ -1153,84 +1157,25 @@ public sealed class GameHub : Hub
             return;
         }
 
-        if (quantity <= 0)
-        {
-            quantity = 1;
-        }
-
-        ShopResult result = _shopService.Buy(npc.Definition.ShopId, itemId, quantity, session.Inventory);
+        quantity = Math.Max(1, quantity);
+        ShopResult result = buying
+            ? _shopService.Buy(npc.Definition.ShopId, itemId, quantity, session.Inventory)
+            : _shopService.Sell(itemId, quantity, session.Inventory);
         if (!result.Success)
         {
+            string fallback = buying ? "Purchase failed." : "Sale failed.";
             await Clients.Caller.SendAsync("ShopRejected",
-                new ShopRejectedEvent(npcId, result.Message ?? "Purchase failed."));
+                new ShopRejectedEvent(npcId, result.Message ?? fallback));
             return;
         }
 
         string itemName = GetItemName(itemId);
-        await Clients.Caller.SendAsync("PurchaseResult",
-            new PurchaseResultEvent(npcId, itemId, itemName, quantity, result.PriceCharged ?? 0, 0,
-                $"Purchased {quantity}x {itemName} for {result.PriceCharged} copper coins."));
-
-        _sessionStore.MarkDirty(Context.ConnectionId);
-
-        InventorySnapshot snapshot = BuildInventorySnapshot(session);
-        await Clients.Caller.SendAsync("InventoryUpdated", new InventoryUpdatedEvent(snapshot));
-    }
-
-    public async Task SellToNpc(string npcId, string itemId, int quantity)
-    {
-        if (await RequireSessionAsync() is not GuestSession session)
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(npcId))
-        {
-            await Clients.Caller.SendAsync("ShopRejected",
-                new ShopRejectedEvent(npcId ?? string.Empty, "Unknown NPC."));
-            return;
-        }
-
-        NpcInstance? npc = _npcManager.Get(npcId);
-        if (npc is null || npc.Definition.ShopId is null)
-        {
-            await Clients.Caller.SendAsync("ShopRejected",
-                new ShopRejectedEvent(npcId, "I do not buy anything."));
-            return;
-        }
-
-        if (session.ActiveNpcId != npc.Id || session.ActiveShopId != npc.Definition.ShopId)
-        {
-            await Clients.Caller.SendAsync("ShopRejected",
-                new ShopRejectedEvent(npcId, "Browse my shop first by saying 'shop'."));
-            return;
-        }
-
-        if (ChebyshevDistance(session.Position, npc.Position) > NpcInteractionRadius)
-        {
-            session.ActiveShopId = null;
-            await Clients.Caller.SendAsync("ShopRejected",
-                new ShopRejectedEvent(npcId, "You walked away mid-transaction."));
-            return;
-        }
-
-        if (quantity <= 0)
-        {
-            quantity = 1;
-        }
-
-        ShopResult result = _shopService.Sell(itemId, quantity, session.Inventory);
-        if (!result.Success)
-        {
-            await Clients.Caller.SendAsync("ShopRejected",
-                new ShopRejectedEvent(npcId, result.Message ?? "Sale failed."));
-            return;
-        }
-
-        string itemName = GetItemName(itemId);
-        await Clients.Caller.SendAsync("PurchaseResult",
-            new PurchaseResultEvent(npcId, itemId, itemName, quantity, 0, result.PricePaid ?? 0,
-                $"Sold {quantity}x {itemName} for {result.PricePaid} copper coins."));
+        var receipt = buying
+            ? new PurchaseResultEvent(npcId, itemId, itemName, quantity, result.PriceCharged ?? 0, 0,
+                $"Purchased {quantity}x {itemName} for {result.PriceCharged} copper coins.")
+            : new PurchaseResultEvent(npcId, itemId, itemName, quantity, 0, result.PricePaid ?? 0,
+                $"Sold {quantity}x {itemName} for {result.PricePaid} copper coins.");
+        await Clients.Caller.SendAsync("PurchaseResult", receipt);
 
         _sessionStore.MarkDirty(Context.ConnectionId);
 
@@ -1620,25 +1565,6 @@ public sealed class GameHub : Hub
         List<string> connectionIds = GetNearbyConnectionIds(source);
         connectionIds.Add(Context.ConnectionId);
         Clients.Clients(connectionIds).SendAsync(method, arg);
-    }
-
-    private CorpseItemInfo[] BuildCorpseItemInfos(Corpse corpse)
-    {
-        var items = new List<CorpseItemInfo>();
-        var slots = corpse.Items.GetAllSlots();
-        for (int i = 0; i < slots.Count; i++)
-        {
-            if (slots[i] is not null)
-            {
-                ItemStack stack = slots[i]!;
-                items.Add(new CorpseItemInfo(
-                    stack.ItemId,
-                    GetItemName(stack.ItemId),
-                    stack.Quantity,
-                    i));
-            }
-        }
-        return items.ToArray();
     }
 
     private string GetItemName(string itemId)

@@ -43,14 +43,7 @@ export interface GroundItemInfo {
   y: number;
 }
 
-export interface GroundItemCreatedEvent {
-  groundItemId: string;
-  itemId: string;
-  itemName: string;
-  quantity: number;
-  x: number;
-  y: number;
-}
+export type GroundItemCreatedEvent = GroundItemInfo;
 
 export interface GroundItemRemovedEvent {
   groundItemId: string;
@@ -88,13 +81,6 @@ export interface DoorInfo {
   name: string;
 }
 
-export interface PlayerSnapshot {
-  playerId: string;
-  x: number;
-  y: number;
-  direction: string;
-}
-
 export interface PlayerMovedEvent {
   playerId: string;
   x: number;
@@ -106,25 +92,13 @@ export interface MoveRejectedEvent {
   reason: string;
 }
 
-export interface PlayerEnteredEvent {
-  playerId: string;
-  displayName: string;
-  colorHex: string;
-  x: number;
-  y: number;
-  direction: string;
-}
+export type PlayerEnteredEvent = PlayerInfo;
 
 export interface PlayerLeftEvent {
   playerId: string;
 }
 
-export interface OtherPlayerMovedEvent {
-  playerId: string;
-  x: number;
-  y: number;
-  direction: string;
-}
+export type OtherPlayerMovedEvent = PlayerMovedEvent;
 
 export interface ChatMessageEvent {
   playerId: string;
@@ -144,16 +118,7 @@ export interface CreatureMovedEvent {
   direction: string;
 }
 
-export interface CreatureEnteredEvent {
-  creatureId: string;
-  definitionId: string;
-  name: string;
-  x: number;
-  y: number;
-  health: number;
-  maxHealth: number;
-  direction: string;
-}
+export type CreatureEnteredEvent = CreatureInfo;
 
 export interface CreatureLeftEvent {
   creatureId: string;
@@ -170,16 +135,7 @@ export interface CreatureDiedEvent {
   killerPlayerId: string;
 }
 
-export interface CreatureRespawnedEvent {
-  creatureId: string;
-  definitionId: string;
-  name: string;
-  x: number;
-  y: number;
-  health: number;
-  maxHealth: number;
-  direction: string;
-}
+export type CreatureRespawnedEvent = CreatureInfo;
 
 export interface PlayerHealthChangedEvent {
   health: number;
@@ -245,13 +201,7 @@ export interface CorpseInfo {
   items: CorpseItemInfo[];
 }
 
-export interface CorpseCreatedEvent {
-  corpseId: string;
-  x: number;
-  y: number;
-  creatureName: string;
-  items: CorpseItemInfo[];
-}
+export type CorpseCreatedEvent = CorpseInfo;
 
 export interface CorpseRemovedEvent {
   corpseId: string;
@@ -282,19 +232,11 @@ export interface NpcInfo {
   y: number;
 }
 
-export interface NpcEnteredEvent {
-  npcId: string;
-  name: string;
-  colorHex: string;
-  x: number;
-  y: number;
-}
+export type NpcEnteredEvent = NpcInfo;
 
 export interface NpcLeftEvent {
   npcId: string;
 }
-
-export type NpcAction = 'greet' | 'say' | 'openShop' | 'heal' | 'farewell' | 'acceptQuest' | 'turnInQuest';
 
 export interface DialogueLine {
   npcName: string;
@@ -409,10 +351,6 @@ export interface SkillInfo {
   skillType: string;
   progress: number;
   level: number;
-}
-
-export interface SkillsSnapshot {
-  skills: SkillInfo[];
 }
 
 export interface SkillProgressEvent {

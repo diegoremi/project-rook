@@ -1,8 +1,6 @@
 import Phaser from 'phaser';
-import { ConnectionManager } from '../../networking/connection-manager';
+import type { ConnectionManager } from '../../networking/connection-manager';
 import type {
-  AttackRejectedEvent,
-  BankRejectedEvent,
   BankSlotInfo,
   BankSnapshotEvent,
   BankUpdatedEvent,
@@ -14,10 +12,9 @@ import type {
   CorpseRemovedEvent,
   CreatureDamagedEvent,
   CreatureDiedEvent,
-  CreatureEnteredEvent,
+  CreatureInfo,
   CreatureLeftEvent,
   CreatureMovedEvent,
-  CreatureRespawnedEvent,
   DeathPenaltyEvent,
   DialogueResponseEvent,
   Direction,
@@ -25,10 +22,8 @@ import type {
   DoorUnlockedEvent,
   ExperienceGainedEvent,
   GroundItemCreatedEvent,
-  GroundItemRejectedEvent,
   GroundItemRemovedEvent,
   HealthChangedEvent,
-  InventoryRejectedEvent,
   InventorySnapshot,
   InventoryUpdatedEvent,
   ItemStackInfo,
@@ -38,8 +33,8 @@ import type {
   NpcLeftEvent,
   OtherPlayerMovedEvent,
   PlayerDamagedEvent,
-  PlayerDefeatedEvent,
   PlayerEnteredEvent,
+  PlayerInfo,
   PlayerHealthChangedEvent,
   PlayerLeftEvent,
   PlayerMovedEvent,
@@ -58,9 +53,10 @@ import type {
   SkillProgressEvent,
   WorldSnapshot,
 } from '../../networking/contracts';
-import { hexStringToNumber } from '../../rendering/color-utils';
+import { adjacentId, closestHit } from '../entities/picking';
+import { DIRECTION_DELTAS, type DirectionName } from '../movement/Direction';
+import { backpackSlots, bindBankTransfer } from '../../ui/inventory-slots';
 import { MinimapRenderer } from '../../rendering/minimap';
-import type { MinimapSnapshot } from '../../rendering/minimap';
 import { resolveChatInputKey } from '../../input/chat-input';
 import { resolveCombatInputKey } from '../../input/combat-input';
 import { resolveNpcInputKey } from '../../input/npc-input';
@@ -77,17 +73,20 @@ const TILE_SIZE = 32;
 const MOVE_COOLDOWN_MS = 200;
 const MOVE_STEP_MS = 200;
 const ATTACK_COOLDOWN_MS = 600;
+const SKILL_SLOTS = [
+  ['Sword', '⚔'],
+  ['Axe', '🪓'],
+  ['Club', '🏏'],
+  ['Distance', '🏹'],
+  ['Shielding', '🛡'],
+] as const;
 
-function serverDirectionToLocal(dir: Direction): 'down' | 'left' | 'right' | 'up' {
-  switch (dir) {
-    case 'North': return 'up';
-    case 'South': return 'down';
-    case 'East': return 'right';
-    case 'West': return 'left';
-  }
-}
-
-
+const LOCAL_DIRECTION: Record<Direction, DirectionName> = {
+  North: 'up',
+  South: 'down',
+  East: 'right',
+  West: 'left',
+};
 
 export class GameScene extends Phaser.Scene {
   private connection!: ConnectionManager;
@@ -107,20 +106,16 @@ export class GameScene extends Phaser.Scene {
   private arrows!: Phaser.Types.Input.Keyboard.CursorKeys;
   private currentTileX = 0;
   private currentTileY = 0;
-  private playerDirection: 'down' | 'left' | 'right' | 'up' = 'down';
   private selfPlayerId = '';
   private chatActive = false;
   private health = 100;
   private maxHealth = 100;
   private experience = 0;
   private level = 1;
-  private skills: SkillInfo[] = [];
+  private readonly skills = new Map<string, SkillInfo>();
   private selectedCreatureId: string | null = null;
   private corpses: Map<string, CorpseEntity> = new Map();
-  private corpsePositions: Map<string, { x: number; y: number; name: string }> = new Map();
-  private creatureVisualInfo: Map<string, { definitionId: string; name: string }> = new Map();
   private groundItems: Map<string, GroundItemEntity> = new Map();
-  private groundItemMeta: Map<string, { itemId: string; itemName: string; quantity: number }> = new Map();
   private bankVisible = false;
   private bankSlots: BankSlotInfo[] = [];
   private bankWalletCopper = 0;
@@ -138,7 +133,8 @@ export class GameScene extends Phaser.Scene {
   private levelUpBanner: Phaser.GameObjects.Text | null = null;
   private doorVisuals: Map<string, Phaser.GameObjects.Container> = new Map();
   private minimapRenderer: MinimapRenderer | null = null;
-  private minimapTiles: { width: number; height: number; tiles: number[]; solidGids: Set<number> } | null = null;
+  private minimapDirty = false;
+  private battleListDirty = false;
   private doorInfoById: Map<string, { x: number; y: number; unlocked: boolean }> = new Map();
 
   constructor() {
@@ -148,7 +144,6 @@ export class GameScene extends Phaser.Scene {
   public create(): void {
     const map = this.make.tilemap({ key: 'harbor-village' });
     renderGeometricTileLayer(this, map, 'Ground');
-    this.minimapTiles = this.extractTiles(map);
 
     this.cameras.main.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
 
@@ -167,7 +162,7 @@ export class GameScene extends Phaser.Scene {
       if (this.chatActive) {
         this.deactivateChat();
       } else if (this.selectedCreatureId) {
-        this.deselectTarget();
+        this.selectTarget(null);
       }
     });
 
@@ -252,67 +247,63 @@ export class GameScene extends Phaser.Scene {
 
     this.connection = this.game.registry.get('connectionManager') as ConnectionManager;
     this.connection.setGameEvents({
-      onPlayerMoved: (event: PlayerMovedEvent) => this.handlePlayerMoved(event),
+      onPlayerMoved: (event) => this.handlePlayerMoved(event),
       onMoveRejected: () => this.handleMoveRejected(),
-      onPlayerEntered: (event: PlayerEnteredEvent) => this.handlePlayerEntered(event),
-      onPlayerLeft: (event: PlayerLeftEvent) => this.handlePlayerLeft(event),
-      onOtherPlayerMoved: (event: OtherPlayerMovedEvent) => this.handleOtherPlayerMoved(event),
-      onChatMessage: (event: ChatMessageEvent) => this.handleChatMessage(event),
-      onChatRejected: (event: ChatRejectedEvent) => this.handleChatRejected(event),
-      onCreatureMoved: (event: CreatureMovedEvent) => this.handleCreatureMoved(event),
-      onCreatureEntered: (event: CreatureEnteredEvent) => this.handleCreatureEntered(event),
-      onCreatureLeft: (event: CreatureLeftEvent) => this.handleCreatureLeft(event),
-      onCreatureDamaged: (event: CreatureDamagedEvent) => this.handleCreatureDamaged(event),
-      onCreatureDied: (event: CreatureDiedEvent) => this.handleCreatureDied(event),
-      onCreatureRespawned: (event: CreatureRespawnedEvent) => this.handleCreatureRespawned(event),
-      onPlayerHealthChanged: (event: PlayerHealthChangedEvent) => this.handlePlayerHealthChanged(event),
-      onPlayerDamaged: (event: PlayerDamagedEvent) => this.handlePlayerDamaged(event),
-      onPlayerDefeated: (_event: PlayerDefeatedEvent) => this.handlePlayerDefeated(),
-      onExperienceGained: (event: ExperienceGainedEvent) => this.handleExperienceGained(event),
-      onAttackRejected: (event: AttackRejectedEvent) => {
+      onPlayerEntered: (event) => this.handlePlayerEntered(event),
+      onPlayerLeft: (event) => this.handlePlayerLeft(event),
+      onOtherPlayerMoved: (event) => this.handleOtherPlayerMoved(event),
+      onChatMessage: (event) => this.handleChatMessage(event),
+      onChatRejected: (event) => this.handleChatRejected(event),
+      onCreatureMoved: (event) => this.handleCreatureMoved(event),
+      onCreatureEntered: (event) => this.spawnCreature(event),
+      onCreatureLeft: (event) => this.handleCreatureLeft(event),
+      onCreatureDamaged: (event) => this.handleCreatureDamaged(event),
+      onCreatureDied: (event) => this.handleCreatureDied(event),
+      onCreatureRespawned: (event) => this.spawnCreature(event),
+      onPlayerHealthChanged: (event) => this.handlePlayerHealthChanged(event),
+      onPlayerDamaged: (event) => this.handlePlayerDamaged(event),
+      onPlayerDefeated: () => this.handlePlayerDefeated(),
+      onExperienceGained: (event) => this.handleExperienceGained(event),
+      onAttackRejected: (event) => {
         this.attackPending = false;
         this.addSystemMessage(`Attack rejected: ${event.reason}`);
       },
-      onCorpseCreated: (event: CorpseCreatedEvent) => this.handleCorpseCreated(event),
-      onCorpseRemoved: (event: CorpseRemovedEvent) => this.handleCorpseRemoved(event),
-      onItemPickedUp: (event: ItemPickedUpEvent) => this.handleItemPickedUp(event),
-      onInventoryUpdated: (event: InventoryUpdatedEvent) => this.handleInventoryUpdated(event),
-      onInventoryRejected: (event: InventoryRejectedEvent) => {
+      onCorpseCreated: (event) => this.handleCorpseCreated(event),
+      onCorpseRemoved: (event) => this.handleCorpseRemoved(event),
+      onItemPickedUp: (event) => this.handleItemPickedUp(event),
+      onInventoryUpdated: (event) => this.handleInventoryUpdated(event),
+      onInventoryRejected: (event) => {
         this.addSystemMessage(`Inventory: ${event.reason}`);
       },
-      onGroundItemCreated: (event: GroundItemCreatedEvent) => this.handleGroundItemCreated(event),
-      onGroundItemRemoved: (event: GroundItemRemovedEvent) => this.handleGroundItemRemoved(event),
-      onGroundItemRejected: (event: GroundItemRejectedEvent) => {
+      onGroundItemCreated: (event) => this.handleGroundItemCreated(event),
+      onGroundItemRemoved: (event) => this.handleGroundItemRemoved(event),
+      onGroundItemRejected: (event) => {
         this.addSystemMessage(`Ground item: ${event.reason}`);
       },
-      onBankSnapshot: (event: BankSnapshotEvent) => this.handleBankSnapshot(event),
-      onBankUpdated: (event: BankUpdatedEvent) => this.handleBankUpdated(event),
-      onBankRejected: (event: BankRejectedEvent) => {
+      onBankSnapshot: (event) => this.handleBankSnapshot(event),
+      onBankUpdated: (event) => this.handleBankUpdated(event),
+      onBankRejected: (event) => {
         this.addSystemMessage(`Bank: ${event.reason}`);
       },
-      onNpcEntered: (event: NpcEnteredEvent) => this.handleNpcEntered(event),
-      onNpcLeft: (event: NpcLeftEvent) => this.handleNpcLeft(event),
-      onDialogueResponse: (event: DialogueResponseEvent) => this.handleDialogueResponse(event),
-      onShopOpened: (event: ShopOpenedEvent) => this.handleShopOpened(event),
-      onShopClosed: (event: ShopClosedEvent) => this.handleShopClosed(event),
-      onPurchaseResult: (event: PurchaseResultEvent) => this.handlePurchaseResult(event),
-      onShopRejected: (event: ShopRejectedEvent) => this.handleShopRejected(event),
-      onHealthChanged: (event: HealthChangedEvent) => this.handleHealthChanged(event),
-      onQuestAccepted: (event: QuestAcceptedEvent) => this.handleQuestAccepted(event),
-      onQuestProgress: (event: QuestProgressEvent) => this.handleQuestProgress(event),
-      onQuestCompleted: (event: QuestCompletedEvent) => this.handleQuestCompleted(event),
-      onQuestLogSnapshot: (event: QuestLogSnapshot) => this.handleQuestLogSnapshot(event),
-      onQuestRejected: (event: QuestRejectedEvent) => this.handleQuestRejected(event),
-      onDoorUnlocked: (event: DoorUnlockedEvent) => this.handleDoorUnlocked(event),
-      onSkillProgress: (event: SkillProgressEvent) => this.handleSkillProgress(event),
-      onLevelUp: (event: LevelUpEvent) => this.handleLevelUp(event),
-      onDeathPenalty: (event: DeathPenaltyEvent) => this.handleDeathPenalty(event),
-      onReconnected: () => {
-        this.resetForReconnect();
-      },
-      onDisconnected: () => {
-        this.resetForReconnect();
-      },
+      onNpcEntered: (event) => this.handleNpcEntered(event),
+      onNpcLeft: (event) => this.handleNpcLeft(event),
+      onDialogueResponse: (event) => this.handleDialogueResponse(event),
+      onShopOpened: (event) => this.handleShopOpened(event),
+      onShopClosed: (event) => this.handleShopClosed(event),
+      onPurchaseResult: (event) => this.handlePurchaseResult(event),
+      onShopRejected: (event) => this.handleShopRejected(event),
+      onHealthChanged: (event) => this.handleHealthChanged(event),
+      onQuestAccepted: (event) => this.handleQuestAccepted(event),
+      onQuestProgress: (event) => this.handleQuestProgress(event),
+      onQuestCompleted: (event) => this.handleQuestCompleted(event),
+      onQuestLogSnapshot: (event) => this.handleQuestLogSnapshot(event),
+      onQuestRejected: (event) => this.handleQuestRejected(event),
+      onDoorUnlocked: (event) => this.handleDoorUnlocked(event),
+      onSkillProgress: (event) => this.handleSkillProgress(event),
+      onLevelUp: (event) => this.handleLevelUp(event),
+      onDeathPenalty: (event) => this.handleDeathPenalty(event),
+      onReconnected: () => this.resetForReconnect(),
+      onDisconnected: () => this.resetForReconnect(),
     });
 
     this.setupChatInput();
@@ -323,7 +314,7 @@ export class GameScene extends Phaser.Scene {
     this.setupQuestTabs();
     this.setupTutorialBanner();
     this.setupPointerInteractions();
-    this.setupMinimap();
+    this.setupMinimap(map);
     this.renderSkillBar();
 
     void this.connection.getQuestLogAsync()
@@ -332,6 +323,22 @@ export class GameScene extends Phaser.Scene {
   }
 
   public override update(time: number): void {
+    // Coalesce bursts of movement messages into one redraw per frame.
+    if (this.minimapDirty) {
+      this.minimapDirty = false;
+      this.minimapRenderer?.draw({
+        player: this.player ? { x: this.currentTileX, y: this.currentTileY } : null,
+        npcs: this.npcs.values(),
+        creatures: this.creatures.values(),
+        doors: this.doorInfoById.values(),
+      });
+    }
+
+    if (this.battleListDirty) {
+      this.battleListDirty = false;
+      this.updateBattleList();
+    }
+
     if (this.shouldReenter && this.connection?.hubState === 'Connected') {
       this.shouldReenter = false;
       void this.enterWorld();
@@ -351,15 +358,14 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    const facing = LOCAL_DIRECTION[direction];
+    this.player.setDirection(facing);
     if (time - this.lastMoveTime < MOVE_COOLDOWN_MS) {
-      this.playerDirection = serverDirectionToLocal(direction);
-      this.player.setDirection(this.playerDirection);
       return;
     }
 
-    this.playerDirection = serverDirectionToLocal(direction);
-    this.player.setDirection(this.playerDirection);
-    const target = this.nextPredictedTile(direction);
+    const { dx, dy } = DIRECTION_DELTAS[facing];
+    const target = { x: this.currentTileX + dx, y: this.currentTileY + dy };
     if (!this.movementPrediction?.begin(target)) {
       return;
     }
@@ -418,8 +424,6 @@ export class GameScene extends Phaser.Scene {
     this.entered = false;
     this.movePending = false;
     this.attackPending = false;
-    this.chatActive = false;
-    this.selectedCreatureId = null;
     this.deactivateChat();
     this.clearAllEntities();
   }
@@ -431,24 +435,24 @@ export class GameScene extends Phaser.Scene {
     this.otherPlayers.clear();
     this.creatures.forEach((c) => c.destroy());
     this.creatures.clear();
+    this.battleListDirty = true;
     this.corpses.forEach((c) => c.destroy());
     this.corpses.clear();
-    this.corpsePositions.clear();
-    this.creatureVisualInfo.clear();
     this.npcs.forEach((n) => n.destroy());
     this.npcs.clear();
     this.groundItems.forEach((g) => g.destroy());
     this.groundItems.clear();
-    this.groundItemMeta.clear();
     this.doorVisuals.forEach((d) => d.destroy());
     this.doorVisuals.clear();
+    this.doorInfoById.clear();
+    this.minimapDirty = true;
     this.selectedCreatureId = null;
     this.closeCorpsePanel();
     this.inventoryVisible = false;
     this.activeNpcId = null;
     this.questLog = [];
     this.questLogVisible = false;
-    this.skills = [];
+    this.skills.clear();
     this.skillsVisible = false;
     this.hideDialoguePanel();
     this.hideShopPanel();
@@ -499,12 +503,13 @@ export class GameScene extends Phaser.Scene {
       this.maxHealth = snapshot.maxHealth;
       this.experience = snapshot.experience;
       this.level = snapshot.level;
-      this.skills = snapshot.skills ?? [];
-
       this.clearAllEntities();
+      for (const skill of snapshot.skills ?? []) {
+        this.skills.set(skill.skillType, skill);
+      }
+      this.renderSkillBar();
 
-      const color = hexStringToNumber(snapshot.self.colorHex);
-      this.player = new PlayerEntity(this, snapshot.self.x, snapshot.self.y, TILE_SIZE, color, snapshot.self.displayName);
+      this.player = new PlayerEntity(this, snapshot.self.x, snapshot.self.y, TILE_SIZE, snapshot.self.displayName);
       this.movementPrediction = new PredictedTileMovement({ x: snapshot.self.x, y: snapshot.self.y });
       this.cameras.main.startFollow(this.player.gameobject, true, 0.1, 0.1);
 
@@ -529,7 +534,7 @@ export class GameScene extends Phaser.Scene {
       this.promptText = null;
       this.updateDebugText();
       this.updateStatsDisplay();
-      this.renderDoors(snapshot.doors ?? []);
+      this.spawnDoors(snapshot.doors ?? []);
       this.showTutorialBanner();
     } catch (error) {
       console.error('EnterWorld failed:', error);
@@ -552,7 +557,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.player.setMoving(false);
     this.updateDebugText();
-    this.drawMinimap();
+    this.minimapDirty = true;
   }
 
   private handlePlayerEntered(event: PlayerEnteredEvent): void {
@@ -586,86 +591,54 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private nextPredictedTile(direction: Direction): { x: number; y: number } {
-    switch (direction) {
-      case 'North': return { x: this.currentTileX, y: this.currentTileY - 1 };
-      case 'South': return { x: this.currentTileX, y: this.currentTileY + 1 };
-      case 'East': return { x: this.currentTileX + 1, y: this.currentTileY };
-      case 'West': return { x: this.currentTileX - 1, y: this.currentTileY };
-    }
-  }
-
-  private spawnOtherPlayer(info: {
-    playerId: string;
-    displayName: string;
-    colorHex: string;
-    x: number;
-    y: number;
-  }): void {
+  private spawnOtherPlayer(info: PlayerInfo): void {
     if (this.otherPlayers.has(info.playerId)) {
       return;
     }
 
-    const color = hexStringToNumber(info.colorHex);
-    const entity = new PlayerEntity(this, info.x, info.y, TILE_SIZE, color, info.displayName);
+    const entity = new PlayerEntity(this, info.x, info.y, TILE_SIZE, info.displayName);
     this.otherPlayers.set(info.playerId, entity);
   }
 
-  private spawnCreature(info: {
-    creatureId: string;
-    definitionId: string;
-    name: string;
-    x: number;
-    y: number;
-    health: number;
-    maxHealth: number;
-    direction: string;
-  }): void {
+  private spawnCreature(info: CreatureInfo): void {
     if (this.creatures.has(info.creatureId)) {
       return;
     }
 
-    this.creatureVisualInfo.set(info.creatureId, {
-      definitionId: info.definitionId,
-      name: info.name,
-    });
-
     const entity = new CreatureEntity(
       this,
       info.creatureId,
-      info.definitionId,
       info.name,
       info.x,
       info.y,
       TILE_SIZE,
       info.health,
       info.maxHealth,
-      info.direction,
     );
     this.creatures.set(info.creatureId, entity);
-    this.updateDebugText();
+    this.battleListDirty = true;
+    this.minimapDirty = true;
+    if (this.entered) this.updateDebugText();
   }
 
   private handleCreatureMoved(event: CreatureMovedEvent): void {
     const entity = this.creatures.get(event.creatureId);
     if (entity) {
-      entity.moveToTile(event.x, event.y, TILE_SIZE, event.direction);
-      this.drawMinimap();
+      entity.moveToTile(event.x, event.y, TILE_SIZE);
+      this.minimapDirty = true;
     }
-  }
-
-  private handleCreatureEntered(event: CreatureEnteredEvent): void {
-    this.spawnCreature(event);
   }
 
   private handleCreatureLeft(event: CreatureLeftEvent): void {
     const entity = this.creatures.get(event.creatureId);
     if (entity) {
       if (this.selectedCreatureId === event.creatureId) {
-        this.deselectTarget();
+        this.selectedCreatureId = null;
       }
       entity.destroy();
       this.creatures.delete(event.creatureId);
+      this.battleListDirty = true;
+      this.minimapDirty = true;
       this.updateDebugText();
     }
   }
@@ -682,26 +655,8 @@ export class GameScene extends Phaser.Scene {
     const entity = this.creatures.get(event.creatureId);
     if (entity) {
       createFloatingDamage(this, entity.pixelX, entity.pixelY, 0, '#f85149');
-      if (this.selectedCreatureId === event.creatureId) {
-        this.deselectTarget();
-      }
-      entity.destroy();
-      this.creatures.delete(event.creatureId);
-      this.updateDebugText();
+      this.handleCreatureLeft(event);
     }
-  }
-
-  private handleCreatureRespawned(event: CreatureRespawnedEvent): void {
-    this.spawnCreature({
-      creatureId: event.creatureId,
-      definitionId: event.definitionId,
-      name: event.name,
-      x: event.x,
-      y: event.y,
-      health: event.health,
-      maxHealth: event.maxHealth,
-      direction: event.direction,
-    });
   }
 
   private handlePlayerHealthChanged(event: PlayerHealthChangedEvent): void {
@@ -721,7 +676,7 @@ export class GameScene extends Phaser.Scene {
   private handlePlayerDefeated(): void {
     this.addSystemMessage('You have been defeated! Respawning at Harbor Village...');
     this.attackPending = false;
-    this.deselectTarget();
+    this.selectTarget(null);
   }
 
   private handleExperienceGained(event: ExperienceGainedEvent): void {
@@ -750,25 +705,16 @@ export class GameScene extends Phaser.Scene {
     this.selectTarget(creatureIds[nextIndex]);
   }
 
-  private selectTarget(creatureId: string): void {
+  private selectTarget(creatureId: string | null): void {
+    if (this.selectedCreatureId === creatureId) return;
     if (this.selectedCreatureId) {
-      const prev = this.creatures.get(this.selectedCreatureId);
-      prev?.setHighlighted(false);
+      this.creatures.get(this.selectedCreatureId)?.setHighlighted(false);
     }
-
     this.selectedCreatureId = creatureId;
-    const entity = this.creatures.get(creatureId);
-    entity?.setHighlighted(true);
-    this.updateBattleList();
-  }
-
-  private deselectTarget(): void {
-    if (this.selectedCreatureId) {
-      const entity = this.creatures.get(this.selectedCreatureId);
-      entity?.setHighlighted(false);
+    if (creatureId) {
+      this.creatures.get(creatureId)?.setHighlighted(true);
     }
-    this.selectedCreatureId = null;
-    this.updateBattleList();
+    this.battleListDirty = true;
   }
 
   private tryAttack(creatureId: string): void {
@@ -875,7 +821,7 @@ export class GameScene extends Phaser.Scene {
       if (creature.creatureId === this.selectedCreatureId) {
         entry.classList.add('battle-list__entry--selected');
       }
-      entry.textContent = this.creatureVisualInfo.get(creature.creatureId)?.name ?? 'Creature';
+      entry.textContent = creature.name;
       battleList.appendChild(entry);
     });
   }
@@ -884,8 +830,6 @@ export class GameScene extends Phaser.Scene {
     if (this.corpses.has(event.corpseId)) {
       return;
     }
-
-    this.corpsePositions.set(event.corpseId, { x: event.x, y: event.y, name: event.creatureName });
 
     const entity = new CorpseEntity(
       this,
@@ -904,7 +848,6 @@ export class GameScene extends Phaser.Scene {
       entity.destroy();
       this.corpses.delete(event.corpseId);
     }
-    this.corpsePositions.delete(event.corpseId);
 
     if (this.openCorpseId === event.corpseId) {
       this.closeCorpsePanel();
@@ -915,24 +858,16 @@ export class GameScene extends Phaser.Scene {
     if (this.groundItems.has(event.groundItemId)) {
       return;
     }
-    const color = this.colorForItemCategory(event.itemId);
     const entity = new GroundItemEntity(
       this,
       event.groundItemId,
-      event.itemId,
       event.itemName,
       event.quantity,
       event.x,
       event.y,
       TILE_SIZE,
-      color,
     );
     this.groundItems.set(event.groundItemId, entity);
-    this.groundItemMeta.set(event.groundItemId, {
-      itemId: event.itemId,
-      itemName: event.itemName,
-      quantity: event.quantity,
-    });
   }
 
   private handleGroundItemRemoved(event: GroundItemRemovedEvent): void {
@@ -941,23 +876,6 @@ export class GameScene extends Phaser.Scene {
       entity.destroy();
       this.groundItems.delete(event.groundItemId);
     }
-    this.groundItemMeta.delete(event.groundItemId);
-  }
-
-  private colorForItemCategory(itemId: string): number {
-    if (itemId.includes('coin') || itemId === 'copper-coin') {
-      return 0xffb347;
-    }
-    if (itemId === 'silver-coin') {
-      return 0xc0c0c0;
-    }
-    if (itemId === 'gold-coin') {
-      return 0xffd700;
-    }
-    if (itemId === 'platinum-coin') {
-      return 0xe5e4e2;
-    }
-    return 0x6e7681;
   }
 
   private handleBankSnapshot(event: BankSnapshotEvent): void {
@@ -1017,6 +935,24 @@ export class GameScene extends Phaser.Scene {
     return parts.join(' ');
   }
 
+  private createBankSlot(item?: BankSlotInfo | ItemStackInfo): HTMLElement {
+    const slot = document.createElement('div');
+    slot.className = 'bank-slot';
+    if (!item) {
+      slot.classList.add('bank-slot--empty');
+      slot.textContent = '—';
+      return slot;
+    }
+    if (this.coinUnit(item.itemId) > 0) slot.classList.add('bank-slot--coin');
+    const name = document.createElement('div');
+    name.textContent = 'itemName' in item ? item.itemName : item.itemId.replace('-coin', '');
+    const quantity = document.createElement('div');
+    quantity.className = 'bank-slot__qty';
+    quantity.textContent = `×${item.quantity}`;
+    slot.append(name, quantity);
+    return slot;
+  }
+
   private renderBankPanel(): void {
     const panel = document.getElementById('bank-panel');
     if (!panel) return;
@@ -1034,62 +970,26 @@ export class GameScene extends Phaser.Scene {
     if (vaultEl) vaultEl.innerHTML = '';
 
     if (backpackEl && this.currentInventory) {
-      for (let i = 0; i < this.currentInventory.backpackCapacity; i++) {
-        const item = this.currentInventory.backpackItems.find(it => it.slotIndex === i);
-        const slot = document.createElement('div');
-        slot.className = 'bank-slot';
+      for (const item of backpackSlots(this.currentInventory)) {
+        const slot = this.createBankSlot(item);
         if (item) {
-          const isCoin = item.itemId === 'copper-coin' || item.itemId === 'silver-coin'
-            || item.itemId === 'gold-coin' || item.itemId === 'platinum-coin';
-          if (isCoin) slot.classList.add('bank-slot--coin');
-          slot.innerHTML = `<div>${item.itemName}</div><div class="bank-slot__qty">×${item.quantity}</div>`;
           slot.title = `Click to deposit 1 ${item.itemName}`;
           slot.addEventListener('click', () => {
             void this.connection.depositItemToBankAsync(item.slotIndex, 1);
           });
-        } else {
-          slot.classList.add('bank-slot--empty');
-          slot.textContent = '—';
         }
         backpackEl.appendChild(slot);
       }
     }
 
     if (vaultEl) {
-      for (let i = 0; i < this.bankSlots.length; i++) {
-        const info = this.bankSlots[i];
-        const slot = document.createElement('div');
-        slot.className = 'bank-slot';
-        const isCoin = info.itemId === 'copper-coin' || info.itemId === 'silver-coin'
-          || info.itemId === 'gold-coin' || info.itemId === 'platinum-coin';
-        if (isCoin) slot.classList.add('bank-slot--coin');
-        slot.innerHTML = `<div>${info.itemId.replace('-coin', '')}</div><div class="bank-slot__qty">×${info.quantity}</div>`;
-        slot.title = `Click to withdraw 1`;
+      for (const info of this.bankSlots) {
+        const slot = this.createBankSlot(info);
+        slot.title = 'Click to withdraw 1';
         slot.addEventListener('click', () => {
           void this.connection.withdrawItemFromBankAsync(info.slotIndex, 1);
         });
-        slot.draggable = true;
-        slot.addEventListener('dragstart', (e) => {
-          e.dataTransfer?.setData('application/x-rook-slot', `bank:${info.slotIndex}`);
-        });
-        slot.addEventListener('dragover', (e) => {
-          e.preventDefault();
-          slot.classList.add('bank-slot--drag-over');
-        });
-        slot.addEventListener('dragleave', () => {
-          slot.classList.remove('bank-slot--drag-over');
-        });
-        slot.addEventListener('drop', (e) => {
-          e.preventDefault();
-          slot.classList.remove('bank-slot--drag-over');
-          const source = e.dataTransfer?.getData('application/x-rook-slot') ?? '';
-          if (source.startsWith('backpack:')) {
-            const backpackSlot = parseInt(source.slice(9), 10);
-            if (!isNaN(backpackSlot)) {
-              void this.connection.depositItemToBankAsync(backpackSlot, 1);
-            }
-          }
-        });
+        bindBankTransfer(slot, { kind: 'bank', slotIndex: info.slotIndex }, this.connection);
         vaultEl.appendChild(slot);
       }
     }
@@ -1105,25 +1005,13 @@ export class GameScene extends Phaser.Scene {
   private async openBank(): Promise<void> {
     const snapshot = await this.connection.openBankAsync();
     if (snapshot) {
-      this.bankSlots = snapshot.slots;
-      this.bankWalletCopper = snapshot.walletCopperValue;
-      this.bankVisible = true;
-      this.renderBankPanel();
+      this.handleBankSnapshot(snapshot);
     }
   }
 
   private handleItemPickedUp(event: ItemPickedUpEvent): void {
     if (event.corpseEmptied) {
-      const entity = this.corpses.get(event.corpseId);
-      if (entity) {
-        entity.destroy();
-        this.corpses.delete(event.corpseId);
-      }
-      this.corpsePositions.delete(event.corpseId);
-
-      if (this.openCorpseId === event.corpseId) {
-        this.closeCorpsePanel();
-      }
+      this.handleCorpseRemoved(event);
     } else if (this.openCorpseId === event.corpseId) {
       this.refreshCorpsePanel();
     }
@@ -1190,11 +1078,10 @@ export class GameScene extends Phaser.Scene {
     const backpackEl = document.getElementById('inventory-backpack');
     if (backpackEl) {
       backpackEl.innerHTML = '';
-      for (let i = 0; i < inv.backpackCapacity; i++) {
+      for (const item of backpackSlots(inv)) {
         const slot = document.createElement('div');
         slot.className = 'backpack-slot';
 
-        const item = inv.backpackItems.find((it) => it.slotIndex === i);
         if (item) {
           const nameEl = document.createElement('div');
           nameEl.className = 'backpack-slot__name';
@@ -1216,32 +1103,12 @@ export class GameScene extends Phaser.Scene {
             }
           });
 
-          slot.draggable = true;
-          slot.addEventListener('dragstart', (e) => {
-            e.dataTransfer?.setData('application/x-rook-slot', `backpack:${item.slotIndex}`);
-            e.dataTransfer?.setData('text/plain', `${item.itemName} (${item.quantity})`);
-          });
-
-          slot.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            slot.classList.add('bank-slot--drag-over');
-          });
-
-          slot.addEventListener('dragleave', () => {
-            slot.classList.remove('bank-slot--drag-over');
-          });
-
-          slot.addEventListener('drop', (e) => {
-            e.preventDefault();
-            slot.classList.remove('bank-slot--drag-over');
-            const source = e.dataTransfer?.getData('application/x-rook-slot') ?? '';
-            if (source.startsWith('bank:')) {
-              const bankSlot = parseInt(source.slice(5), 10);
-              if (!isNaN(bankSlot)) {
-                void this.connection.withdrawItemFromBankAsync(bankSlot, 1);
-              }
-            }
-          });
+          bindBankTransfer(
+            slot,
+            { kind: 'backpack', slotIndex: item.slotIndex },
+            this.connection,
+            `${item.itemName} (${item.quantity})`,
+          );
 
           slot.addEventListener('contextmenu', (e) => {
             e.preventDefault();
@@ -1291,19 +1158,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    let nearestId: string | null = null;
-    let nearestDist = Infinity;
-
-    for (const [corpseId, entity] of this.corpses) {
-      const tx = Math.round(entity.pixelX / TILE_SIZE - 0.5);
-      const ty = Math.round(entity.pixelY / TILE_SIZE - 0.5);
-      const dist = Math.max(Math.abs(tx - this.currentTileX), Math.abs(ty - this.currentTileY));
-      if (dist <= 1 && dist < nearestDist) {
-        nearestDist = dist;
-        nearestId = corpseId;
-      }
-    }
-
+    const nearestId = adjacentId(this.corpses, this.currentTileX, this.currentTileY);
     if (nearestId === null) {
       this.addSystemMessage('No corpse adjacent. Move next to a corpse.');
       return;
@@ -1318,20 +1173,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    let nearestId: string | null = null;
-    let nearestDist = Infinity;
-
-    for (const [groundId, entity] of this.groundItems) {
-      const dist = Math.max(
-        Math.abs(entity.tileX - this.currentTileX),
-        Math.abs(entity.tileY - this.currentTileY),
-      );
-      if (dist <= 1 && dist < nearestDist) {
-        nearestDist = dist;
-        nearestId = groundId;
-      }
-    }
-
+    const nearestId = adjacentId(this.groundItems, this.currentTileX, this.currentTileY);
     if (nearestId === null) {
       this.addSystemMessage('No item adjacent. Move next to it.');
       return;
@@ -1552,11 +1394,12 @@ export class GameScene extends Phaser.Scene {
       this,
       event.npcId,
       event.name,
-      event.colorHex,
       event.x,
       event.y,
+      TILE_SIZE,
     );
     this.npcs.set(event.npcId, entity);
+    this.minimapDirty = true;
   }
 
   private handleNpcLeft(event: NpcLeftEvent): void {
@@ -1564,6 +1407,7 @@ export class GameScene extends Phaser.Scene {
     if (entity) {
       entity.destroy();
       this.npcs.delete(event.npcId);
+      this.minimapDirty = true;
     }
   }
 
@@ -1642,21 +1486,18 @@ export class GameScene extends Phaser.Scene {
     const info = this.doorInfoById.get(event.doorId);
     if (info) {
       this.doorInfoById.set(event.doorId, { x: info.x, y: info.y, unlocked: true });
-      this.drawMinimap();
+      this.minimapDirty = true;
     }
   }
 
-  private renderDoors(doors: DoorInfo[]): void {
-    this.doorVisuals.forEach((d) => d.destroy());
-    this.doorVisuals.clear();
-    this.doorInfoById.clear();
+  private spawnDoors(doors: DoorInfo[]): void {
     for (const door of doors) {
       this.doorInfoById.set(door.doorId, { x: door.x, y: door.y, unlocked: door.name === '' });
       if (door.name !== '') {
         this.spawnDoor(door);
       }
     }
-    this.drawMinimap();
+    this.minimapDirty = true;
   }
 
   private spawnDoor(door: DoorInfo): void {
@@ -1696,20 +1537,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleSkillProgress(event: SkillProgressEvent): void {
-    const index = this.skills.findIndex((s) => s.skillType === event.skillType);
-    if (index >= 0) {
-      this.skills[index] = {
-        skillType: event.skillType,
-        progress: event.progress,
-        level: event.level,
-      };
-    } else {
-      this.skills.push({
-        skillType: event.skillType,
-        progress: event.progress,
-        level: event.level,
-      });
-    }
+    const { skillType, progress, level } = event;
+    this.skills.set(skillType, { skillType, progress, level });
     if (event.levelsGained > 0) {
       this.addSystemMessage(`${event.skillType} increased to level ${event.level}!`);
     }
@@ -1727,27 +1556,15 @@ export class GameScene extends Phaser.Scene {
 
     bar.innerHTML = '';
 
-    const iconBySkill: Record<string, string> = {
-      Sword: '⚔',
-      Axe: '🪓',
-      Club: '🏏',
-      Distance: '🏹',
-      Shielding: '🛡',
-    };
-
-    const order = ['Sword', 'Axe', 'Club', 'Distance', 'Shielding'];
-    const known = new Map(this.skills.map((s) => [s.skillType, s]));
-
-    for (let i = 0; i < order.length; i++) {
-      const skillType = order[i];
-      const skill = known.get(skillType);
+    for (const [i, [skillType, symbol]] of SKILL_SLOTS.entries()) {
+      const skill = this.skills.get(skillType);
       const slot = document.createElement('div');
       slot.className = 'skill-slot';
       slot.title = skillType;
 
       const icon = document.createElement('div');
       icon.className = 'skill-slot__icon';
-      icon.textContent = iconBySkill[skillType] ?? '?';
+      icon.textContent = symbol;
       slot.appendChild(icon);
 
       const level = document.createElement('div');
@@ -1840,7 +1657,7 @@ export class GameScene extends Phaser.Scene {
     }
     list.innerHTML = '';
 
-    if (this.skills.length === 0) {
+    if (this.skills.size === 0) {
       const empty = document.createElement('div');
       empty.className = 'skills-panel__hint';
       empty.textContent = 'No skills yet.';
@@ -1848,7 +1665,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    for (const skill of this.skills) {
+    for (const skill of this.skills.values()) {
       const row = document.createElement('div');
       row.className = 'skills-panel__row';
       const name = document.createElement('div');
@@ -2049,19 +1866,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    let nearestId: string | null = null;
-    let nearestDist = Infinity;
-
-    for (const [npcId, entity] of this.npcs) {
-      const tx = Math.round(entity.pixelX / TILE_SIZE - 0.5);
-      const ty = Math.round(entity.pixelY / TILE_SIZE - 0.5);
-      const dist = Math.max(Math.abs(tx - this.currentTileX), Math.abs(ty - this.currentTileY));
-      if (dist <= 1 && dist < nearestDist) {
-        nearestDist = dist;
-        nearestId = npcId;
-      }
-    }
-
+    const nearestId = adjacentId(this.npcs, this.currentTileX, this.currentTileY);
     if (nearestId === null) {
       this.addSystemMessage('Move next to someone to talk.');
       return;
@@ -2300,74 +2105,23 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private setupMinimap(): void {
+  private setupMinimap(map: Phaser.Tilemaps.Tilemap): void {
     const canvas = document.getElementById('minimap-canvas') as HTMLCanvasElement | null;
-    if (!canvas || !this.minimapTiles) {
-      return;
-    }
-    this.minimapRenderer = new MinimapRenderer(canvas);
-    this.drawMinimap();
-  }
-
-  private drawMinimap(): void {
-    if (!this.minimapRenderer || !this.minimapTiles) {
-      return;
-    }
-
-    const tiles = this.minimapTiles;
-    const snapshot: MinimapSnapshot = {
-      width: tiles.width,
-      height: tiles.height,
-      tiles: Array.from(tiles.tiles),
-      tileIsSolid: (id) => tiles.solidGids.has(id),
-      player: this.player
-        ? { x: this.currentTileX, y: this.currentTileY, color: '#58a6ff' }
-        : null,
-      npcs: Array.from(this.npcs.values()).map((npc) => ({
-        x: Math.floor(npc.pixelX / TILE_SIZE),
-        y: Math.floor(npc.pixelY / TILE_SIZE),
-        color: '#2ea043',
-      })),
-      creatures: Array.from(this.creatures.values()).map((creature) => ({
-        x: Math.floor(creature.pixelX / TILE_SIZE),
-        y: Math.floor(creature.pixelY / TILE_SIZE),
-        color: '#d29922',
-      })),
-      doors: Array.from(this.doorInfoById.entries()).map(([_, info]) => ({
-        x: info.x,
-        y: info.y,
-        unlocked: info.unlocked,
-      })),
-    };
-
-    this.minimapRenderer.draw(snapshot);
-  }
-
-  private extractTiles(
-    map: Phaser.Tilemaps.Tilemap,
-  ): { width: number; height: number; tiles: number[]; solidGids: Set<number> } {
-    const width = map.width;
-    const height = map.height;
-    const tiles: number[] = [];
-    const solidGids = new Set(SOLID_MAP_TILE_IDS);
-
+    if (!canvas) return;
     const layer = map.getLayer('Ground');
-    if (!layer) {
-      return { width, height, tiles: new Array(width * height).fill(0), solidGids };
-    }
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const tile = layer.data[y]?.[x];
-        tiles.push(tile ? tile.index : 0);
-      }
-    }
-    return { width, height, tiles, solidGids };
+    this.minimapRenderer = new MinimapRenderer(canvas, {
+      width: map.width,
+      height: map.height,
+      tileAt: (x, y) => layer?.data[y]?.[x]?.index ?? 0,
+      solidTiles: SOLID_MAP_TILE_IDS,
+    });
+    this.minimapDirty = true;
   }
 
   private setupPointerInteractions(): void {
     // Click-to-attack creatures and click-to-talk-to-NPC.
     // The pointer is in world coordinates; we walk the entity maps and
-    // pick the closest hit within a 24px radius of the click.
+    // pick the closest hit within a 20px radius of the click.
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (!this.entered) {
         return;
@@ -2377,16 +2131,9 @@ export class GameScene extends Phaser.Scene {
       const wy = pointer.worldY;
 
       // NPCs take priority over creatures when both overlap a click.
-      const npcHit = this.findNpcAt(wx, wy, 20);
+      const npcHit = closestHit(this.npcs.values(), wx, wy, 20);
       if (npcHit) {
         this.activeNpcId = npcHit.npcId;
-        this.handleNpcEntered({
-          npcId: npcHit.npcId,
-          name: npcHit.name,
-          colorHex: '#cccccc',
-          x: Math.floor(npcHit.pixelX / TILE_SIZE),
-          y: Math.floor(npcHit.pixelY / TILE_SIZE),
-        });
         const distance = Math.abs(npcHit.pixelX / TILE_SIZE - this.currentTileX)
           + Math.abs(npcHit.pixelY / TILE_SIZE - this.currentTileY);
         if (distance <= 2) {
@@ -2397,14 +2144,14 @@ export class GameScene extends Phaser.Scene {
         return;
       }
 
-      const creatureHit = this.findCreatureAt(wx, wy, 20);
+      const creatureHit = closestHit(this.creatures.values(), wx, wy, 20);
       if (creatureHit) {
         this.selectTarget(creatureHit.creatureId);
         this.tryAttack(creatureHit.creatureId);
         return;
       }
 
-      const groundHit = this.findGroundItemAt(wx, wy, 20);
+      const groundHit = closestHit(this.groundItems.values(), wx, wy, 20);
       if (groundHit) {
         const dist = Math.max(
           Math.abs(groundHit.tileX - this.currentTileX),
@@ -2417,50 +2164,5 @@ export class GameScene extends Phaser.Scene {
         }
       }
     });
-  }
-
-  private findGroundItemAt(worldX: number, worldY: number, radius: number): GroundItemEntity | null {
-    let best: GroundItemEntity | null = null;
-    let bestDist = radius;
-    this.groundItems.forEach((item) => {
-      const dx = item.pixelX - worldX;
-      const dy = item.pixelY - worldY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist <= bestDist) {
-        bestDist = dist;
-        best = item;
-      }
-    });
-    return best;
-  }
-
-  private findNpcAt(worldX: number, worldY: number, radius: number): NpcEntity | null {
-    let best: NpcEntity | null = null;
-    let bestDist = radius;
-    this.npcs.forEach((npc) => {
-      const dx = npc.pixelX - worldX;
-      const dy = npc.pixelY - worldY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist <= bestDist) {
-        bestDist = dist;
-        best = npc;
-      }
-    });
-    return best;
-  }
-
-  private findCreatureAt(worldX: number, worldY: number, radius: number): CreatureEntity | null {
-    let best: CreatureEntity | null = null;
-    let bestDist = radius;
-    this.creatures.forEach((creature) => {
-      const dx = creature.pixelX - worldX;
-      const dy = creature.pixelY - worldY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist <= bestDist) {
-        bestDist = dist;
-        best = creature;
-      }
-    });
-    return best;
   }
 }

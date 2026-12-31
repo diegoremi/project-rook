@@ -1,4 +1,5 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import { tileToPixelX, tileToPixelY } from '../movement/TileMath';
 import { GeometricPalette } from '../rendering/geometric-palette';
 
 const BODY_RADIUS = 10;
@@ -11,18 +12,6 @@ const INITIAL_MOVE_DURATION_MS = 180;
 const MIN_MOVE_DURATION_MS = 120;
 const MAX_MOVE_DURATION_MS = 500;
 const MOVE_SETTLE_TIME_MS = 20;
-
-export type CreatureDirection = 'down' | 'left' | 'right' | 'up';
-
-export function serverDirectionToCreatureDirection(direction: string): CreatureDirection {
-  switch (direction) {
-    case 'North': return 'up';
-    case 'South': return 'down';
-    case 'East': return 'right';
-    case 'West': return 'left';
-    default: return 'down';
-  }
-}
 
 export class CreatureEntity {
   private readonly scene: Phaser.Scene;
@@ -39,20 +28,19 @@ export class CreatureEntity {
   constructor(
     scene: Phaser.Scene,
     creatureId: string,
-    _definitionId: string,
-    name: string,
-    tileX: number,
-    tileY: number,
+    public readonly name: string,
+    public tileX: number,
+    public tileY: number,
     tileSize: number,
     health: number,
     maxHealth: number,
-    _serverDirection: string,
   ) {
     this.scene = scene;
     this.maxHealth = maxHealth;
     this.currentHealth = health;
 
-    const { x, y } = tileCenter(tileX, tileY, tileSize);
+    const x = tileToPixelX(tileX, tileSize);
+    const y = tileToPixelY(tileY, tileSize);
     this.body = scene.add.circle(0, 0, BODY_RADIUS, GeometricPalette.creature);
     this.body.setStrokeStyle(2, GeometricPalette.creatureOutline);
 
@@ -86,8 +74,11 @@ export class CreatureEntity {
     this.updateHealthBar();
   }
 
-  public moveToTile(tileX: number, tileY: number, tileSize: number, _serverDirection: string): void {
-    const target = tileCenter(tileX, tileY, tileSize);
+  public moveToTile(tileX: number, tileY: number, tileSize: number): void {
+    this.tileX = tileX;
+    this.tileY = tileY;
+    const x = tileToPixelX(tileX, tileSize);
+    const y = tileToPixelY(tileY, tileSize);
     const now = this.scene.time.now;
     const elapsed = this.lastMoveAt === null ? null : now - this.lastMoveAt;
     const duration = elapsed === null
@@ -99,15 +90,15 @@ export class CreatureEntity {
     this.activeMove?.remove();
     this.activeMove = null;
 
-    if (this.container.x === target.x && this.container.y === target.y) {
+    if (this.container.x === x && this.container.y === y) {
       return;
     }
 
     this.body.setAlpha(0.75);
     this.activeMove = this.scene.tweens.add({
       targets: this.container,
-      x: target.x,
-      y: target.y,
+      x,
+      y,
       duration,
       ease: 'Linear',
       onUpdate: () => this.updateDepth(tileSize),
@@ -162,11 +153,4 @@ export class CreatureEntity {
       this.healthBarFill.fillColor = 0xf85149;
     }
   }
-}
-
-function tileCenter(tileX: number, tileY: number, tileSize: number): { x: number; y: number } {
-  return {
-    x: tileX * tileSize + tileSize / 2,
-    y: tileY * tileSize + tileSize / 2,
-  };
 }

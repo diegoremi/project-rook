@@ -11,6 +11,57 @@ const TILE = surface.map.tilewidth;
 const CAST_MS = 290;
 const SMOOTH_MS = 40;
 
+/** Both players use the same atlas, attack animation and hit feedback. */
+export class HeroPose {
+  private castMs = 0;
+  private hurtMs = 0;
+
+  hit() {
+    this.hurtMs = 165;
+  }
+
+  cast() {
+    this.castMs = CAST_MS;
+  }
+
+  reset() {
+    this.castMs = this.hurtMs = 0;
+  }
+
+  advance(ms: number) {
+    this.castMs = Math.max(0, this.castMs - ms);
+    this.hurtMs = Math.max(0, this.hurtMs - ms);
+  }
+
+  draw(
+    body: Phaser.GameObjects.Image,
+    x: number,
+    y: number,
+    selected: number,
+    { facing, progress }: Pick<PlayerView, 'facing' | 'progress'>,
+    suppressThrust: boolean,
+  ) {
+    const thrust = suppressThrust ? 0 : Math.sin((Math.PI * this.castMs) / CAST_MS);
+    const frame = frameFor(selected, facing, thrust > 0.25 ? 0.35 : progress);
+    if (Number(body.frame.name) !== frame) body.setFrame(frame);
+    body
+      .setFlipX(facing.x < 0)
+      .setPosition(x + facing.x * thrust * 5, y + facing.y * thrust * 5 - (frame % 3 ? 1 : 0))
+      .setRotation(facing.x * thrust * 0.14)
+      .setAlpha(this.hurtMs ? 0.7 : 1);
+  }
+}
+
+export function drawSupportRing(ring: Phaser.GameObjects.Graphics) {
+  ring
+    .fillStyle(0x45ffab, 0.24)
+    .fillEllipse(0, 0, 39, 17)
+    .lineStyle(3, 0x063a2e)
+    .strokeEllipse(0, 0, 38, 16)
+    .lineStyle(1.5, 0x92ffbc)
+    .strokeEllipse(0, 0, 38, 16);
+}
+
 /** Only the presentation is interpolated. Spell range uses the shared player's actual tile. */
 export class Companion {
   private readonly body: Phaser.GameObjects.Image;
@@ -19,9 +70,9 @@ export class Companion {
   private readonly label: Phaser.GameObjects.Text;
   private x = 0;
   private y = 0;
-  private pose = 0;
-  private hurt = 0;
+  readonly pose = new HeroPose();
   private id?: number;
+  private focused?: boolean;
 
   constructor(
     scene: Phaser.Scene,
@@ -67,22 +118,14 @@ export class Companion {
     return (dx <= 17 && dy >= -55 && dy <= 3) || (dx <= 30 && dy >= -82 && dy < -55);
   }
 
-  hit() {
-    this.hurt = 165;
-  }
-
-  cast() {
-    this.pose = CAST_MS;
-  }
-
   update(ms: number, player: PlayerView | undefined, selected: boolean, overlap: boolean) {
     if (!player) {
       if (this.body.visible) this.visible(false);
       this.id = undefined;
-      this.pose = this.hurt = 0;
+      this.pose.reset();
       return;
     }
-    const { position, facing, progress } = player;
+    const { position } = player;
     // Separate silhouettes at shared landings. Snap on entry or after a suspended tab.
     const x = tileToPixelX(position.x, TILE) + (overlap ? 24 : 0);
     const y = tileToPixelY(position.y, TILE) - (overlap ? 6 : 0);
@@ -92,33 +135,19 @@ export class Companion {
     this.y += (y - this.y) * blend;
     this.id = player.id;
     if (!this.body.visible) this.visible(true);
-    this.pose = Math.max(0, this.pose - ms);
-    this.hurt = Math.max(0, this.hurt - ms);
-    const thrust = this.reduced || progress ? 0 : Math.sin((Math.PI * this.pose) / CAST_MS);
-    const frame = frameFor(player.selected, facing, thrust > 0.25 ? 0.35 : progress);
+    this.pose.advance(ms);
     const px = Math.round(this.x);
     const py = Math.round(this.y);
-    if (Number(this.body.frame.name) !== frame) this.body.setFrame(frame);
-    this.body
-      .setFlipX(facing.x < 0)
-      .setPosition(px + facing.x * thrust * 5, py + facing.y * thrust * 5 - (frame % 3 ? 1 : 0))
-      .setRotation(facing.x * thrust * 0.14)
-      .setDepth(py)
-      .setAlpha(this.hurt ? 0.7 : 1);
-    this.ring
-      .clear()
-      .setPosition(px, py)
-      .setDepth(py - 0.5)
-      .fillStyle(0x0f111b, 0.45)
-      .fillEllipse(0, 0, 31, 9);
-    if (selected) {
-      this.ring
-        .fillStyle(0x45ffab, 0.24)
-        .fillEllipse(0, 0, 39, 17)
-        .lineStyle(3, 0x063a2e)
-        .strokeEllipse(0, 0, 38, 16)
-        .lineStyle(1.5, 0x92ffbc)
-        .strokeEllipse(0, 0, 38, 16);
+    this.pose.draw(this.body, px, py, player.selected, player, this.reduced || !!player.progress);
+    if (this.body.depth !== py) {
+      this.body.setDepth(py);
+      this.ring.setDepth(py - 0.5);
+    }
+    this.ring.setPosition(px, py);
+    if (this.focused !== selected) {
+      this.focused = selected;
+      this.ring.clear().fillStyle(0x0f111b, 0.45).fillEllipse(0, 0, 31, 9);
+      if (selected) drawSupportRing(this.ring);
     }
     this.nameplate(player, selected, px, py);
   }
