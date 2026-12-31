@@ -123,13 +123,14 @@ export class Exploration extends Phaser.Scene {
     });
     this.hud = new Hud(this.motion, {
       cast: (slot) => this.cast(slot),
+      support: (recipient) => this.focusSupport(recipient),
       select: (i) => {
         this.encounter.select(i);
         this.bags.select(i);
         this.encounter.battle.drain();
         this.effects.clear();
         this.pose = this.hurt = 0;
-        this.bar.update(0);
+        this.bar.update(0, this.encounter.target, this.encounter.supportTarget);
       },
       cancel: () => {
         this.pendingGround = undefined;
@@ -284,9 +285,23 @@ export class Exploration extends Phaser.Scene {
     return grid;
   }
 
+  private focusSupport(choice: 'self' | 'partner' | 'toggle') {
+    const { partner } = this.encounter.battle;
+    if (this.hud.paused || partner < 0) return;
+    const self =
+      choice === 'self' || (choice === 'toggle' && this.encounter.supportTarget === partner);
+    this.hud.stop();
+    this.encounter.focusSupport(self ? -1 : partner);
+    this.bar.update(0, this.encounter.target, this.encounter.supportTarget);
+  }
+
   private cast(slot: number, target?: number): void {
     if (!this.ready || this.hud.paused) return;
-    if (this.encounter.battle.skills[slot]?.range) {
+    const skill = this.encounter.battle.skills[slot];
+    if (
+      skill?.targeting === 'attack' ||
+      (skill?.targeting === 'support' && this.encounter.supportTarget >= 0)
+    ) {
       this.hud.stop();
       // Repeating the last attack after a kill should not start a march to
       // a different chamber before the player has collected the drops.
@@ -311,7 +326,7 @@ export class Exploration extends Phaser.Scene {
     }
     const feedback = this.encounter.request(slot, target);
     this.bar.notify(feedback);
-    this.bar.update(0);
+    this.bar.update(0, this.encounter.target, this.encounter.supportTarget);
   }
 
   private walkTo(pointer: Phaser.Input.Pointer): void {
@@ -331,9 +346,18 @@ export class Exploration extends Phaser.Scene {
     if (loot !== -1) return this.collect(loot);
     if (picked !== -1) {
       if (this.expedition.below) return this.dragon(picked);
+      if (picked === this.encounter.battle.partner) return this.focusSupport('partner');
       this.cast(0, picked);
       return;
     }
+    // Ignore transparent sprite padding so the adjacent tiles stay clickable.
+    if (
+      this.encounter.supportTarget >= 0 &&
+      Math.abs(point.x - this.hero.x) <= 17 &&
+      point.y >= this.hero.y - 55 &&
+      point.y <= this.hero.y + 3
+    )
+      return this.focusSupport('self');
     const x = pixelToTileX(point.x, TILE);
     const y = pixelToTileY(point.y, TILE);
     this.hud.stop();
@@ -351,7 +375,7 @@ export class Exploration extends Phaser.Scene {
     if (!this.ready || this.hud.paused) return;
     const ms = Math.min(delta, 250);
     this.bar.notify(this.encounter.update(ms));
-    this.bar.update(ms, this.encounter.target);
+    this.bar.update(ms, this.encounter.target, this.encounter.supportTarget);
     const searched = this.bags.searching;
     if (searched !== null && !this.expedition.withinReach(searched)) this.bags.leaveCorpse();
     const corpse = this.expedition.arrive();
@@ -377,7 +401,8 @@ export class Exploration extends Phaser.Scene {
     const battle = this.encounter.battle;
     for (const event of battle.drain()) {
       if (event.type === 'cast') this.pose = 290;
-      if (event.type === 'hit' && event.affinity !== 'resistant') this.field.hit(event.target);
+      if (event.type === 'hit' && event.amount && event.affinity !== 'resistant')
+        this.field.hit(event.target);
       if (event.type === 'counter' && event.damage) this.hurt = 165;
       this.effects.play(event, origin);
     }
@@ -418,7 +443,13 @@ export class Exploration extends Phaser.Scene {
     }
     this.stair.update(this.reduced ? 0 : time, origin);
     this.field.update(ms, this.encounter, origin);
-    this.effects.update(x, y, battle.hero.shield, ms);
+    this.effects.update(
+      x,
+      y,
+      battle.hero.shield,
+      ms,
+      battle.targets.findIndex((t) => t.absorb > 0),
+    );
     const thrust = this.reduced || this.motion.moving ? 0 : Math.sin((Math.PI * this.pose) / 290);
     const frame = frameFor(this.hud.selected, facing, thrust > 0.25 ? 0.35 : progress);
     if (frame !== this.lastFrame) {

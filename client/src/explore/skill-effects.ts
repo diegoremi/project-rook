@@ -177,6 +177,28 @@ function restore(g: Ink, { x, y }: Point, t: number, tint: Tint) {
   }
 }
 
+// A short ribbon distinguishes a blessing from the priest's falling lance.
+function blessing(g: Ink, from: Point, to: Point, tint: Tint, t: number) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const span = Math.hypot(dx, dy);
+  const rise = Math.min(32, span * 0.23);
+  const front = Math.min(1, t * 1.7);
+  const alpha = Math.min(1, (1 - t) * 2.5);
+  const steps = Math.max(1, Math.ceil(span / 3));
+  for (let i = 0; i <= steps; i++) {
+    const u = (front * i) / steps;
+    const x = from.x + u * dx;
+    const y = from.y + u * dy - 4 * rise * u * (1 - u);
+    const light = alpha * (0.35 + (0.65 * i) / steps);
+    pixel(g, x, y, 7, tint[0], light * 0.4);
+    pixel(g, x, y, 3, tint[1], light);
+    if (i % 4 === 0) pixel(g, x, y + sin(u * 15 - t * 8) * 7, 2, white, light);
+    if (i === steps) star(g, x, y, 9, tint, alpha);
+  }
+  star(g, from.x, from.y, 6, tint, alpha);
+}
+
 function bubble(g: Ink, x: number, y: number, shield: NonNullable<Shield>, phase: number) {
   const tint = palette[shield];
   const r = 32 + sin(phase * 2);
@@ -199,7 +221,7 @@ export class SkillEffects {
   private readonly ink: Ink;
   private readonly frost: Frost;
   private readonly effects: Effect[] = [];
-  private readonly damageSlots = new Set<string>();
+  private readonly labelSlots = new Set<string>();
   private phase = 0;
   private shield: Shield = null;
 
@@ -226,7 +248,7 @@ export class SkillEffects {
   public play(event: TrainingEvent, origin: Point): void {
     const g = this.ink;
     const hero = { x: origin.x, y: origin.y - 25 };
-    const index = 'target' in event ? event.target : -1;
+    const index = event.target ?? -1;
     const aim = () => this.feet(index);
     const target = index >= 0 ? aim() : origin;
     const center = () => {
@@ -241,6 +263,12 @@ export class SkillEffects {
     switch (event.type) {
       case 'cast': {
         const { id, delay } = event;
+        if (index >= 0 && (id === 'heal' || id === 'ward')) {
+          this.animate(460, (t) => blessing(g, hero, enemy, palette[id], this.reduced ? 0.6 : t));
+          if (id === 'ward')
+            this.animate(500, (t) => restore(g, target, this.reduced ? 0.5 : t, gold));
+          break;
+        }
         // Instant heals emit their own event in the very same tick.
         if (id === 'heal' || id === 'mend') break;
         const tint = palette[id];
@@ -277,12 +305,22 @@ export class SkillEffects {
           this.animate(360, (t) => burst(g, enemy, palette[id], this.reduced ? 0.4 : t));
         }
         if (event.critical && !this.reduced) this.animate(400, (t) => criticalBurst(g, enemy, t));
-        this.showDamage(event, aim());
+        if (event.absorbed) {
+          this.animate(360, (t) => burst(g, enemy, gold, this.reduced ? 0.4 : t));
+          this.label(target.x, target.y - 88, `Barrera · ${event.absorbed}`, '#ffe687', index);
+        }
+        if (event.amount) this.showDamage(event, aim());
         break;
       }
       case 'heal':
-        this.animate(620, (t) => restore(g, origin, this.reduced ? 0.5 : t, green));
-        this.label(hero.x, origin.y - 73, `+${event.amount}`, '#85ff9e');
+        this.animate(620, (t) => restore(g, target, this.reduced ? 0.5 : t, green));
+        this.label(
+          target.x,
+          target.y - (index < 0 ? 73 : 88),
+          `+${event.amount}`,
+          '#85ff9e',
+          index,
+        );
         break;
       case 'counter': {
         const tint = event.absorbed ? palette[this.shield ?? 'mana'] : crimson;
@@ -307,13 +345,17 @@ export class SkillEffects {
     }
   }
 
-  public update(x: number, y: number, shield: Shield, deltaMs: number): void {
+  public update(x: number, y: number, shield: Shield, deltaMs: number, warded?: number): void {
     this.aura.clear();
     this.ink.clear();
     this.frost.beginFrame();
     this.shield = shield;
     if (!this.reduced) this.phase += deltaMs / 850;
     if (shield) bubble(this.aura, x, y - 25, shield, this.phase);
+    if (warded !== undefined && warded >= 0) {
+      const ally = this.feet(warded);
+      bubble(this.aura, ally.x, ally.y - 30, 'ward', this.phase);
+    }
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const effect = this.effects[i];
       effect.elapsed += deltaMs;
@@ -340,6 +382,15 @@ export class SkillEffects {
     this.effects.push({ elapsed: 0, duration, draw, dispose });
   }
 
+  // Shield absorption, net damage and healing can all land on the same frame.
+  private reserveLabel(target: number) {
+    let slot = 0;
+    while (this.labelSlots.has(target + '/' + slot)) slot++;
+    const key = target + '/' + slot;
+    this.labelSlots.add(key);
+    return { slot, release: () => this.labelSlots.delete(key) };
+  }
+
   private showDamage(event: Extract<TrainingEvent, { type: 'hit' }>, { x, y, size, body }: Aim) {
     const { target, amount, critical, affinity } = event;
     const caption =
@@ -351,11 +402,7 @@ export class SkillEffects {
         : affinity === 'resistant'
           ? '#ffc6a9'
           : '#ffef92';
-    // Different spells can land on the same frame. Keep the numbers separate.
-    let slot = 0;
-    while (this.damageSlots.has(target + '/' + slot)) slot++;
-    const key = target + '/' + slot;
-    this.damageSlots.add(key);
+    const { slot, release } = this.reserveLabel(target);
     if (size) {
       x += (body.flipX ? 1 : -1) * (slot === 0 ? 24 : slot === 1 ? -62 : 91);
       y -= size * 0.55;
@@ -401,14 +448,16 @@ export class SkillEffects {
         note?.setY(top - 2).setAlpha(alpha);
       },
       () => {
-        this.damageSlots.delete(key);
+        release();
         text.destroy();
         note?.destroy();
       },
     );
   }
 
-  private label(x: number, y: number, value: string, color: string): void {
+  private label(x: number, y: number, value: string, color: string, target = -1): void {
+    const reservation = target >= 0 ? this.reserveLabel(target) : null;
+    if (reservation) y -= reservation.slot * 40;
     const text = this.scene.add
       .text(x, y, value, {
         fontFamily: 'monospace',
@@ -427,7 +476,10 @@ export class SkillEffects {
         if (!this.reduced) text.y = round(y - 22 * (1 - (1 - t) ** 2));
         text.setAlpha(Math.min(1, 3 * (1 - t)));
       },
-      () => text.destroy(),
+      () => {
+        reservation?.release();
+        text.destroy();
+      },
     );
   }
 }

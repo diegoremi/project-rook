@@ -1,5 +1,5 @@
 import { computeDamage } from '../game/combat/CombatSystem';
-import { resolveHit, type Attack, type Affinities, type Affinity } from './affinities';
+import { isAttack, resolveHit, type Attack, type Affinities, type Affinity } from './affinities';
 import { Dragons, dragonStats, hasSight, type Walkable, type DragonEvent } from './dragons';
 import type { GearStats } from './equipment';
 import type { Tile } from './motion';
@@ -11,6 +11,7 @@ export type SkillId = Attack | 'mend' | 'heal' | 'ward' | 'mana';
 
 export interface Skill {
   id: SkillId;
+  targeting: 'attack' | 'support' | 'personal';
   name: string;
   description: string;
   cost: number;
@@ -26,10 +27,11 @@ export type TrainingEvent =
       id: Attack;
       target: number;
       amount: number;
+      absorbed?: number;
       affinity: Affinity;
       critical: boolean;
     }
-  | { type: 'heal'; amount: number }
+  | { type: 'heal'; amount: number; target?: number }
   | { type: 'counter'; damage: number; absorbed: number; target: number }
   | { type: 'revive'; target: number };
 
@@ -41,7 +43,20 @@ const skill = (
   range: number,
   cooldown: number,
   radius = 0,
-): Skill => ({ id, name, description, cost, range, cooldown, radius });
+): Skill => ({
+  id,
+  name,
+  description,
+  cost,
+  range,
+  cooldown,
+  radius,
+  targeting: isAttack(id) ? 'attack' : id === 'heal' || id === 'ward' ? 'support' : 'personal',
+});
+
+const HEAL_AMOUNT = 60;
+export const WARD_ABSORB = 32;
+const SHIELD_MS = 7000;
 
 export const kits: readonly (readonly Skill[])[] = [
   [
@@ -51,8 +66,15 @@ export const kits: readonly (readonly Skill[])[] = [
   ],
   [
     skill('light', 'Luz sacra', 'Lanza un rayo de luz al objetivo.', 4, 5, 750),
-    skill('heal', 'Sanación', 'Recupera hasta 60 puntos de vida.', 16, 0, 3500),
-    skill('ward', 'Barrera', 'Absorbe hasta 32 de daño durante 7 s.', 20, 0, 8500),
+    skill('heal', 'Sanación', `Restaura hasta ${HEAL_AMOUNT} puntos de vida.`, 16, 5, 3500),
+    skill(
+      'ward',
+      'Barrera',
+      `Absorbe hasta ${WARD_ABSORB} de daño durante ${SHIELD_MS / 1000} s.`,
+      20,
+      5,
+      8500,
+    ),
   ],
   [
     skill('arcane', 'Arcano', 'Dispara un proyectil de energía arcana.', 5, 6, 700),
@@ -85,11 +107,14 @@ interface Hero {
 }
 
 interface Target {
+  kind: 'player' | 'practice' | 'monster';
   tile: Tile;
   affinities: Affinities;
   hp: number;
   maxHp: number;
   respawnMs: number;
+  shieldMs: number;
+  absorb: number;
 }
 
 function adventurer(hp: number, mp: number) {
@@ -138,7 +163,6 @@ function flight(id: Attack, range: number): number {
 const RESPAWN_MS = 3000;
 const REPLY_MS = 750;
 export const FREEZE_MS = 2000;
-const SHIELD_MS = 7000;
 const RECOVERY_MS = 3000;
 
 /** Local combat. Heroes share a clock across floors, enemies use their own floor's clock. */
@@ -163,10 +187,21 @@ export class Training {
     this.party = previous?.party ?? createParty();
     this.lastPartyTime = this.party.now;
     this.respawns = targets.map(() => Infinity);
-    this.targets = targets.map((tile, i) => {
+    this.targets = targets.map((tile, i): Target => {
       const hp = floor === 'cave' ? (i === 0 ? 260 : 440) : i === 0 ? 220 : 140;
       const affinities = floor === 'cave' ? dragonStats[i].affinities : {};
-      return { tile: { ...tile }, hp, maxHp: hp, respawnMs: 0, affinities };
+      // The central sparring partner can receive both offensive and friendly spells.
+      const kind = floor === 'cave' ? 'monster' : i === 0 ? 'player' : 'practice';
+      return {
+        kind,
+        tile: { ...tile },
+        hp,
+        maxHp: hp,
+        respawnMs: 0,
+        affinities,
+        shieldMs: 0,
+        absorb: 0,
+      };
     });
     if (floor === 'cave')
       this.dragons = new Dragons(this.targets, (damage) => this.hurt(damage), this.open);
@@ -175,7 +210,9 @@ export class Training {
   /** Call on entry to an existing floor. Shots and practice counters don't follow the party. */
   public resumeFrom(previous: Training): void {
     this.party = previous.party;
-    this.dragons?.away(this.now, this.party.now - this.lastPartyTime);
+    const away = this.party.now - this.lastPartyTime;
+    this.dragons?.away(this.now, away);
+    this.tickWards(away);
     this.lastPartyTime = this.party.now;
     this.impacts.length = 0;
     this.replyAt = Infinity;
@@ -205,6 +242,24 @@ export class Training {
     return !this.dragons || hasSight(from, to, this.open);
   }
 
+  public canAim(skill: Skill, from: Tile, to: Tile) {
+    if (skill.targeting !== 'support') return this.hasSight(from, to);
+    // The practice figures are solid in Tiled, but don't block spells like walls do.
+    return hasSight(
+      from,
+      to,
+      (x, y) => this.open(x, y) || this.targets.some(({ tile }) => tile.x === x && tile.y === y),
+    );
+  }
+
+  private tickWards(elapsed: number) {
+    for (const recipient of this.targets) {
+      if (!recipient.shieldMs) continue;
+      recipient.shieldMs = Math.max(0, recipient.shieldMs - elapsed);
+      if (!recipient.shieldMs) recipient.absorb = 0;
+    }
+  }
+
   public restoreRespawn(index: number, remaining: number) {
     if (!this.dragons || !this.targets[index] || !Number.isFinite(remaining) || remaining <= 0)
       return;
@@ -216,6 +271,11 @@ export class Training {
   }
   public get skills(): readonly Skill[] {
     return kits[this.selected];
+  }
+  public get partner(): number {
+    return this.skills.some((skill) => skill.targeting === 'support')
+      ? this.targets.findIndex((t) => t.kind === 'player')
+      : -1;
   }
   public get hero(): Hero {
     return this.party.members[this.selected].hero;
@@ -245,6 +305,18 @@ export class Training {
     return pending;
   }
 
+  /** Check a support recipient before walking and again at the moment of casting. */
+  public supportError(skill: Skill, target: number): string | null {
+    const self = target === -1;
+    if (!self && (skill.targeting !== 'support' || this.targets[target]?.kind !== 'player'))
+      return 'Solo puedes ayudar a un jugador.';
+    const recipient = self ? this.hero : this.targets[target];
+    if (!recipient.hp) return 'El objetivo se está recuperando.';
+    if ((skill.id === 'heal' || skill.id === 'mend') && recipient.hp >= recipient.maxHp)
+      return self ? 'Ya tienes toda la vida.' : 'El objetivo ya tiene toda la vida.';
+    return null;
+  }
+
   public cast(slot: number, from: Tile, target: number): string | null {
     const ability = this.skills[slot];
     if (!ability) return 'Habilidad no disponible.';
@@ -252,15 +324,17 @@ export class Training {
     const { id, cost, range, cooldown, radius } = ability;
     const hero = this.hero;
     if (hero.mp < cost || (id === 'mana' && hero.mp === cost)) return 'No tienes suficiente maná.';
-    if ((id === 'mend' || id === 'heal') && hero.hp >= hero.maxHp) return 'Ya tienes toda la vida.';
-
-    const self = range === 0 || id === 'whirl';
+    if (ability.targeting !== 'attack') {
+      const error = this.supportError(ability, target);
+      if (error) return error;
+    }
+    const self = (ability.targeting !== 'attack' && target === -1) || id === 'whirl';
     const aim = self ? from : this.targets[target]?.tile;
     if (!aim || (!self && !this.targets[target].hp)) return 'Elige un objetivo activo.';
     const reach = distance(from, aim);
     if (!(reach <= range)) return 'Objetivo fuera de alcance.';
 
-    if (!self && !this.hasSight(from, aim)) return 'Objetivo fuera de la vista';
+    if (!self && !this.canAim(ability, from, aim)) return 'Objetivo fuera de la vista';
     // Lock the targets at cast time. A fleeing dragon keeps incoming projectiles.
     const victims = radius
       ? this.targets.flatMap((enemy, i) =>
@@ -275,15 +349,19 @@ export class Training {
     syncManaShield(hero);
 
     if (id === 'heal' || id === 'mend') {
-      const amount = Math.min(hero.maxHp - hero.hp, id === 'heal' ? 60 : 35);
-      hero.hp += amount;
-      this.events.push({ type: 'cast', id, target: -1, delay: 0 }, { type: 'heal', amount });
+      const recipient = self ? hero : this.targets[target];
+      const amount = Math.min(recipient.maxHp - recipient.hp, id === 'heal' ? HEAL_AMOUNT : 35);
+      recipient.hp += amount;
+      this.events.push(
+        { type: 'cast', id, target, delay: 0 },
+        self ? { type: 'heal', amount } : { type: 'heal', amount, target },
+      );
     } else if (id === 'ward' || id === 'mana') {
-      hero.shield = id;
-      hero.shieldMs = SHIELD_MS;
-      hero.absorb = id === 'ward' ? 32 : hero.mp;
-      syncManaShield(hero);
-      this.events.push({ type: 'cast', id, target: -1, delay: 0 });
+      const recipient = self ? hero : this.targets[target];
+      if (self) hero.shield = id;
+      recipient.shieldMs = SHIELD_MS;
+      recipient.absorb = id === 'ward' ? WARD_ABSORB : hero.mp;
+      this.events.push({ type: 'cast', id, target, delay: 0 });
     } else {
       const delay = flight(id, reach);
       this.party.members[this.selected].recoverAt = this.party.now + RECOVERY_MS;
@@ -331,6 +409,7 @@ export class Training {
         else syncManaShield(hero);
       }
     }
+    this.tickWards(elapsed);
     this.targets.forEach((dummy, target) => {
       if (dummy.hp || this.dragons) return;
       dummy.respawnMs = Math.max(0, this.respawns[target] - until);
@@ -347,9 +426,19 @@ export class Training {
     for (const target of victims) {
       const enemy = this.targets[target];
       if (!enemy.hp) continue;
-      const hit = resolveHit(id, enemy, this.roll, attackBonus);
+      // Count protection as effective health before applying the lethal damage cap.
+      const hit = resolveHit(
+        id,
+        { hp: enemy.hp + enemy.absorb, affinities: enemy.affinities },
+        this.roll,
+        attackBonus,
+      );
+      const absorbed = Math.min(enemy.absorb, hit.amount);
+      enemy.absorb -= absorbed;
+      if (!enemy.absorb) enemy.shieldMs = 0;
+      hit.amount -= absorbed;
       enemy.hp -= hit.amount;
-      this.events.push({ type: 'hit', id, target, ...hit });
+      this.events.push({ type: 'hit', id, target, ...hit, ...(absorbed ? { absorbed } : {}) });
       if (this.dragons) {
         if (!enemy.hp) this.dragons.defeat(target, this.now);
         else if (id === 'ice') this.dragons.freeze(target, this.now, FREEZE_MS);

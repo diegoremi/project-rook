@@ -27,11 +27,17 @@ export class Hud {
       stairs: () => void;
       backpack: () => void;
       dragon: (index: number) => void;
+      support?: (recipient: 'self' | 'partner' | 'toggle') => void;
     },
   ) {
     this.keys = new WalkingKeys(motion);
     const { signal } = this.events;
     this.backpack.addEventListener('click', () => this.actions?.backpack(), { signal });
+    for (const recipient of ['self', 'partner'] as const) {
+      document
+        .getElementById('support-' + recipient)!
+        .addEventListener('click', () => this.actions?.support?.(recipient), { signal });
+    }
     this.paths
       .querySelector('#up')!
       .addEventListener('click', () => this.actions?.stairs(), { signal });
@@ -91,6 +97,7 @@ export class Hud {
           return;
         }
         if (e.repeat) return;
+        if (e.code === 'KeyX') this.actions?.support?.('toggle');
         if (/^Digit[1-4]$/.test(e.code)) this.choose(Number(e.code[5]) - 1);
         if (e.code === 'KeyB') this.actions?.backpack();
         if (e.code === 'KeyV') this.actions?.stairs();

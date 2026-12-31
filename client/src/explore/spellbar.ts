@@ -48,6 +48,11 @@ export class Spellbar {
   private notice = document.querySelector<HTMLElement>('#notice')!;
   private tooltip = document.querySelector<HTMLElement>('#skill-tip')!;
   private bar = document.querySelector<HTMLElement>('#spells')!;
+  private support = document.getElementById('support')!;
+  private self = document.getElementById('support-self')!;
+  private partner = document.getElementById('support-partner')!;
+  private partnerHealth = document.getElementById('support-health')!;
+  private recipient = -1;
   private timer = 0;
   private current = -1;
   private attack = 0;
@@ -65,8 +70,9 @@ export class Spellbar {
     const button = document.createElement('button');
     const icon = ICONS[skill.id];
     const area = skill.radius ? ' · Área de 3 × 3' : '';
+    const support = skill.targeting === 'support';
     const range =
-      skill.range === 0
+      skill.range === 0 || (support && this.recipient < 0)
         ? 'Personal'
         : skill.range === 1
           ? 'Cuerpo a cuerpo'
@@ -75,6 +81,7 @@ export class Spellbar {
     const hit =
       isAttack(skill.id) && affinities ? previewHit(skill.id, affinities, this.attack) : null;
     const tip =
+      (support ? (this.recipient < 0 ? 'Para ti · ' : 'Para el muñeco · ') : '') +
       skill.description +
       '\n' +
       range +
@@ -141,11 +148,33 @@ export class Spellbar {
     this.notice.hidden = false;
   }
 
-  update(ms: number, target = this.target) {
+  update(ms: number, target = this.target, recipient = this.recipient) {
     const { battle } = this;
+    const ally = battle.targets[battle.partner];
+    if (!ally) recipient = -1;
+    const newRecipient = this.recipient !== recipient;
+    this.recipient = recipient;
+    if (this.support.hidden !== !ally) this.support.hidden = !ally;
+    if (ally) {
+      if (newRecipient || battle.selected !== this.current) {
+        this.self.setAttribute('aria-pressed', String(recipient < 0));
+        this.partner.setAttribute('aria-pressed', String(recipient >= 0));
+      }
+      write(
+        this.partnerHealth,
+        ally.hp
+          ? ally.hp + ' / ' + ally.maxHp
+          : 'Vuelve en ' + Math.ceil(ally.respawnMs / 1000) + ' s',
+      );
+    }
     const changed = battle.targets[this.target]?.affinities !== battle.targets[target]?.affinities;
     this.target = target;
-    if (battle.selected !== this.current || changed || this.attack !== battle.gear.attack) {
+    if (
+      battle.selected !== this.current ||
+      changed ||
+      newRecipient ||
+      this.attack !== battle.gear.attack
+    ) {
       const focused = this.buttons.findIndex((button) => button === document.activeElement);
       if (battle.selected !== this.current) this.timer = 0;
       this.current = battle.selected;
@@ -160,15 +189,30 @@ export class Spellbar {
     meter(this.mana, hero.mp, hero.maxMp);
     const duration = Math.ceil(hero.shieldMs / 1000);
     const shield = hero.shield === 'ward' ? 'Barrera ' + hero.absorb : 'Escudo de maná';
-    write(this.status, hero.shield ? shield + ' · ' + duration + ' s' : '');
-    if (this.status.hidden === !!hero.shield) this.status.hidden = !hero.shield;
+    const protectiveTarget = battle.targets.find((t) => t.absorb > 0);
+    const status = [
+      hero.shield ? shield + ' · ' + duration + ' s' : '',
+      protectiveTarget
+        ? 'Muñeco · Barrera ' +
+          protectiveTarget.absorb +
+          ' · ' +
+          Math.ceil(protectiveTarget.shieldMs / 1000) +
+          ' s'
+        : '',
+    ]
+      .filter(Boolean)
+      .join('  /  ');
+    write(this.status, status);
+    if (this.status.hidden === !!status) this.status.hidden = !status;
     this.timer -= ms;
     if (this.notice.hidden !== this.timer <= 0) this.notice.hidden = this.timer <= 0;
     this.buttons.forEach((button, i) => {
       const left = battle.remaining(i);
       const skill = battle.skills[i];
       button.classList.toggle('depleted', hero.mp < skill.cost);
-      button.classList.toggle('buffed', hero.shield === skill.id);
+      const warded =
+        skill.id === 'ward' && recipient >= 0 ? !!ally.absorb : hero.shield === skill.id;
+      button.classList.toggle('buffed', warded);
       const label = button.querySelector<HTMLElement>('.recharge')!;
       const value =
         left > 1000

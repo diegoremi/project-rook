@@ -71,6 +71,16 @@
       <div id="notice" role="status" hidden></div>
       <div id="buff" hidden></div>
       <div id="skill-tip" role="tooltip" hidden></div>
+      <section id="support" class="plaque" aria-label="Objetivo de Sanación y Barrera" hidden>
+        <span>Apoyo <kbd title="Cambiar objetivo de apoyo">X</kbd></span>
+        <button type="button" id="support-self" aria-pressed="true" aria-label="Yo" title="Sanar y proteger al sacerdote">
+          <i aria-hidden="true"></i>Yo
+        </button>
+        <button type="button" id="support-partner" aria-pressed="false" aria-label="Muñeco" aria-describedby="support-health" title="Sanar y proteger al muñeco">
+          <i aria-hidden="true"></i>
+          <span>Muñeco<small id="support-health"></small></span>
+        </button>
+      </section>
       <div class="plaque tray">
         <nav id="heroes" aria-label="Elegir personaje">
           <button aria-pressed="true" aria-keyshortcuts="1">
@@ -139,6 +149,12 @@
           </dd>
           <dt>Habilidades</dt>
           <dd>Toca un icono o usa <kbd>R</kbd>, <kbd>T</kbd> o <kbd>Y</kbd> según tu personaje.</dd>
+          <dt>Sacerdote</dt>
+          <dd>
+            Toca el muñeco central para seleccionarlo sin atacar. Usa <kbd>Espacio</kbd> para
+            lanzar Luz sacra, <kbd>R</kbd> para sanar y <kbd>T</kbd> para proteger.
+            En Apoyo, alterna entre Yo y Muñeco con <kbd>X</kbd>. En las cavernas te proteges a ti.
+          </dd>
           <dt>Críticos</dt>
           <dd>
             Contra dragones, el hielo duplica el daño y aumenta la probabilidad de crítico. El fuego

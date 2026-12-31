@@ -7,8 +7,19 @@ const distance = (a: Tile, b: Tile) => Math.max(Math.abs(a.x - b.x), Math.abs(a.
 /** A requested attack may have to wait for the current step, or for a route into range. */
 export class Encounter {
   readonly battle: Training;
-  private pending: number | null = null;
+  private pending: { slot: number; target: number } | null = null;
   target = 0;
+  private recipient = -1;
+  get supportTarget() {
+    return this.recipient;
+  }
+
+  focusSupport(index: number) {
+    if (index !== -1 && index !== this.battle.partner) return;
+    this.cancel();
+    this.recipient = index;
+    if (index >= 0) this.target = index;
+  }
 
   constructor(
     private readonly motion: Motion,
@@ -21,7 +32,7 @@ export class Encounter {
   }
 
   select(index: number) {
-    this.cancel();
+    this.focusSupport(-1);
     this.battle.select(index);
   }
 
@@ -49,16 +60,21 @@ export class Encounter {
     if (!skill) return null;
     if (battle.remaining(slot)) return 'Habilidad en recarga';
     if (battle.hero.mp < skill.cost) return 'Falta maná';
-    if (!skill.range) return battle.cast(slot, motion.tile, -1);
+    if (skill.targeting !== 'attack') {
+      target ??= skill.targeting === 'support' ? this.recipient : -1;
+      if (target === -1) return battle.cast(slot, motion.tile, target);
+      const error = battle.supportError(skill, target);
+      if (error) return error;
+    }
     // Keep the chosen practice dummy; in the cave follow the closest living dragon.
     target ??=
       battle.floor === 'surface' && battle.targets[this.target]?.hp ? this.target : this.nearest();
     const enemy = battle.targets[target];
     if (!enemy) return 'No hay objetivos activos';
     if (!enemy.hp) return this.unavailable();
-    this.target = target;
+    if (skill.targeting === 'attack') this.target = target;
     motion.stop();
-    this.pending = slot;
+    this.pending = { slot, target };
     return this.approach();
   }
 
@@ -69,18 +85,20 @@ export class Encounter {
   }
 
   private approach(): string | null {
-    const { battle, motion, pending, target } = this;
+    const { battle, motion, pending } = this;
     if (pending === null) return null;
+    const { slot, target } = pending;
     if (battle.floor === 'surface' && (motion.moving || motion.target)) return null;
     const enemy = battle.targets[target];
     if (!enemy.hp) {
       this.cancel();
       return this.unavailable();
     }
-    const range = battle.skills[pending].range;
+    const skill = battle.skills[slot];
+    const range = skill.range;
     const canHit = (cell: Tile) => {
       const gap = distance(cell, enemy.tile);
-      return gap > 0 && gap <= range && battle.hasSight(cell, enemy.tile);
+      return gap > 0 && gap <= range && battle.canAim(skill, cell, enemy.tile);
     };
     // A closing dragon can put us in range well before the original destination.
     // Keep the step already in progress and trim only the path after it.
@@ -91,7 +109,7 @@ export class Encounter {
         return null;
       }
       this.cancel();
-      const feedback = battle.cast(pending, motion.tile, target);
+      const feedback = battle.cast(slot, motion.tile, target);
       if (!feedback) motion.face(enemy.tile);
       return feedback;
     }
