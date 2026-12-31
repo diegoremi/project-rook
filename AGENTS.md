@@ -35,6 +35,7 @@ Before modifying code:
 4. Determine the currently active phase.
 5. Inspect existing tests and conventions.
 6. State which phase you are implementing.
+7. For changes to gameplay, state or networking, apply the shared-world review in §5.6 to the affected feature.
 
 `PRD.md` defines product requirements.
 
@@ -99,6 +100,8 @@ Do not mark a phase complete when:
 - xUnit.
 - FluentAssertions.
 
+The [online duo playtest](docs/decisions/0014-exploration-duo.md) runs a separate TypeScript simulation using Cloudflare Workers, WebSockets and SQLite-backed Durable Objects. Its room saves and browser access keys are scoped to that playtest. Keep them separate from the .NET server's accounts and character data until a migration is explicitly planned.
+
 ### Infrastructure
 
 - Docker Compose for local dependencies.
@@ -150,6 +153,7 @@ Treat every client message as untrusted input.
 The domain and game simulation must not depend directly on:
 
 - SignalR.
+- WebSocket connections and Cloudflare runtime APIs.
 - Entity Framework.
 - HTTP.
 - Phaser.
@@ -198,6 +202,22 @@ A new interface is justified when:
 - The domain requires a boundary.
 
 Do not create interfaces for every class by default.
+
+### 5.6 Shared world compatibility
+
+Design new gameplay rules for **one persistent Havenreach**. Read [PRD §21](PRD.md#21-multijugador) for player expectations and [PLAN §3.4](PLAN.md#34-evolución-hacia-un-mundo-compartido) for the transition. Keep the current two-seat limit, invitation flow and saved games working in the duo playtest.
+
+Apply these questions to the feature being changed.
+
+| Question | Development rule |
+| --- | --- |
+| Who acts and who is affected? | Identify participants and targets by stable entity IDs. Resolve the actor from the authenticated session or validated playtest seat. Keep host, guest, seat numbers and single-peer assumptions inside the duo mode. |
+| Who owns the state? | Separate account, character, connection and world identity. Keep inventory and progress per character. A group is an optional relationship. Neither the host nor a group owns the world. |
+| What happens if a third character arrives? | All observers see the same state for each creature, spawn, NPC or ground container. Validate targeting, range, ownership and loot eligibility on the server. Resolve simultaneous actions and retries without duplicating deaths, rewards or transfers. |
+| Who needs the update? | Filter by zone, floor and proximity on the server. Send visible entities on entry or resync, then changes and removals. Send private state only to authorized recipients. |
+| What survives a disconnect? | Keep confirmed progress independent of the socket. Recover the same character and resync the surroundings. Distinguish durable changes from transient actions and effects. |
+
+Keep rules independent of the transport and storage provider. Apply the smallest relevant change. Leave unrelated duo code intact. A future capacity target alone does not justify a new framework, migration, service, paid resource or distributed simulation.
 
 ---
 
@@ -284,6 +304,13 @@ Comments should explain why, not repeat what the code says.
 Every domain rule must have deterministic tests.
 
 ### Required tests by category
+
+Shared-world behavior, when affected:
+
+- Exercise the domain rule with a third actor or observer where the rule supports multiple participants. Keep the separate duo test that rejects a third seat.
+- Check entry, movement, exit and resync at visibility boundaries, including floor changes where supported.
+- For contested actions, verify a single outcome, consistent nearby views and private inventories. Retry after reconnect and check that the reward cannot be claimed twice.
+- When changing persistence, cover the last player leaving and the next one returning after a restart.
 
 Movement:
 
@@ -414,7 +441,9 @@ Do not:
 - Allocate large temporary collections inside hot loops.
 - Load all historical records into memory.
 
-Use simple areas of interest when multiplayer visibility is introduced.
+Start with a simple server-side area of interest. Measure the cost of filtering and sending updates with players spread out and crowded together before introducing a spatial index or splitting the simulation.
+
+Use the [capacity scenarios in PLAN.md](PLAN.md#pruebas-de-capacidad) when evaluating scale. Report the environment, population **per world** and workload. The local MVP target is 20 concurrent players and 100 active creatures. The 50 and 100+ player milestones remain future validation targets. Never claim shared-world capacity from the sum of independent rooms.
 
 Measure before introducing caches.
 
@@ -578,22 +607,8 @@ Name the next phase, but do not begin it.
 
 ---
 
-## 18. Current instruction
+## 18. Continuing work
 
-Start with:
+Use the current request, [README](README.md), [PLAN §8](PLAN.md#8-cómo-retomar-el-trabajo) and applicable decisions to identify the relevant mode and phase. Phase 0 describes the original bootstrap. The online duo is a phase 10 external playtest with its own acceptance checks.
 
-```txt
-FASE 0 — Walking Skeleton
-```
-
-Do not implement:
-
-- Movement.
-- Maps.
-- Characters.
-- Combat.
-- Items.
-- PostgreSQL.
-- Quests.
-
-The first deliverable is only a working client-server skeleton with health status, SignalR connection, tests and documented startup commands.
+Before finishing a relevant change, check §5.6 and report any remaining two-player assumption that affects the feature. Preserve the playtest contract until a replacement is requested. Keep implementation of the shared world and infrastructure changes scoped to their own approved work.

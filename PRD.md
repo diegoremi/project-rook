@@ -1,10 +1,10 @@
 # Project Rook — Product Requirements Document
 
 **Estado:** Draft  
-**Versión:** 0.1  
 **Producto:** MMORPG 2D inspirado en la experiencia clásica de una isla inicial  
 **Nombre provisional del mundo:** Havenreach  
 **Plataforma inicial:** Navegador de escritorio  
+**Versión:** 0.2
 
 ---
 
@@ -13,6 +13,8 @@
 Project Rook será un MMORPG 2D basado en tiles, inspirado en la sensación de exploración, progresión y peligro de los MMORPG clásicos.
 
 La primera entrega será una isla inicial autosuficiente llamada **Havenreach**. El jugador comenzará como un aventurero sin especialización, aprenderá los sistemas fundamentales del juego, completará misiones, combatirá criaturas, obtendrá equipo y alcanzará el nivel 8.
+
+**Havenreach será un único mundo persistente.** Dos personajes que lleguen por separado a la misma plaza podrán encontrarse. Si uno derrota a un dragón, quien llegue después a esa caverna deberá esperar la misma reaparición. La meta a largo plazo es reunir a 100 o más jugadores simultáneos en ese mundo.
 
 Al completar la isla, el personaje estará preparado para viajar al continente principal, que quedará fuera del alcance inicial del proyecto.
 
@@ -502,6 +504,8 @@ Cada entrada tendrá:
 
 Durante el MVP, el cuerpo o contenedor de botín podrá pertenecer temporalmente al jugador que obtuvo la recompensa.
 
+El servidor determinará quién puede recoger cada objeto, verificará la distancia y aplicará el plazo de exclusividad si corresponde. Si varios personajes intentan recoger la misma unidad a la vez, solo una transferencia podrá confirmarse. Todos los observadores cercanos verán el resultado. La distribución de experiencia y los plazos de exclusividad se definirán antes de habilitar esas reglas.
+
 ---
 
 ## 17. NPC
@@ -615,7 +619,17 @@ La pérdida de objetos se evaluará después del MVP.
 
 ## 21. Multijugador
 
-El servidor deberá soportar múltiples jugadores en la misma zona.
+### 21.1 Un mundo compartido
+
+La [prueba de exploración en dúo](docs/decisions/0014-exploration-duo.md) usa salas privadas de dos plazas por invitación. Ese límite pertenece a la prueba. En el mundo compartido, cada jugador entrará con su personaje y podrá encontrarse con otros sin depender de una invitación, de un anfitrión conectado o de la pertenencia a un grupo.
+
+Cada criatura, NPC, objeto en el suelo y contenedor compartido tendrá una identidad en el mundo. La vida de una criatura, su muerte, el botín y su reaparición serán los mismos para todos. El servidor resolverá cada muerte una sola vez y aplicará una sola vez la recompensa que corresponda a cada beneficiario.
+
+El inventario, el equipo, el dinero y el progreso de misiones pertenecerán a cada personaje. Un cofre de misión podrá otorgar una recompensa individual cuando la misión así lo defina. Los futuros grupos permitirán coordinarse dentro del mundo y no crearán una copia de la zona.
+
+### 21.2 Visibilidad e interacción
+
+El servidor determinará el **área de interés (AOI)** de cada personaje según la zona, el piso y la proximidad. Al entrar en el área aparecerán las entidades relevantes con su estado actual. Después se comunicarán los cambios y las salidas del área. Cruzar una frontera de sector mantendrá la identidad y la continuidad de la partida.
 
 Cada jugador podrá:
 
@@ -626,6 +640,8 @@ Cada jugador podrá:
 - Leer mensajes de chat local.
 - Ver criaturas compartidas.
 - Competir o colaborar contra criaturas.
+
+Para atacar, sanar, proteger o seguir se elegirá una entidad concreta. El servidor validará el objetivo, el alcance y los permisos al ejecutar la acción. Ver el equipo de otro personaje en el mapa no dará acceso al contenido de su mochila.
 
 El PvP estará deshabilitado durante el MVP.
 
@@ -651,6 +667,10 @@ El sistema deberá incluir:
 ---
 
 ## 23. Persistencia
+
+La cuenta identifica al propietario y el personaje conserva su progreso entre sesiones y dispositivos. Al reconectar, el servidor restaurará al mismo personaje con una sola sesión activa y sincronizará su entorno actual. Reintentar una acción ya confirmada no volverá a entregar objetos, dinero o experiencia.
+
+El mundo conservará los cambios duraderos aunque salga el último jugador. Podrá suspender la simulación en ausencia de jugadores y reconstruir al volver los plazos persistentes, como una reaparición pendiente. Un reinicio no deberá recrear una recompensa ya cobrada.
 
 Deberán persistirse:
 
@@ -718,13 +738,15 @@ Todos los sonidos deberán ser originales o tener licencia compatible.
 
 ### 26.1 Rendimiento inicial
 
-Objetivo local:
+Objetivo local del MVP en un único mundo compartido:
 
-- 20 jugadores concurrentes.
+- 20 personajes conectados y activos simultáneamente.
 - 100 criaturas activas.
 - Tick estable del servidor.
 - Movimiento visual fluido.
 - Sin consultas a la base de datos por cada game tick.
+
+La prueba cubrirá tanto jugadores repartidos por el mapa como jugadores reunidos ante la misma criatura. Se validarán primero 10 y después 20 jugadores. Los siguientes objetivos serán 50 y 100 o más, según las [pruebas de capacidad del plan](PLAN.md#pruebas-de-capacidad). Son metas por comprobar. Sumar conexiones de salas independientes no acredita capacidad en un mundo compartido.
 
 ### 26.2 Seguridad
 
@@ -790,8 +812,8 @@ PostgreSQL podrá ejecutarse con Docker Compose.
 
 El MVP se considerará exitoso cuando:
 
-1. Dos jugadores puedan conectarse simultáneamente.
-2. Ambos puedan verse y moverse.
+1. Al menos dos jugadores puedan entrar de forma independiente al mismo mundo y la partida continúe para los demás cuando uno se desconecte.
+2. Los jugadores cercanos puedan verse y moverse, y dejen de verse al salir del área de interés.
 3. Puedan combatir las mismas criaturas.
 4. El loot sea consistente y no pueda duplicarse.
 5. El inventario persista después de reconectar.
@@ -802,6 +824,7 @@ El MVP se considerará exitoso cuando:
 10. La misión final permita abandonar Havenreach.
 11. Los tests críticos pasen.
 12. El proyecto pueda ejecutarse siguiendo únicamente el README.
+13. Se haya verificado el objetivo local de 20 jugadores y 100 criaturas de la sección 26.1. Las metas de 50 y 100 o más jugadores corresponden a pruebas posteriores al MVP.
 
 ---
 

@@ -1,15 +1,17 @@
 # Project Rook — Implementation Plan
 
 **Estado:** Draft  
-**Versión:** 0.1  
 **Estrategia:** Vertical slices verificables  
 **Regla principal:** Implementar una sola fase por vez  
+**Versión:** 0.2
 
 ---
 
 ## 1. Objetivo del plan
 
 Construir la isla inicial de Project Rook mediante fases verticales.
+
+La meta de [PRD §21](PRD.md#21-multijugador) es que los jugadores compartan un único Havenreach persistente. Las fases indican el orden de implementación. Los objetivos de capacidad se comprueban dentro del mismo mundo y no habilitan por sí solos trabajo de fases posteriores.
 
 Cada fase deberá:
 
@@ -152,6 +154,20 @@ CreatureDied
 ItemAdded
 QuestAdvanced
 ```
+
+### 3.4 Evolución hacia un mundo compartido
+
+El servidor .NET ya cuenta con decisiones sobre [visibilidad](docs/decisions/0002-multiplayer-synchronization-model.md), [simulación](docs/decisions/0003-game-loop-and-creature-ai.md) y [cuentas](docs/decisions/0005-accounts-and-persistence.md). La [prueba externa en dúo](docs/decisions/0014-exploration-duo.md) ejecuta otra simulación en TypeScript con WebSockets y un Durable Object de Cloudflare por sala. Sus claves de navegador y guardados SQLite pertenecen a esa sala. Ambos entornos mantienen datos separados.
+
+**Desde ahora**, al modificar una mecánica, identificar qué entidad actúa, quién conserva el estado y qué jugadores deben recibir el resultado. Mantener las reglas de dos plazas dentro del modo dúo. Conservar sus invitaciones, reconexión y partidas guardadas mientras siga en uso. Aplicar estas pautas al trabajo solicitado sin adelantar una migración.
+
+**Cuando se apruebe integrar la exploración en el mundo compartido**, seguir este orden dentro de las fases correspondientes.
+
+1. **Elegir la autoridad.** Revisar qué ofrece el servidor existente y qué reglas faltan. Documentar en una decisión de arquitectura (ADR) qué servidor resolverá cada acción, cómo versionar el protocolo y cómo conservar, migrar o mantener separados los guardados anteriores. Probar la recuperación antes de cambiar el servicio activo.
+2. **Separar identidad y conexión.** Distinguir cuenta, personaje, sesión y entidad del mundo. Registrar los participantes por ID. Al reconectar, reemplazar la conexión y recuperar al personaje sin duplicarlo. Mantener el grupo como relación opcional para después del MVP.
+3. **Sincronizar por proximidad.** Representar zona, piso y posición. Calcular el área de interés (AOI) en el servidor. Enviar el estado inicial al entrar o resincronizar, después altas, cambios y bajas de entidades visibles. Empezar con un radio simple. Añadir un índice por sectores si las mediciones lo justifican.
+4. **Resolver interacciones compartidas.** Identificar por ID a quien actúa y a su objetivo. Validar ataques, apoyo, seguimiento y recogida en el servidor. Separar inventarios privados y contenedores del mundo. Resolver una sola muerte y un único reparto por derrota, incluso con acciones simultáneas o reintentos.
+5. **Verificar continuidad.** Guardar los cambios confirmados fuera del bucle de simulación. Probar la desconexión del último jugador, el reinicio y el retorno. Reconstruir los plazos necesarios sin ejecutar cada tick mientras el mundo esté vacío.
 
 ---
 
@@ -338,7 +354,7 @@ Validar el núcleo multijugador antes de agregar sistemas complejos.
 
 ## Experiencia entregada
 
-Dos navegadores pueden entrar al mismo mundo, verse, moverse y hablar.
+Dos navegadores pueden entrar al mismo mundo, verse, moverse y hablar. Dos es el mínimo para comprobar la interacción. La prueba de capacidad incluye más participantes.
 
 ## Alcance
 
@@ -369,7 +385,7 @@ Dos navegadores pueden entrar al mismo mundo, verse, moverse y hablar.
 - El chat local funciona.
 - Los mensajes fuera de rango no se reciben.
 - El spam excesivo se limita.
-- Diez clientes locales pueden conectarse sin errores.
+- Diez clientes locales pueden conectarse al mismo mundo, moverse y cruzar el límite de visibilidad sin errores.
 
 ## Prueba manual
 
@@ -446,6 +462,7 @@ Behavior: Wander, detect, chase, attack, return
 - La experiencia se asigna una sola vez.
 - La criatura reaparece.
 - Dos jugadores pueden atacar la misma criatura sin corromper el estado.
+- Un tercer observador cercano ve la misma vida, muerte y reaparición. Incorporarse al combate no crea otra criatura.
 - Las fórmulas tienen tests unitarios.
 
 ## Prueba manual
@@ -512,6 +529,7 @@ El jugador mata una criatura, abre su cuerpo, recoge objetos, los guarda y equip
 - No existen ciclos de contenedores.
 - Equipar un arma modifica el ataque.
 - Dos jugadores no pueden duplicar el mismo loot.
+- Ante recogidas simultáneas, el servidor confirma un único destino para el objeto y actualiza el contenedor compartido sin divulgar las mochilas privadas.
 - Las operaciones críticas tienen tests.
 
 ## Prueba manual
@@ -575,6 +593,7 @@ El jugador crea una cuenta y un personaje, juega, se desconecta y continúa con 
 - El equipo persiste.
 - El nivel y la experiencia persisten.
 - Una caída de conexión no duplica objetos.
+- Tras cerrar todas las sesiones y reiniciar el servidor, el personaje recupera el progreso confirmado desde otro dispositivo con su cuenta.
 - Las migraciones crean la base desde cero.
 - Los tests de integración pasan.
 
@@ -840,7 +859,7 @@ Preparar una versión jugable para pruebas externas pequeñas.
 
 - El pipeline compila y prueba.
 - Puede desplegarse desde cero.
-- Veinte usuarios de prueba pueden conectarse.
+- Veinte jugadores activos comparten un mundo con 100 criaturas activas y cumplen el objetivo local de PRD §26.1. La prueba externa en dúo se evalúa por separado.
 - El servidor se recupera limpiamente.
 - Existe procedimiento de backup y restauración.
 - Los secretos están fuera del repositorio.
@@ -887,6 +906,23 @@ Usar para:
 - Combate.
 - Desconexión.
 - Sincronización.
+
+### Pruebas de capacidad
+
+Cada escalón mide personajes activos a la vez en **un mismo mundo**. Las pruebas de salas privadas sirven para verificar el modo dúo por separado.
+
+| Escalón | Escenario y criterio de avance |
+| --- | --- |
+| 10 jugadores | Entrar por separado, moverse y reunirse. Verificar visibilidad, cambios de piso cuando estén disponibles y chat de proximidad. |
+| 20 jugadores y 100 criaturas activas | Objetivo local del MVP. Probar exploración dispersa y combate concentrado, disputa de botín, salidas y reconexiones. Comprobar estabilidad del tick y consistencia de los resultados. |
+| 50 jugadores | Después del MVP, repetir ambos escenarios y medir el efecto de la densidad sobre la simulación y el tráfico de cada cliente. |
+| 100 o más jugadores | Aumentar la carga por pasos. Reunir a los jugadores en una zona concurrida y después dispersarlos. Verificar los límites sostenidos de latencia, recursos y coste antes de ampliar el acceso. |
+
+- **Antes de probar**, fijar la duración, la frecuencia de acciones, el intervalo del tick y los límites de latencia y coste para el entorno elegido.
+- **Durante la prueba**, registrar versión, entorno, jugadores y criaturas activos, duración del tick y latencia entre acción y confirmación (p95 y p99), tráfico por cliente, desconexiones, errores y consumo de recursos.
+- **Para avanzar**, comprobar que se cumplen los límites acordados y que no hay retraso acumulado, pérdida de progreso, duplicación de recompensas ni exposición de inventarios ajenos.
+
+Si falla un escalón, identificar el cuello de botella y repetir la misma prueba tras corregirlo. Para la primera validación basta una autoridad de simulación. Se puede evaluar un Durable Object por mundo o el servidor .NET con SignalR y PostgreSQL. Cambiar de alojamiento, dedicar un servidor o distribuir la simulación por regiones requerirá mediciones y una ADR. Si se divide el trabajo por regiones, cada entidad tendrá una sola autoridad al cruzar el límite y los jugadores seguirán compartiendo el mundo.
 
 ### End-to-end
 
@@ -935,6 +971,8 @@ Crear un ADR cuando se decida:
 - Política de reconexión.
 - Estrategia de guardado.
 - Modelo de quests.
+- Elección del servidor que mantendrá el estado del mundo y tratamiento de las partidas existentes.
+- Distribución de la simulación entre regiones, si las mediciones la justifican.
 
 Formato:
 
@@ -947,8 +985,8 @@ Alternatives considered
 
 ---
 
-## 8. Orden inmediato
+## 8. Cómo retomar el trabajo
 
-El primer trabajo será exclusivamente la **Fase 0 — Walking Skeleton**.
+Identificar el modo y la fase que corresponden a la solicitud, contrastando el [README](README.md), las decisiones vigentes y las pruebas existentes. La exploración en dúo forma parte de las pruebas externas de la fase 10. Su despliegue no acredita que se hayan cumplido todos los criterios del MVP.
 
-No se implementará movimiento ni contenido del juego hasta completar y probar la Fase 0.
+En cada cambio pertinente, revisar la sección 3.4 y las [reglas de desarrollo](AGENTS.md#56-shared-world-compatibility). El siguiente objetivo de capacidad es validar 20 jugadores con 100 criaturas en el mismo mundo, tras comprobar el escalón de 10. Iniciar ese trabajo solo cuando se solicite.
