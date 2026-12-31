@@ -1,25 +1,15 @@
 import type Phaser from 'phaser';
-import { type GroundRef, type Pile, validGround } from './ground';
+import { GROUND_REACH as REACH, type GroundRef, type Pile, validGround } from './ground';
 import type { Bags } from './bags';
 import { goods, type Stack } from './loot';
 import { icon } from './item-view';
 import { surface } from './havenreach';
-import { hasSight } from './dragons';
 import type { Tile } from './motion';
 import type { GroundField } from './ground-field';
 
-const SIZE = surface.map.tilewidth;
-const REACH = 3;
+export { withinReach } from './ground';
 
-export function withinReach(world: typeof surface, origin: Tile, ref: GroundRef) {
-  const { tile } = ref;
-  return (
-    ref.id === (world === surface ? 0 : 1) &&
-    Math.max(Math.abs(tile.x - origin.x), Math.abs(tile.y - origin.y)) <= REACH &&
-    validGround(ref) &&
-    hasSight(origin, tile, (x, y) => world.terrain.canStandAt(x, y))
-  );
-}
+const SIZE = surface.map.tilewidth;
 
 // Phaser draws the piles. Transparent buttons in the same world provide HTML
 // drag and drop across the canvas/inventory boundary and keyboard interaction.

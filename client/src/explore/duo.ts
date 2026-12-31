@@ -148,6 +148,10 @@ export class DuoWorld {
     this.link();
   }
 
+  player(id: number) {
+    return this.seats.get(id)?.view();
+  }
+
   private peer(s: Seat) {
     return Array.from(this.seats.values()).find((other) => other !== s);
   }

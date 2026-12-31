@@ -126,18 +126,23 @@ export class Exploration extends Phaser.Scene {
         this.ground.sync(this.store.loot.ground);
       },
     );
-    lairs.forEach((_, i) => {
-      try {
-        const readyAt = Number(localStorage.getItem('project-rook.respawn.' + i));
-        this.expedition.restoreRespawn(i, readyAt - Date.now());
-      } catch {
-        /* In-memory timers work if browser storage is disabled. */
-      }
-    });
-    this.duo.onDrop = (source, tile) => this.bags.drop(source, tile);
+    if (!this.duo.online) {
+      lairs.forEach((_, i) => {
+        try {
+          const readyAt = Number(localStorage.getItem('project-rook.respawn.' + i));
+          this.expedition.restoreRespawn(i, readyAt - Date.now());
+        } catch {
+          /* In-memory timers work if browser storage is disabled. */
+        }
+      });
+      this.duo.onDrop = (source, tile) => this.bags.drop(source, tile);
+    }
     const follow = () => this.duo.send({ type: 'follow' });
     const auto = () => this.duo.send({ type: 'auto' });
-    this.panel = new DuoPanel({ follow, auto, support: () => this.focusSupport('ally') });
+    this.panel = new DuoPanel(
+      { follow, auto, support: () => this.focusSupport('ally') },
+      this.duo.online,
+    );
     this.hud = new Hud(this.motion, {
       follow,
       auto,

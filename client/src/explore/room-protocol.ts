@@ -1,0 +1,29 @@
+import type { Command, Frame } from './duo';
+import type { Action } from './inventory-actions';
+
+export type Seat = 0 | 1;
+export type Join = {
+  type: 'join';
+  version: 1;
+  token: string;
+  create?: boolean;
+  invite?: string;
+};
+export type ClientMessage =
+  | Join
+  | { type: 'command'; command: Command }
+  | { type: 'inventory'; revision: number; action: Action }
+  | { type: 'pong' };
+
+type Snapshot = { inventory: string; revision: number };
+export type RoomError = 'full' | 'invalid' | 'expired' | 'replaced' | 'unavailable' | 'slow';
+export type ServerMessage =
+  | ({ type: 'welcome'; seat: Seat; invite?: string } & Snapshot)
+  | { type: 'frame'; frame: Frame }
+  | ({ type: 'inventory'; result?: 'ok' | 'invalid' | 'conflict' } & Snapshot)
+  | { type: 'ping' }
+  | { type: 'error'; reason: RoomError };
+
+export const uuid = (id: unknown): id is string =>
+  typeof id === 'string' &&
+  /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id);

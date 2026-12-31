@@ -30,7 +30,7 @@ export default [
     },
   },
   {
-    ignores: ['dist/', 'node_modules/', '.vite/'],
+    ignores: ['dist/', 'node_modules/', '.vite/', '.wrangler/'],
   },
   {
     files: ['**/*.mjs'],

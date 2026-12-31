@@ -9,8 +9,13 @@ const portraits = ['0 0', '100% 0', '0 84.25%', '100% 84.25%'];
 export class DuoPanel {
   private root = document.createElement('aside');
   private last = '';
+  private copy?: HTMLButtonElement;
+  private manual?: HTMLInputElement;
 
-  constructor(actions: { follow: () => void; auto: () => void; support: () => void }) {
+  constructor(
+    actions: { follow: () => void; auto: () => void; support: () => void },
+    private readonly online?: { invitation?: string },
+  ) {
     const root = this.root;
     root.id = 'duo';
     root.className = 'plaque';
@@ -49,6 +54,48 @@ export class DuoPanel {
     ally.onclick = actions.support;
     follow.onclick = actions.follow;
     auto.onclick = actions.auto;
+    if (online) {
+      root.setAttribute('aria-label', 'Dúo en línea');
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'rook-invite';
+      copy.textContent = 'Copiar invitación';
+      copy.setAttribute('aria-live', 'polite');
+      const manual = document.createElement('input');
+      manual.readOnly = true;
+      manual.hidden = true;
+      manual.setAttribute('aria-label', 'Enlace de invitación');
+      manual.onclick = () => manual.select();
+      manual.onblur = () => {
+        manual.hidden = true;
+      };
+      manual.onkeydown = (event) => {
+        event.stopPropagation();
+        if (event.key === 'Escape') copy.focus();
+      };
+      copy.onclick = async () => {
+        const link = online.invitation;
+        if (!link) return;
+        // Some embedded browsers report success but don't expose a system clipboard.
+        manual.value = link;
+        manual.hidden = false;
+        try {
+          await navigator.clipboard.writeText(link);
+          copy.textContent = 'Enlace copiado';
+          window.setTimeout(() => {
+            copy.textContent = 'Copiar invitación';
+            if (document.activeElement !== manual) manual.hidden = true;
+          }, 2200);
+        } catch {
+          if (online.invitation !== link) return;
+          copy.textContent = 'Copia este enlace';
+          manual.select();
+        }
+      };
+      this.copy = copy;
+      this.manual = manual;
+      root.append(copy, manual);
+    }
     document.querySelector('header')!.append(root);
   }
 
@@ -63,12 +110,19 @@ export class DuoPanel {
   ) {
     const root = this.root;
     const { hero } = peer ?? {};
-    const key = `${state}-${below}-${priest}-${selected}-${following}-${auto}-${peer?.selected}-${peer?.below}-${hero?.hp}-${hero?.maxHp}-${hero?.absorb}`;
+    const key = `${!!this.online?.invitation}-${state}-${below}-${priest}-${selected}-${following}-${auto}-${peer?.selected}-${peer?.below}-${hero?.hp}-${hero?.maxHp}-${hero?.absorb}`;
     if (key === this.last) return;
     this.last = key;
     root.hidden = state === 'solo' || (state === 'connected' && !peer);
     if (root.hidden) return;
-    root.querySelector('a')!.hidden = state !== 'waiting';
+    root.querySelector('a')!.hidden = !!this.online || state !== 'waiting';
+    if (this.copy && this.manual) {
+      this.copy.hidden = state !== 'waiting' || !this.online?.invitation;
+      if (this.copy.hidden) {
+        this.manual.hidden = true;
+        this.manual.value = '';
+      }
+    }
     root.querySelector<HTMLElement>('.duo-member')!.hidden = state !== 'connected';
     const status = root.querySelector<HTMLElement>('[role=status]')!;
     status.hidden = state !== 'full' && state !== 'unsupported';
@@ -78,6 +132,10 @@ export class DuoPanel {
         state === 'full'
           ? 'Ya hay dos pestañas en el dúo. Esta partida es individual.'
           : 'Este navegador no admite el dúo entre pestañas.';
+    }
+    if (state === 'waiting' && this.online && !this.online.invitation) {
+      status.hidden = false;
+      status.textContent = 'Esperando a tu compañero';
     }
     if (state !== 'connected' || !peer) return;
     const [ally, follow, attack] = root.querySelectorAll('button');

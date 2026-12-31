@@ -12,10 +12,53 @@ phase-by-phase implementation plan. Agent guidelines live in [`AGENTS.md`](./AGE
 
 ---
 
+## Play online with one friend
+
+The phase 10 external playtest uses a separate build for the exploration map.
+Choose **Crear partida**, then **Copiar invitación**. Send the copied invitation
+to a friend on another computer. The address bar alone does not grant a seat.
+Use **Continuar** in the same browser to rejoin. Save the room address as a
+bookmark if you want to return to a room other than the most recent one.
+
+### Cloudflare Workers
+
+Create a Worker with the Cloudflare GitHub integration. Select only this repository,
+keep existing repository grants, and disable previews for other branches.
+
+| Setting | Value |
+| --- | --- |
+| Worker name | `rook-havenreach-duo` |
+| Production branch | `feat/havenreach-explore` |
+| Root directory | `client` |
+| Node.js | 24, as pinned in `.nvmrc` |
+| Build command | `npm run build:duo` |
+| Deploy command | `npx wrangler deploy` |
+
+The first deploy creates the SQLite-backed room binding through
+[wrangler.jsonc](client/wrangler.jsonc). Keep the binding name, migration tag
+and Worker name stable on subsequent releases. Use the assigned workers.dev
+address. No custom domain, database credentials or repository secrets are required.
+Pushes to the production branch trigger a new deployment once connected.
+See [ADR 0014](docs/decisions/0014-exploration-duo.md) for the protocol and save rules.
+
+### Verify locally
+
+From `client` with Node 24, run `npm ci` and `npm run dev:duo`.
+With the server ready, run `npm run check:duo` from a second terminal in `client`.
+The test uses a fresh room at `http://127.0.0.1:8787/`. To validate packaging without
+publishing, run `npm run build:duo` and `npx wrangler deploy --dry-run`.
+
+1. Use two independent browser profiles. Create a room in one and open its invitation
+   in the other. A third profile should see a full room.
+2. Press P as the priest and V as the warrior. Attack the western dragon.
+   Use R and T to heal and protect the warrior. Check both players see the same kill.
+3. Pick up the loot once. Verify the other player's pack is unchanged. Reload and
+   confirm the same class and belongings. Use H and **Salir al inicio** to leave.
+
 ## Play Havenreach locally
 
-The default client opens a single-player exploration map. It does not require a server,
-Docker, a login, or an account. Use Node 22.12 or later.
+The default client opens a local exploration map with optional two-tab play. It does not require a server,
+Docker, a login, or an account. Use Node 24.
 
 ```bash
 cd client

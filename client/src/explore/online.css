@@ -1,0 +1,163 @@
+#lobby {
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 20px;
+  margin: 0;
+  border: none;
+  background:
+    radial-gradient(ellipse at 52% 44%, #56242263, transparent 57%),
+    radial-gradient(ellipse at 50% 48%, #191a2cbd, #0b0c17f2 62%, #07070e),
+    url('./world/cave-basalt.png');
+  color: var(--paper);
+  text-align: center;
+}
+#lobby[open] {
+  display: grid;
+  place-items: center;
+}
+#lobby section {
+  width: min(94vw - 18px, 610px);
+}
+.rook-mark {
+  display: flex;
+  justify-content: center;
+  gap: 0.8em;
+  align-items: center;
+  font:
+    700 clamp(11px, 2.3vmin, 16px) system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+  color: #efb76a;
+}
+.rook-mark::before,
+.rook-mark::after {
+  content: '';
+  height: 2px;
+  width: 3.5em;
+  background: linear-gradient(90deg, transparent, #db9350);
+}
+.rook-mark::after {
+  transform: scaleX(-1);
+}
+#rook-title {
+  margin: 0.08em 0 0;
+  font-size: min(13vw, 11vh, 88px);
+  color: #ffe3a2;
+  text-shadow:
+    0 3px #a75524,
+    0 6px #431e0b,
+    0 8px 12px #000b;
+  letter-spacing: -0.045em;
+}
+.rook-scene {
+  position: relative;
+  width: min(100%, 93vh);
+  margin: 0 auto;
+  aspect-ratio: 2.12;
+  background:
+    radial-gradient(ellipse 49% 9% at 50% 85%, #8e493b, #35171a 64%, transparent),
+    radial-gradient(ellipse 43% 56% at 64% 65%, #ba492748, transparent);
+}
+.rook-scene i {
+  position: absolute;
+  bottom: 16%;
+  width: 25%;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  background: url('./world/cave-relics.png') no-repeat 0 0 / 400% 500%;
+  filter: drop-shadow(0 4px 3px #09060b8c);
+}
+.rook-scene .rook-pillar {
+  right: 2%;
+  background-position: 66.667% 25%;
+}
+.rook-scene .rook-gem {
+  right: 0;
+  bottom: 11%;
+  background-position: 100% 25%;
+}
+.rook-scene .rook-arch {
+  left: 6%;
+  bottom: 18%;
+  background-position: 33.333% 50%;
+}
+.rook-scene .rook-dragon {
+  right: 13%;
+  width: 37%;
+  bottom: 14%;
+  transform: scaleX(-1);
+  background: url('./art/wyrms.png') no-repeat 100% 0 / 200% 200%;
+}
+.rook-scene .rook-priest,
+.rook-scene .rook-knight {
+  width: 16%;
+  left: 16%;
+  bottom: 13%;
+  background: url('./art/heroes.png') no-repeat 0 36.8421% / 300% 2000%;
+}
+.rook-scene .rook-knight {
+  left: 29%;
+  bottom: 9%;
+  background-position: 0 10.5263%;
+}
+#lobby p {
+  margin: 0 auto 1.4em;
+  max-width: 38ch;
+  font:
+    500 clamp(15px, 2.1vmin, 18px)/1.45 system-ui,
+    sans-serif;
+}
+#lobby nav {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+#lobby button {
+  min-width: 9em;
+  padding: 0.72em 1.2em;
+  font-size: clamp(17px, 2.7vmin, 22px);
+  font-weight: bold;
+  border: 2px solid #af793b;
+  border-radius: 4px;
+  background: linear-gradient(#322731, #191620);
+  box-shadow:
+    0 0 0 2px #1b0e0d,
+    0 0 0 3px #724424,
+    0 5px 12px #0009;
+}
+#lobby button:first-child {
+  text-shadow: none;
+  color: #361905;
+  background: linear-gradient(#ffeaba, #ffc75a 58%, #d88a2b);
+  border-color: #ffe7ad;
+}
+#lobby button:is(:hover, :focus-visible) {
+  filter: brightness(1.15);
+}
+#guide #rook-exit {
+  display: block;
+  background: transparent;
+  color: var(--gold);
+  margin: 8px auto 0;
+  font-size: 1rem;
+}
+#duo .rook-invite {
+  padding: 14px 18px;
+  min-height: 48px;
+}
+#duo input {
+  width: 180px;
+  margin: 0 13px 13px;
+  padding: 6px;
+  display: block;
+  font-size: 16px;
+  user-select: all;
+}
+#duo input[hidden] {
+  display: none;
+}

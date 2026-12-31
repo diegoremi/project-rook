@@ -1,38 +1,42 @@
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath, URL } from 'node:url';
 
-export default defineConfig(({ mode }) => ({
-  publicDir: mode === 'explore' || mode === 'inventory' ? false : 'public',
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
+export default defineConfig(({ mode }) => {
+  const exploration = mode === 'explore' || mode === 'duo';
+  const server = mode === 'inventory' || mode === 'room';
+  return {
+    publicDir: exploration || server ? false : 'public',
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
+      },
     },
-  },
-  server: {
-    port: 5173,
-    strictPort: true,
-  },
-  build:
-    mode === 'inventory'
+    server: {
+      port: 5173,
+      strictPort: true,
+    },
+    build: server
       ? {
-          ssr: 'src/explore/world-inventory.ts',
-          outDir: 'dist/world',
+          ssr: mode === 'room' ? 'src/explore/room-worker.ts' : 'src/explore/world-inventory.ts',
+          outDir: mode === 'room' ? 'dist/server' : 'dist/world',
         }
       : {
+          outDir: mode === 'duo' ? 'dist/game' : 'dist',
           chunkSizeWarningLimit: 1600,
           rollupOptions: {
-            input: mode === 'explore' ? ['index.html'] : ['index.html', 'online.html'],
+            input: exploration ? ['index.html'] : ['index.html', 'online.html'],
             output: {
               manualChunks: {
                 phaser: ['phaser'],
-                ...(mode === 'explore' ? {} : { signalr: ['@microsoft/signalr'] }),
+                ...(exploration ? {} : { signalr: ['@microsoft/signalr'] }),
               },
             },
           },
         },
-  test: {
-    environment: 'jsdom',
-    include: ['tests/**/*.test.ts'],
-    setupFiles: ['tests/setup.ts'],
-  },
-}));
+    test: {
+      environment: 'jsdom',
+      include: ['tests/**/*.test.ts'],
+      setupFiles: ['tests/setup.ts'],
+    },
+  };
+});

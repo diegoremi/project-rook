@@ -6,6 +6,11 @@ import { DuoClient } from './duo-client';
 import { lairs } from './havenreach';
 
 async function launch() {
+  if (import.meta.env.MODE === 'duo') {
+    const { openLobby } = await import('./online-lobby');
+    openLobby((room) => start(room.store, room));
+    return;
+  }
   let store: InventoryStore;
   try {
     store = await InventoryStore.open();
@@ -26,6 +31,10 @@ async function launch() {
     }
   });
   const duo = await new DuoClient().open(respawns);
+  start(store, duo);
+}
+
+function start(store: InventoryStore, duo: DuoClient) {
   new Phaser.Game({
     type: Phaser.CANVAS,
     parent: 'world',

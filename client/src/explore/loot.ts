@@ -36,13 +36,16 @@ interface Corpse extends Contents {
   source: number;
   tile: Tile;
 }
-interface Save {
+interface Loadout {
   equipped: Pack[];
   stash: Pack;
   packs: Pack[];
+}
+interface Save extends Loadout {
   bodies: Record<number, Corpse>;
   ground: Record<string, Pile>;
   next: number[];
+  companionDrops?: number;
 }
 
 function empty(size: number): Pack {
@@ -176,32 +179,37 @@ function pending(body: Corpse) {
   return body.skin > 0 || body.carve > 0 || body.items.some(Boolean);
 }
 
-function read(saved: string | null): Save | undefined {
+function validLoadout({ packs, equipped, stash }: Loadout) {
+  return (
+    Array.isArray(packs) &&
+    packs.length === 4 &&
+    packs.every((p) => validPack(p, goods.pack.size) || validPack(p, 0)) &&
+    Array.isArray(equipped) &&
+    equipped.length === 4 &&
+    validPack(stash, 60) &&
+    equipped.every(
+      (pack, hero) =>
+        validPack(pack, slots.length) &&
+        pack.every((s, i) => {
+          if (!s) return true;
+          const piece = gear(s.id);
+          return piece?.slot === slots[i] && piece.classes.includes(hero);
+        }),
+    )
+  );
+}
+
+function droppedPacks(owner: Loadout) {
+  return owner.packs.filter((p) => p.length === 0).length;
+}
+
+function read(saved: string | null, guest?: Loadout): Save | undefined {
   if (!saved) return;
   try {
     const state: Save = JSON.parse(saved);
-    if (
-      !Array.isArray(state?.packs) ||
-      state.packs.length !== 4 ||
-      !state.packs.every((p) => validPack(p, goods.pack.size) || validPack(p, 0))
-    )
-      return;
-    const { bodies, next, equipped, stash } = state;
-    if (
-      !Array.isArray(equipped) ||
-      equipped.length !== 4 ||
-      !validPack(stash, 60) ||
-      !equipped.every(
-        (pack, hero) =>
-          validPack(pack, slots.length) &&
-          pack.every((s, i) => {
-            if (!s) return true;
-            const piece = gear(s.id);
-            return piece?.slot === slots[i] && piece.classes.includes(hero);
-          }),
-      )
-    )
-      return;
+    const owners = guest ? [state, guest] : [state];
+    if (!owners.every(validLoadout)) return;
+    const { bodies, next, companionDrops = 0 } = state;
     if (
       !Array.isArray(next) ||
       next.length !== lairs.length ||
@@ -240,7 +248,11 @@ function read(saved: string | null): Save | undefined {
         return;
       backpacks += pile.items.filter((s) => s?.id === 'pack').length;
     }
-    if (backpacks !== state.packs.filter((p) => p.length === 0).length) return;
+    // A network view contains the other player's dropped packs but never
+    // their private bags. A room save always verifies both full loadouts.
+    if (!Number.isInteger(companionDrops) || companionDrops < 0 || companionDrops > 4) return;
+    if (guest && companionDrops !== 0) return;
+    if (backpacks !== droppedPacks(state) + (guest ? droppedPacks(guest) : companionDrops)) return;
     const seen = new Set<Item>();
     function unique(pack: Pack): boolean {
       for (const item of pack) {
@@ -253,7 +265,7 @@ function read(saved: string | null): Save | undefined {
       return true;
     }
     if (
-      ![...state.packs, ...equipped, stash].every(unique) ||
+      !owners.every((owner) => [...owner.packs, ...owner.equipped, owner.stash].every(unique)) ||
       !Object.values(bodies).every((body) => unique(body.items)) ||
       !Object.values(ground).every((pile) => unique(pile.items))
     )
@@ -271,6 +283,7 @@ export class Loot {
   readonly bodies: Record<number, Corpse>;
   readonly ground: Record<string, Pile>;
   private readonly next: number[];
+  private readonly companionDrops?: number;
 
   constructor(saved: string | null = null, state = read(saved)) {
     this.equipped = state?.equipped ?? emptyGear();
@@ -279,12 +292,19 @@ export class Loot {
     this.bodies = state?.bodies ?? {};
     this.ground = state?.ground ?? {};
     this.next = state?.next ?? [0, 1];
+    this.companionDrops = state?.companionDrops;
   }
 
-  static restore(saved: string) {
-    const state = read(saved);
+  static restore(saved: string, guest?: Loadout) {
+    const state = read(saved, guest);
     if (!state) return undefined;
     return new Loot(null, state);
+  }
+
+  /** Only the floor, corpses and next kill IDs belong to the world. */
+  forPlayer({ packs, stash, equipped }: Loadout) {
+    const { ground, bodies, next } = this;
+    return new Loot(null, { packs, stash, equipped, ground, bodies, next });
   }
 
   stats(hero: number): GearStats {
@@ -309,7 +329,7 @@ export class Loot {
     );
   }
 
-  serialize(): string {
+  serialize(companion?: Loadout): string {
     const bodies = Object.fromEntries(
       Object.entries(this.bodies).filter(([, body]) => pending(body)),
     );
@@ -322,6 +342,7 @@ export class Loot {
         Object.entries(this.ground).filter(([, pile]) => pile.items.some(Boolean)),
       ),
       next: this.next,
+      companionDrops: companion ? droppedPacks(companion) || undefined : this.companionDrops,
     });
   }
 

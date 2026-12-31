@@ -1,0 +1,204 @@
+import type * as CF from '@cloudflare/workers-types';
+import {
+  uuid,
+  type ClientMessage,
+  type RoomError,
+  type Seat,
+  type ServerMessage,
+} from './room-protocol';
+import { RoomSession, type RoomSave } from './room-session';
+
+declare const WebSocketPair: typeof CF.WebSocketPair;
+declare const Response: typeof CF.Response;
+interface Bindings {
+  ROOMS: CF.DurableObjectNamespace;
+}
+
+export default {
+  fetch(request: CF.Request, env: Bindings) {
+    const url = new URL(request.url);
+    const room = /^\/api\/rooms\/([^/]+)$/.exec(url.pathname)?.[1];
+    if (!uuid(room) || request.method !== 'GET' || url.search)
+      return new Response(null, { status: 404 });
+    if (request.headers.get('Origin') !== url.origin) return new Response(null, { status: 403 });
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
+      return new Response(null, { status: 426 });
+    return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(request);
+  },
+};
+
+const STEP = 50;
+const PING = 10_000;
+const TIMEOUT = 35_000;
+const GRACE = 15_000;
+const MAX_MESSAGES = 50;
+const MAX_MESSAGE_LENGTH = 4096;
+
+interface Connection {
+  socket: CF.WebSocket;
+  seat?: Seat;
+  seen: number;
+  reset: number;
+  count: number;
+  lastFrame?: string;
+}
+
+// One SQLite-backed Durable Object per room. Synchronous writes keep the
+// seat claim, drop and inventory checks atomic before their acknowledgements.
+export class HavenreachRoom {
+  private readonly sockets = new Set<Connection>();
+  private readonly active = new Map<Seat, Connection>();
+  private readonly away = new Map<Seat, number>();
+  private room?: RoomSession;
+  private interval?: ReturnType<typeof setInterval>;
+  private previous = 0;
+  private ping = 0;
+
+  constructor(private readonly ctx: CF.DurableObjectState) {}
+
+  fetch() {
+    if (this.sockets.size >= 6) return new Response(null, { status: 429 });
+    const pair = new WebSocketPair();
+    const server = pair[1];
+    const now = Date.now();
+    const c: Connection = { socket: server, seen: now, reset: now + 1000, count: 0 };
+    this.sockets.add(c);
+    server.accept();
+    server.addEventListener('message', (event) => this.receive(c, event.data));
+    server.addEventListener('close', () => this.disconnect(c));
+    server.addEventListener('error', () => this.disconnect(c));
+    const handshake = setTimeout(() => {
+      if (c.seat === undefined) this.disconnect(c, 'invalid');
+    }, 5000);
+    server.addEventListener('close', () => clearTimeout(handshake));
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  private send(c: Connection, message: ServerMessage) {
+    if (c.socket.readyState === 1) c.socket.send(JSON.stringify(message));
+  }
+
+  private disconnect(c: Connection, reason?: RoomError) {
+    if (!this.sockets.delete(c)) return;
+    const seat = c.seat;
+    if (seat !== undefined && this.active.get(seat) === c) {
+      this.active.delete(seat);
+      this.room?.command(seat, { type: 'stop' });
+      this.away.set(seat, Date.now() + GRACE);
+    }
+    if (c.socket.readyState === 1) {
+      if (reason) this.send(c, { type: 'error', reason });
+      c.socket.close(reason ? 4000 : 1000);
+    }
+  }
+
+  private receive(c: Connection, raw: unknown) {
+    if (!this.sockets.has(c)) return;
+    const now = Date.now();
+    if (now >= c.reset) {
+      c.reset = now + 1000;
+      c.count = 0;
+    }
+    if (++c.count > MAX_MESSAGES) return this.disconnect(c, 'slow');
+    if (typeof raw !== 'string' || raw.length > MAX_MESSAGE_LENGTH)
+      return this.disconnect(c, 'invalid');
+    let message: ClientMessage;
+    try {
+      message = JSON.parse(raw);
+    } catch {
+      return this.disconnect(c, 'invalid');
+    }
+    if (!message || typeof message !== 'object') return this.disconnect(c, 'invalid');
+    c.seen = now;
+    const seat = c.seat;
+    if (seat === undefined) {
+      if (message.type !== 'join') return this.disconnect(c, 'invalid');
+      const storage = this.ctx.storage.kv;
+      this.room ??= new RoomSession(storage.get<RoomSave>('room'), now, (save) =>
+        storage.put('room', save),
+      );
+      const reply = this.room.join(message);
+      if (typeof reply === 'string') return this.disconnect(c, reply);
+      c.seat = reply.seat;
+      const former = this.active.get(reply.seat);
+      this.active.set(reply.seat, c);
+      if (former) this.disconnect(former, 'replaced');
+      this.away.delete(reply.seat);
+      this.send(c, reply);
+      if (!this.interval) {
+        this.previous = now;
+        this.ping = now + PING;
+        this.interval = setInterval(() => this.tick(), STEP);
+      }
+      return;
+    }
+    if (!this.room || this.active.get(seat) !== c) return this.disconnect(c, 'replaced');
+    switch (message.type) {
+      case 'pong':
+        return;
+      case 'command':
+        if (!this.room.command(seat, message.command)) this.disconnect(c, 'invalid');
+        return;
+      case 'inventory': {
+        const result = this.room.inventory(seat, message.revision, message.action);
+        this.send(c, { type: 'inventory', result, ...this.room.snapshot(seat) });
+        if (result === 'ok') this.broadcastInventory(seat);
+        return;
+      }
+      default:
+        return this.disconnect(c, 'invalid');
+    }
+  }
+
+  private broadcastInventory(except?: Seat) {
+    for (const [seat, c] of this.active) {
+      if (seat !== except) this.send(c, { type: 'inventory', ...this.room!.snapshot(seat) });
+    }
+  }
+
+  private tick() {
+    const now = Date.now();
+    for (const [seat, until] of this.away) {
+      if (now < until) continue;
+      this.room!.leave(seat);
+      this.away.delete(seat);
+    }
+    if (!this.active.size && !this.away.size) {
+      clearInterval(this.interval);
+      this.interval = undefined;
+      this.room = undefined;
+      return;
+    }
+    if (now >= this.ping) {
+      this.ping = now + PING;
+      for (const c of this.active.values()) {
+        if (now - c.seen > TIMEOUT || c.socket.readyState !== 1) this.disconnect(c);
+        else this.send(c, { type: 'ping' });
+      }
+    }
+    const elapsed = Math.max(0, Math.min(250, now - this.previous));
+    this.previous = now;
+    const { frames, changed } = this.room!.tick(elapsed, now);
+    if (changed) this.broadcastInventory();
+    for (const [seat, c] of this.active) {
+      const frame = frames.get(seat);
+      if (!frame || c.socket.readyState !== 1) continue;
+      if (c.socket.bufferedAmount > 512 * 1024) {
+        this.disconnect(c, 'slow');
+        continue;
+      }
+      const encoded = JSON.stringify({ type: 'frame', frame } satisfies ServerMessage);
+      // An identical hit is still an event. Only suppress unchanged idle state.
+      if (
+        !frame.events.length &&
+        !frame.other.length &&
+        !frame.dragons.length &&
+        !frame.notice &&
+        c.lastFrame === encoded
+      )
+        continue;
+      c.lastFrame = encoded;
+      c.socket.send(encoded);
+    }
+  }
+}

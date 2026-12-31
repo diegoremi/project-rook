@@ -2,6 +2,7 @@ import type { Command, Frame } from './duo';
 
 /** One tab is a controller and renderer. Keep transitions and hits, not stale frames. */
 export class DuoClient {
+  online?: { invitation?: string };
   private worker?: SharedWorker;
   private pending?: Frame;
   private events = new AbortController();
@@ -74,7 +75,7 @@ export class DuoClient {
   send(command: Command) {
     this.worker?.port.postMessage(command);
   }
-  private receive(data: Frame) {
+  protected receive(data: Frame) {
     this.drops.push(...data.drops);
     this.flushDrops();
     const before = this.pending;

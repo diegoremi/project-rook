@@ -42,3 +42,7 @@ dist/
 
 # --- Docker ---
 .docker/
+
+# Cloudflare local state and private runtime settings
+.wrangler/
+.dev.vars*
