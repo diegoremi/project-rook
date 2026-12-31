@@ -12,6 +12,59 @@ phase-by-phase implementation plan. Agent guidelines live in [`AGENTS.md`](./AGE
 
 ---
 
+## Play Havenreach locally
+
+The default client opens a single-player exploration map. It does not require a server,
+Docker, a login, or an account. Use Node 22.12 or later.
+
+```bash
+cd client
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173/ to walk. The server-backed game and its original local
+combat exercise remain at http://localhost:5173/online.html. The online game still
+requires the services described below. Its protocol and saved characters are unchanged.
+
+| Action | Controls |
+| --- | --- |
+| Choose one avatar | Click its portrait or press 1–4 on the number row |
+| Move a tile, or keep walking | Tap or hold WASD, arrow keys or the numeric keypad |
+| Walk diagonally | Hold two directions, use Q/E/Z/C or use numpad 7/9/1/3 |
+| Follow a route | Click or tap an open tile. Esc or movement input cancels the route |
+| Inspect blocked tiles | Click the coordinates or press G |
+| Show controls | H or the question mark |
+
+To check the scene, start at (23, 16, 0), press E then Z, and try all four portraits.
+One avatar should remain on the original tile. Click the center of the bridge to the
+east, then try to walk north through the rail. The character should turn and stay on
+the bridge. Click the far bank to cross. Reload to reset the scene.
+
+Run `npm test`, `npm run lint` and `npm run build` for both entry points.
+`npm run build -- --mode explore` creates a static exploration-only build in `dist/`.
+It omits the online entry, SignalR and the server's content directory.
+
+### Art and coordinates
+
+The exploration scene has its own original illustration and collision layout, separate
+from the multiplayer map. The game uses a 48 × 32 grid with 32 px cells on floor 0.
+Coordinates are zero-based. X increases eastward and Y increases southward. The center
+of a tile anchors the feet. A straight step takes 200 ms and a diagonal takes 300 ms.
+Both adjacent sides of a diagonal must be open. Clicking uses A* with the same rules.
+
+- `src/explore/havenreach.ts` pairs the collision mask with `art/havenreach.webp`.
+  A period means open ground and a hash marks a blocked cell.
+- `src/explore/art/heroes.png` contains 60 transparent 56 × 56 frames in three columns
+  (idle, left foot, right foot). Each hero has five rows facing S, SE, E, NE and N.
+  Westward movement mirrors the corresponding frames. Hero order is warrior, priest,
+  mage and archer. The portrait atlas uses that order in a 2 × 2 grid.
+- The illustrations were generated for Project Rook. The four appearances share one
+  local movement state. Changing appearance cancels the route after the current step.
+  The scene does not write to the online world or save session progress.
+
+---
+
 ## Current phase
 
 **FASE 9.3 — Content audit and prerequisites.**
@@ -158,7 +211,7 @@ after `make docker-up`.
    logs `[ProjectRook] Debug:Invincible = True (env=Development)` so you
    can test without dying.
 3. Start the client: `make client-dev` — Vite serves on `http://localhost:5173`.
-4. Open `http://localhost:5173`. Register and enter the world. The
+4. Open `http://localhost:5173/online.html`. Register and enter the world. The
    welcome banner greets you; press **Dismiss**.
 5. **Diablo-style HUD check:**
    - The **HP and XP orbs** are at the bottom-center, just left of

@@ -1,7 +1,8 @@
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath, URL } from 'node:url';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  publicDir: mode === 'explore' ? false : 'public',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -14,10 +15,11 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 1600,
     rollupOptions: {
+      input: mode === 'explore' ? ['index.html'] : ['index.html', 'online.html'],
       output: {
         manualChunks: {
           phaser: ['phaser'],
-          signalr: ['@microsoft/signalr'],
+          ...(mode === 'explore' ? {} : { signalr: ['@microsoft/signalr'] }),
         },
       },
     },
@@ -27,4 +29,4 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/setup.ts'],
   },
-});
+}));

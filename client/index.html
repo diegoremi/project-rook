@@ -1,297 +1,95 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Project Rook</title>
-    <link rel="stylesheet" href="/src/styles.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101219" />
+    <title>Project Rook · Havenreach</title>
+    <link rel="icon" href="/src/explore/art/rook.svg" />
+    <link rel="stylesheet" href="/src/explore/explore.css" />
   </head>
   <body>
-    <div id="auth-panel" class="auth-panel">
-      <h1 class="auth-panel__title">Project Rook</h1>
-      <div class="auth-panel__tabs">
-        <button id="auth-tab-login" class="auth-panel__tab auth-panel__tab--active" type="button">Login</button>
-        <button id="auth-tab-register" class="auth-panel__tab" type="button">Register</button>
-      </div>
-      <form id="auth-form" class="auth-form" autocomplete="off">
-        <label class="auth-form__field auth-form__field--register" style="display:none;">
-          <span class="auth-form__label">Display name</span>
-          <input id="auth-display-name" class="auth-form__input" type="text" maxlength="64" />
-        </label>
-        <label class="auth-form__field">
-          <span class="auth-form__label">Email</span>
-          <input id="auth-email" class="auth-form__input" type="email" maxlength="254" required />
-        </label>
-        <label class="auth-form__field">
-          <span class="auth-form__label">Password</span>
-          <input id="auth-password" class="auth-form__input" type="password" minlength="8" maxlength="128" required />
-        </label>
-        <button id="auth-submit" class="auth-form__submit" type="submit">Login</button>
-        <div id="auth-error" class="auth-form__error" role="alert"></div>
-      </form>
-      <button id="auth-vertical-slice" class="auth-form__secondary" type="button">
-        Try the vertical slice (no account)
+    <main id="world" aria-label="Havenreach, mapa de exploración"></main>
+    <div id="loading" role="status">Entrando a Havenreach…</div>
+    <header>
+      <button
+        id="location"
+        class="plaque"
+        title="Mostrar u ocultar la cuadrícula (G)"
+        aria-pressed="false"
+      >
+        <img src="/src/explore/art/rook.svg" alt="" />
+        <span>Havenreach<span id="position"></span></span>
       </button>
-    </div>
-
-    <div id="vertical-slice-launcher" class="vertical-slice-launcher" style="display:none;">
-      <h1 class="vertical-slice-launcher__title">Project Rook — Vertical Slice</h1>
-      <p class="vertical-slice-launcher__copy">
-        Self-contained Phaser demo using Ninja Adventure assets.
-        No account, no server. Use WASD or arrow keys to move, Space to attack, E to interact.
-      </p>
-      <button id="vertical-slice-start" class="vertical-slice-launcher__start" type="button">Launch vertical slice</button>
-      <button id="vertical-slice-back" class="vertical-slice-launcher__back" type="button">Back to login</button>
-    </div>
-
-    <div id="character-panel" class="character-panel" style="display:none;">
-      <div class="character-panel__header">
-        <h2 class="character-panel__title">Choose your character</h2>
-        <div class="character-panel__account">
-          <span id="character-account-name"></span>
-          <button id="character-logout" class="character-panel__logout" type="button">Logout</button>
-        </div>
+      <div class="tools">
+        <button
+          id="help"
+          class="plaque icon"
+          title="Controles (H)"
+          aria-label="Controles"
+          aria-haspopup="dialog"
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M6 2h8v2h2v6h-2v2h-3v2H8v-4h4V8h1V5H7v3H4V4h2zm2 14h3v3H8z" />
+          </svg>
+        </button>
+        <button
+          id="expand"
+          class="plaque icon"
+          title="Pantalla completa (F)"
+          aria-label="Pantalla completa"
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path
+              class="enter"
+              d="M1 1h7v2H5l4 4-2 2-4-4v3H1zm18 0v7h-2V5l-4 4-2-2 4-4h-3V1zM1 19v-7h2v3l4-4 2 2-4 4h3v2zm18 0h-7v-2h3l-4-4 2-2 4 4v-3h2z"
+            />
+            <path
+              class="exit"
+              d="M8 8H1V6h3L0 2l2-2 4 4V1h2zm4 0V1h2v3l4-4 2 2-4 4h3v2zM8 12v7H6v-3l-4 4-2-2 4-4H1v-2zm4 0h7v2h-3l4 4-2 2-4-4v3h-2z"
+            />
+          </svg>
+        </button>
       </div>
-      <div id="character-list" class="character-list"></div>
-      <form id="character-create-form" class="character-create">
-        <label class="character-create__field">
-          <span class="character-create__label">New character name</span>
-          <input
-            id="character-create-name"
-            class="character-create__input"
-            type="text"
-            maxlength="24"
-            minlength="3"
-            pattern="^[A-Za-z][A-Za-z0-9 _'-]+$"
-            required
-          />
-        </label>
-        <button id="character-create-submit" class="character-create__submit" type="submit">Create &amp; Enter</button>
-        <div id="character-create-error" class="character-create__error" role="alert"></div>
+    </header>
+    <nav id="heroes" class="plaque" aria-label="Elegir personaje">
+      <button aria-pressed="true" aria-keyshortcuts="1">
+        <span class="portrait"><kbd>1</kbd></span
+        >Guerrero
+      </button>
+      <button aria-pressed="false" aria-keyshortcuts="2">
+        <span class="portrait"><kbd>2</kbd></span
+        >Sacerdote
+      </button>
+      <button aria-pressed="false" aria-keyshortcuts="3">
+        <span class="portrait"><kbd>3</kbd></span
+        >Mago
+      </button>
+      <button aria-pressed="false" aria-keyshortcuts="4">
+        <span class="portrait"><kbd>4</kbd></span
+        >Arquero
+      </button>
+    </nav>
+    <dialog id="guide" aria-labelledby="guide-title">
+      <form method="dialog" class="plaque">
+        <h1 id="guide-title">Controles</h1>
+        <dl>
+          <dt>Caminar</dt>
+          <dd>Flechas o <kbd>W A S D</kbd></dd>
+          <dt>Diagonal</dt>
+          <dd>Combina dos direcciones o usa <kbd>Q E Z C</kbd></dd>
+          <dt>Ir a una casilla</dt>
+          <dd>Haz clic o toca el mapa</dd>
+          <dt>Cambiar personaje</dt>
+          <dd>Elige un retrato o pulsa <kbd>1</kbd> a <kbd>4</kbd></dd>
+          <dt>Ver cuadrícula</dt>
+          <dd>Pulsa las coordenadas o <kbd>G</kbd></dd>
+          <dt>Detener la ruta</dt>
+          <dd><kbd>Esc</kbd></dd>
+        </dl>
+        <button autofocus>Volver al mapa</button>
       </form>
-    </div>
-
-    <div id="game-screen" class="game-screen" style="display:none;">
-      <div id="game-container"></div>
-      <div id="connection-status" class="status status--connecting" aria-live="polite">
-        <span class="status__dot" aria-hidden="true"></span>
-        <span class="status__label">Connecting</span>
-      </div>
-
-      <!-- Top-left: Battle list (creatures in area) -->
-      <div id="battle-panel" class="battle-panel">
-        <div class="battle-panel__title">Battle List</div>
-        <div id="battle-list" class="battle-list"></div>
-      </div>
-
-      <!-- Top-right: Minimap (Diablo-style) -->
-      <div id="minimap-panel" class="minimap-panel">
-        <div class="minimap-panel__title">Map</div>
-        <canvas id="minimap-canvas" class="minimap-canvas" width="180" height="140"></canvas>
-        <div class="minimap-panel__legend">
-          <span class="minimap-legend__entry"><span class="minimap-legend__dot minimap-legend__dot--you"></span>You</span>
-          <span class="minimap-legend__entry"><span class="minimap-legend__dot minimap-legend__dot--npc"></span>NPC</span>
-          <span class="minimap-legend__entry"><span class="minimap-legend__dot minimap-legend__dot--creature"></span>Mob</span>
-          <span class="minimap-legend__entry"><span class="minimap-legend__dot minimap-legend__dot--door"></span>Door</span>
-        </div>
-      </div>
-
-      <!-- Bottom-center: HP/XP orbs (Diablo-style, next to the player) -->
-      <div id="player-orb" class="player-orb">
-        <div class="player-orb__level">
-          <div class="player-orb__level-label">Lv</div>
-          <div id="player-level" class="player-orb__level-value">1</div>
-        </div>
-        <div class="player-orb__bars">
-          <div class="player-orb__bar-row">
-            <div class="player-orb__bar-label">HP</div>
-            <div class="player-orb__bar-track">
-              <div id="player-health-fill" class="player-orb__bar-fill player-orb__bar-fill--green"></div>
-            </div>
-            <div id="player-health-value" class="player-orb__bar-value">100/100</div>
-          </div>
-          <div class="player-orb__bar-row">
-            <div class="player-orb__bar-label">XP</div>
-            <div class="player-orb__bar-track player-orb__bar-track--xp">
-              <div id="player-xp-fill" class="player-orb__bar-fill player-orb__bar-fill--xp"></div>
-            </div>
-            <div id="player-xp-value" class="player-orb__bar-value">0 / 50</div>
-          </div>
-          <div id="player-area" class="player-orb__area">Harbor Village</div>
-        </div>
-      </div>
-
-      <!-- Bottom-center-right: Persistent skill bar (Diablo-style hotbar) -->
-      <div id="skill-bar" class="skill-bar" aria-label="Skill bar"></div>
-
-      <!-- Top-left: Wallet widget -->
-      <div id="wallet-widget" class="wallet-widget">
-        <span class="wallet-widget__label">Wallet</span>
-        <span id="wallet-value" class="wallet-widget__value">0c</span>
-      </div>
-
-      <!-- Bottom-left: Chat -->
-      <div id="chat-panel" class="chat-panel">
-        <div id="chat-log" class="chat-log"></div>
-        <input
-          id="chat-input"
-          class="chat-input"
-          type="text"
-          maxlength="200"
-          placeholder="Press Enter to chat..."
-          autocomplete="off"
-        />
-      </div>
-
-      <!-- Right edge: floating action buttons (Inv, Quests, Skills) -->
-      <div class="floating-actions">
-        <button id="floating-inventory" class="floating-action" type="button" title="Inventory (I)" aria-label="Inventory">
-          <span class="floating-action__icon">I</span>
-          <span class="floating-action__label">Inv</span>
-        </button>
-        <button id="floating-quests" class="floating-action" type="button" title="Quests (Q)" aria-label="Quests">
-          <span class="floating-action__icon">Q</span>
-          <span class="floating-action__label">Quests</span>
-        </button>
-        <button id="floating-skills" class="floating-action" type="button" title="Skills (K)" aria-label="Skills">
-          <span class="floating-action__icon">K</span>
-          <span class="floating-action__label">Skills</span>
-        </button>
-      </div>
-
-      <!-- Modals (centered) -->
-      <div id="inventory-panel" class="inventory-panel" style="display:none;">
-        <div class="inventory-panel__title">
-          <span>Equipment</span>
-          <span class="panel-close" data-close-inventory>×</span>
-        </div>
-        <div class="inventory-equipment">
-          <div class="equipment-slot" data-slot="Head">
-            <span class="equipment-slot__label">Head</span>
-            <div id="equip-Head" class="equipment-slot__item"></div>
-          </div>
-          <div class="equipment-slot" data-slot="Armor">
-            <span class="equipment-slot__label">Armor</span>
-            <div id="equip-Armor" class="equipment-slot__item"></div>
-          </div>
-          <div class="equipment-slot" data-slot="MainHand">
-            <span class="equipment-slot__label">Main Hand</span>
-            <div id="equip-MainHand" class="equipment-slot__item"></div>
-          </div>
-          <div class="equipment-slot" data-slot="OffHand">
-            <span class="equipment-slot__label">Off Hand</span>
-            <div id="equip-OffHand" class="equipment-slot__item"></div>
-          </div>
-          <div class="equipment-slot" data-slot="Legs">
-            <span class="equipment-slot__label">Legs</span>
-            <div id="equip-Legs" class="equipment-slot__item"></div>
-          </div>
-          <div class="equipment-slot" data-slot="Feet">
-            <span class="equipment-slot__label">Feet</span>
-            <div id="equip-Feet" class="equipment-slot__item"></div>
-          </div>
-        </div>
-        <div class="inventory-panel__title">Backpack</div>
-        <div id="inventory-backpack" class="inventory-backpack"></div>
-        <div class="inventory-panel__stats">
-          <span id="inventory-attack">ATK: 10</span>
-          <span id="inventory-defense">DEF: 5</span>
-          <span id="inventory-weight">Carry: 0/100</span>
-        </div>
-      </div>
-
-      <div id="corpse-panel" class="corpse-panel" style="display:none;">
-        <div class="corpse-panel__title">
-          <span id="corpse-panel-title">Corpse</span>
-          <span class="panel-close" data-close-corpse>×</span>
-        </div>
-        <div id="corpse-items" class="corpse-items"></div>
-        <div class="corpse-panel__hint">Click an item to pick it up</div>
-      </div>
-
-      <div id="bank-panel" class="bank-panel" style="display:none;">
-        <div class="bank-panel__title">
-          <span>Havenreach Vault</span>
-          <span class="panel-close" data-close-bank>×</span>
-        </div>
-        <div class="bank-panel__wallet">
-          Wallet: <span id="bank-wallet">0c</span>
-        </div>
-        <div class="bank-panel__sections">
-          <div class="bank-section">
-            <div class="bank-section__title">Your Backpack</div>
-            <div id="bank-backpack" class="bank-slots"></div>
-          </div>
-          <div class="bank-section">
-            <div class="bank-section__title">Vault</div>
-            <div id="bank-vault" class="bank-slots"></div>
-          </div>
-        </div>
-        <div class="bank-panel__hint">Right-click a stack to deposit or withdraw one unit</div>
-      </div>
-
-      <div id="npc-panel" class="npc-panel" style="display:none;">
-        <div class="npc-panel__title">
-          <span id="npc-panel-title">NPC</span>
-          <span class="panel-close" data-close-npc>×</span>
-        </div>
-        <div class="npc-panel__text" id="npc-panel-text"></div>
-        <input
-          id="npc-input"
-          class="npc-input"
-          type="text"
-          maxlength="40"
-          placeholder="Say something (hi, help, farewell, quests...)"
-          autocomplete="off"
-        />
-        <div class="npc-panel__hint">Enter to send · Esc to leave</div>
-      </div>
-
-      <div id="shop-panel" class="shop-panel" style="display:none;">
-        <div class="shop-panel__title">
-          <span id="shop-panel-title">Wares</span>
-          <span class="panel-close" data-close-shop>×</span>
-        </div>
-        <div id="shop-items" class="shop-items"></div>
-        <div class="shop-panel__hint">Click Buy or Sell</div>
-      </div>
-
-      <!-- Right-side panel: Quest log with Available / Active tabs -->
-      <div id="quest-log-panel" class="quest-log-panel" style="display:none;">
-        <div class="quest-log-panel__title">
-          <span>Quest Log</span>
-          <span class="quest-log-panel__close" data-close-quest-log>×</span>
-        </div>
-        <div class="quest-log-panel__tabs">
-          <button class="quest-log-tab quest-log-tab--active" data-tab="active" type="button">Active <span id="quest-tab-active-count" class="quest-log-tab__count">0</span></button>
-          <button class="quest-log-tab" data-tab="available" type="button">Available <span id="quest-tab-available-count" class="quest-log-tab__count">0</span></button>
-        </div>
-        <div id="quest-log-active" class="quest-log-tab-content quest-log-tab-content--active"></div>
-        <div id="quest-log-available" class="quest-log-tab-content"></div>
-        <div class="quest-log-panel__hint" id="quest-log-hint">Q to toggle</div>
-      </div>
-
-      <div id="skills-panel" class="skills-panel" style="display:none;">
-        <div class="skills-panel__title">
-          <span>Skills (detailed)</span>
-          <span class="skills-panel__close" data-close-skills>×</span>
-        </div>
-        <div id="skills-list" class="skills-panel__list"></div>
-        <div class="skills-panel__hint">K to toggle</div>
-      </div>
-
-      <div id="tutorial-banner" class="tutorial-banner" style="display:none;">
-        <div class="tutorial-banner__title">Welcome to Havenreach</div>
-        <div class="tutorial-banner__body">
-          Talk to the <b>Harbor Keeper</b> for your first job. Use <b>WASD</b> or the arrow keys to move,
-          <b>I</b> for inventory, <b>Q</b> for quests, <b>K</b> for skills, <b>Enter</b> to chat, and <b>E</b> to talk to a nearby NPC.
-          <br/>You can also <b>click</b> creatures to attack and <b>click</b> NPCs to talk.
-          <br/>Type <code>quests</code> in any NPC dialog to see all available work.
-        </div>
-        <button id="tutorial-banner-dismiss" class="tutorial-banner__dismiss" type="button">Dismiss</button>
-      </div>
-    </div>
-
-    <script type="module" src="/src/main.ts"></script>
+    </dialog>
+    <script type="module" src="/src/explore/main.ts"></script>
   </body>
 </html>

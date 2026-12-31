@@ -1,0 +1,203 @@
+import type { TileCoordinate } from '../game/movement/predicted-tile-movement';
+
+export type Tile = Readonly<TileCoordinate>;
+type Walkable = (x: number, y: number) => boolean;
+
+const CARDINAL_MS = 200;
+const DIAGONAL_MS = 300;
+const DIRECTIONS: Tile[] = [
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+  { x: 0, y: 1 },
+  { x: -1, y: 0 },
+  { x: 1, y: -1 },
+  { x: 1, y: 1 },
+  { x: -1, y: 1 },
+  { x: -1, y: -1 },
+];
+
+function validTile({ x, y }: Tile, walkable: Walkable): boolean {
+  return Number.isSafeInteger(x) && Number.isSafeInteger(y) && walkable(x, y);
+}
+
+function canStep(from: Tile, to: Tile, walkable: Walkable): boolean {
+  if (!walkable(to.x, to.y)) return false;
+  // Both edges of a diagonal must be clear, even for click-to-walk.
+  return from.x === to.x || from.y === to.y || (walkable(from.x, to.y) && walkable(to.x, from.y));
+}
+
+// The cost of a single step, or the minimum travel time across unobstructed ground.
+function travelTime(from: Tile, to: Tile): number {
+  const dx = Math.abs(to.x - from.x);
+  const dy = Math.abs(to.y - from.y);
+  return Math.min(dx, dy) * DIAGONAL_MS + Math.abs(dx - dy) * CARDINAL_MS;
+}
+
+interface Visit {
+  tile: Tile;
+  elapsed: number;
+  estimate: number;
+  parent: Visit | null;
+}
+
+function key(tile: Tile): string {
+  return `${tile.x},${tile.y}`;
+}
+
+/** A* on the bounded collision map. Store the result backwards for constant-time pop. */
+function routeTo(start: Tile, goal: Tile, walkable: Walkable): Tile[] | null {
+  const open = new Map<string, Visit>();
+  const best = new Map<string, number>();
+  open.set(key(start), {
+    tile: start,
+    elapsed: 0,
+    estimate: travelTime(start, goal),
+    parent: null,
+  });
+  best.set(key(start), 0);
+
+  while (open.size) {
+    let current: Visit | undefined;
+    for (const node of open.values()) {
+      if (
+        !current ||
+        node.estimate < current.estimate ||
+        (node.estimate === current.estimate && node.elapsed > current.elapsed)
+      ) {
+        current = node;
+      }
+    }
+    if (!current) break;
+    const from = current.tile;
+    if (from.x === goal.x && from.y === goal.y) {
+      const path: Tile[] = [];
+      while (current.parent) {
+        path.push(current.tile);
+        current = current.parent;
+      }
+      return path;
+    }
+    open.delete(key(from));
+    for (const direction of DIRECTIONS) {
+      const tile = { x: from.x + direction.x, y: from.y + direction.y };
+      if (!canStep(from, tile, walkable)) continue;
+      const elapsed = current.elapsed + travelTime(from, tile);
+      const id = key(tile);
+      if (elapsed >= (best.get(id) ?? Infinity)) continue;
+      best.set(id, elapsed);
+      open.set(id, { tile, elapsed, estimate: elapsed + travelTime(tile, goal), parent: current });
+    }
+  }
+  return null;
+}
+
+/** Single-player movement. The online game continues to use server-confirmed tiles. */
+export class Motion {
+  private readonly walkable: Walkable;
+  private current: Tile;
+  private direction: Tile = { x: 0, y: 1 };
+  private held: Tile | null = null;
+  private queued: Tile | null = null;
+  private step: { to: Tile; elapsed: number; duration: number } | null = null;
+  private route: Tile[] = [];
+  private goal: Tile | null = null;
+
+  constructor(spawn: Tile, walkable: Walkable) {
+    if (!validTile(spawn, walkable)) throw new RangeError('Invalid or blocked spawn tile');
+    this.current = { ...spawn };
+    this.walkable = walkable;
+  }
+
+  public get tile(): Tile {
+    return this.current;
+  }
+
+  public get position(): Tile {
+    if (!this.step) return this.current;
+    const t = this.progress;
+    return { x: this.current.x + t * this.direction.x, y: this.current.y + t * this.direction.y };
+  }
+
+  public get moving(): boolean {
+    return this.step !== null;
+  }
+
+  public get progress(): number {
+    return this.step ? this.step.elapsed / this.step.duration : 0;
+  }
+
+  public get facing(): Tile {
+    return this.direction;
+  }
+
+  public get target(): Tile | null {
+    return this.goal;
+  }
+
+  /** Send the combined keyboard or pad direction. A short tap survives until the next step. */
+  public steer(dx: number, dy: number): void {
+    if (!Number.isInteger(dx) || !Number.isInteger(dy) || Math.max(Math.abs(dx), Math.abs(dy)) > 1)
+      return;
+    if (!dx && !dy) {
+      this.held = null;
+      return;
+    }
+    this.goal = null;
+    this.route.length = 0;
+    // Releasing one half of a diagonal should not queue an extra cardinal step.
+    if ((dx && dx !== this.held?.x) || (dy && dy !== this.held?.y)) {
+      this.queued = { x: dx, y: dy };
+    }
+    this.held = { x: dx, y: dy };
+  }
+
+  public goTo(x: number, y: number): boolean {
+    this.stop();
+    const goal = { x, y };
+    if (!validTile(goal, this.walkable)) return false;
+    const path = routeTo(this.step?.to ?? this.current, goal, this.walkable);
+    if (!path) return false;
+    this.route = path;
+    this.goal = path.length || this.step ? goal : null;
+    return true;
+  }
+
+  /** Finish the current step, without advancing beyond its destination. */
+  public stop(): void {
+    this.held = this.queued = this.goal = null;
+    this.route.length = 0;
+  }
+
+  public update(deltaMs: number): void {
+    if (!Number.isFinite(deltaMs)) return;
+    while (deltaMs > 0) {
+      if (!this.step) this.beginStep();
+      const step = this.step;
+      if (!step) return;
+      const remaining = step.duration - step.elapsed;
+      if (deltaMs < remaining) {
+        step.elapsed += deltaMs;
+        return;
+      }
+      deltaMs -= remaining;
+      this.current = step.to;
+      this.step = null;
+      if (!this.route.length) this.goal = null;
+    }
+  }
+
+  private beginStep(): void {
+    const input = this.queued ?? this.held;
+    this.queued = null;
+    const from = this.current;
+    const to = input ? { x: from.x + input.x, y: from.y + input.y } : this.route.pop();
+    if (!to) return;
+    this.direction = { x: to.x - from.x, y: to.y - from.y };
+    if (!canStep(from, to, this.walkable)) {
+      this.route.length = 0;
+      this.goal = null;
+      return;
+    }
+    this.step = { to, elapsed: 0, duration: travelTime(from, to) };
+  }
+}
