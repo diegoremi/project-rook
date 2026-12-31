@@ -68,6 +68,53 @@ describe('Private online duo', () => {
     document.body.replaceChildren();
   });
 
+  it('sequences sent commands per connection and only probes workers advertising the extension', () => {
+    openLobby(start);
+    first().click();
+    const socket = sockets[0];
+    socket.join();
+    socket.emit({ type: 'welcome', seat: 0, probe: true, ...snapshot });
+    const room = start.mock.calls[0][0];
+    room.onCommand = vi.fn();
+    room.onReset = vi.fn();
+    expect(room.canPreview).toBe(true);
+    socket.readyState = 2;
+    expect(room.canPreview).toBe(false);
+    socket.readyState = 1;
+    const probe = room.probe!;
+    probe.onEcho = vi.fn();
+    expect(probe.send(7)).toBe(true);
+    expect(socket.sent.at(-1)).toEqual({ type: 'probe', id: 7 });
+    socket.emit({ type: 'echo', id: 7 });
+    expect(probe.onEcho).toHaveBeenCalledWith(7);
+    room.send({ type: 'steer', x: 1, y: 0 });
+    room.send({ type: 'steer', x: 0, y: 0 });
+    room.send({ type: 'stop' });
+    expect(socket.sent.slice(-3)).toEqual([
+      { type: 'command', seq: 1, command: { type: 'steer', x: 1, y: 0 } },
+      { type: 'command', seq: 2, command: { type: 'steer', x: 0, y: 0 } },
+      { type: 'command', seq: 3, command: { type: 'stop' } },
+    ]);
+    expect(room.onCommand).toHaveBeenLastCalledWith({ type: 'stop' }, 3);
+    const game = new DuoWorld();
+    const hero = game.join()!;
+    socket.emit({ type: 'frame', frame: { ...game.tick(25).get(hero)!, ack: 3 } });
+    socket.close();
+    expect(room.take()).toBeUndefined();
+    expect(room.canPreview).toBe(false);
+    expect(room.onReset).toHaveBeenCalledTimes(1);
+    expect(room.probe).toBeUndefined();
+    room.send({ type: 'stop' });
+    expect(room.onCommand).toHaveBeenCalledTimes(3);
+    vi.advanceTimersByTime(500);
+    sockets[1].join();
+    expect(room.canPreview).toBe(false);
+    sockets[1].emit({ type: 'welcome', seat: 0, ...snapshot });
+    expect(room.probe).toBeUndefined();
+    room.send({ type: 'stop' });
+    expect(room.onCommand).toHaveBeenLastCalledWith({ type: 'stop' }, 1);
+  });
+
   it('shares only the invitation, supports manual copy and retires the link after the guest joins', async () => {
     openLobby(start);
     expect(first().textContent).toBe('Crear partida');

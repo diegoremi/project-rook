@@ -25,6 +25,8 @@ import { VillagerField } from './villager-field';
 import villagersUrl from './art/villagers.png';
 import { Communications } from './communications';
 import { Hud } from './hud';
+import { WalkView } from './walk-view';
+import { PerformanceMonitor } from './performance-monitor';
 import { HERO_FRAME, heroImage } from './frames';
 import { cameraZoom } from './zoom';
 import { Companion, HeroPose } from './companion';
@@ -50,6 +52,7 @@ export class Exploration extends Phaser.Scene {
     const stats = this.bags.stats;
     this.encounter.battle.setGear(stats);
     this.motion.setSpeed(stats.speed);
+    this.walkView.setSpeed(stats.speed);
     this.duo.send({ type: 'gear', gear: stats });
   }
 
@@ -79,6 +82,8 @@ export class Exploration extends Phaser.Scene {
   private bar!: Spellbar;
   private readonly pose = new HeroPose();
   private hud!: Hud;
+  private monitor!: PerformanceMonitor;
+  private readonly walkView = new WalkView();
   private comms?: Communications;
   private villagers!: VillagerField;
   private panel!: DuoPanel;
@@ -159,7 +164,21 @@ export class Exploration extends Phaser.Scene {
       this.reduced,
     );
     if (this.duo.comms) this.comms = new Communications(this.duo.comms, () => this.hud.stop());
+    this.monitor = new PerformanceMonitor(this.duo);
+    const resetView = () => this.walkView.reset();
+    this.duo.onReset = resetView;
+    this.duo.onCommand = (input, seq) => {
+      this.walkView.command(this.motion, input, this.world.stair, performance.now(), seq);
+    };
+    document.addEventListener('visibilitychange', resetView);
+    window.addEventListener('blur', resetView);
     this.hud = new Hud(this.motion, {
+      monitor: () => this.monitor.toggle(),
+      preview: this.duo.active
+        ? (x, y) => {
+            if (this.duo.canPreview) this.walkView.press(this.motion, x, y, performance.now());
+          }
+        : undefined,
       follow,
       auto,
       steer: this.duo.active
@@ -215,6 +234,10 @@ export class Exploration extends Phaser.Scene {
     observer?.observe(this.game.canvas.parentElement!);
     this.input.on('pointerdown', this.walkTo, this);
     this.events.once('shutdown', () => {
+      document.removeEventListener('visibilitychange', resetView);
+      window.removeEventListener('blur', resetView);
+      this.duo.onCommand = this.duo.onReset = undefined;
+      this.monitor.dispose();
       observer?.disconnect();
       this.scale.off('resize', this.fit, this);
       this.input.off('pointerdown', this.walkTo, this);
@@ -232,6 +255,7 @@ export class Exploration extends Phaser.Scene {
   }
 
   private mountFloor() {
+    this.walkView.reset();
     this.pose.reset();
     this.rejectedUntil = 0;
     this.hud.setFloor(this.motion, this.expedition.below);
@@ -492,7 +516,10 @@ export class Exploration extends Phaser.Scene {
   }
 
   public override update(time: number, delta: number): void {
-    if (!this.ready || this.hud.paused) return;
+    if (!this.ready) return;
+    const now = performance.now();
+    this.monitor.frame(now);
+    if (this.hud.paused) return;
     const ms = Math.min(delta, 250);
     const packet = this.duo.take();
     if (packet) this.receive(packet);
@@ -525,7 +552,9 @@ export class Exploration extends Phaser.Scene {
       } else this.bar.notify('No se pudo llegar al objeto.');
     }
     this.hud.inventory(this.bags.opened);
-    const { position, tile, target } = this.motion;
+    const { tile, target } = this.motion;
+    const view = this.duo.active ? this.walkView.sample(this.motion, now, packet) : this.motion;
+    const { position } = view;
     this.ground.showRange(tile);
     const x = tileToPixelX(position.x, TILE);
     const y = tileToPixelY(position.y, TILE);
@@ -589,14 +618,7 @@ export class Exploration extends Phaser.Scene {
       battle.targets.findIndex((t) => t.absorb > 0),
       ally ? { ...otherFeet, shield: ally.hero.shield } : undefined,
     );
-    this.pose.draw(
-      this.hero,
-      x,
-      y,
-      this.hud.selected,
-      this.motion,
-      this.reduced || this.motion.moving,
-    );
+    this.pose.draw(this.hero, x, y, this.hud.selected, view, this.reduced || view.moving);
     // Phaser queues a scene-wide sort even when setDepth receives the same value.
     if (this.hero.depth !== y + 0.1) {
       this.hero.setDepth(y + 0.1);

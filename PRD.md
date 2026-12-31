@@ -260,9 +260,9 @@ El mapa exacto se diseñará durante las fases de contenido. No se recreará el 
   - Sur.
   - Este.
   - Oeste.
-- Podrá habilitarse movimiento diagonal posteriormente.
+- En la exploración de Havenreach también se puede caminar en diagonal si están libres las dos casillas laterales y el destino.
 - El jugador podrá moverse con teclado.
-- El clic sobre el mapa podrá agregarse después del movimiento con teclado.
+- En la exploración también se puede marcar un destino con clic o toque.
 - No será posible atravesar:
   - Paredes.
   - Objetos sólidos.
@@ -280,7 +280,13 @@ La duración del movimiento podrá depender de:
 - Velocidad del personaje.
 - Tipo de terreno.
 - Efectos de estado.
-- Equipamiento, en fases posteriores.
+- Equipamiento, como las botas de velocidad de la exploración.
+
+### 9.3 Respuesta al movimiento en Havenreach
+
+El paso base dura **200 ms en línea recta** y **300 ms en diagonal**, independientemente de los FPS y de la latencia. Al arrancar en dúo, el personaje y la cámara deben empezar a moverse en el primer fotograma disponible si el camino está libre. Dos direcciones perpendiculares pulsadas en un intervalo de 26 ms deben producir un único paso diagonal, incluso si ya se empezó a mostrar el primer rumbo.
+
+La vista puede adelantarse como máximo una casilla. Si el servidor bloquea el paso o pasan 650 ms sin confirmación de la marcha, la vista debe volver a la posición confirmada. El servidor decide la posición válida para el combate, los objetos, las escaleras, el diálogo, la comunicación por proximidad y el guardado.
 
 ---
 
@@ -774,6 +780,10 @@ Todos los sonidos deberán ser originales o tener licencia compatible.
 ## 26. Requisitos no funcionales
 
 ### 26.1 Rendimiento inicial
+
+En la exploración, el objetivo es **60 FPS** en una pantalla de 60 Hz, con unos **16,7 ms por fotograma**. Evaluar por separado la plaza y las cavernas con ambos dragones, en reposo y en movimiento. La frecuencia de dibujo es independiente de la frecuencia de simulación de la sala.
+
+El jugador puede abrir el **monitor de rendimiento** con `F3` o desde **Controles** (`H` → **Monitor**). El panel muestra los FPS, el intervalo entre fotogramas que el 95 % de las muestras no supera (P95, en ms) y, cuando está disponible, el tiempo de ida y vuelta al servidor (RTT, en ms). La [prueba de fluidez](PLAN.md#38-fluidez-y-respuesta-al-movimiento) mide por separado cuánto tarda en verse el primer movimiento.
 
 Objetivo local del MVP en un único mundo compartido:
 

@@ -18,31 +18,62 @@ export function preloadWorld(scene: Phaser.Scene): void {
   }
 }
 
-export function buildWorld(scene: Phaser.Scene, { key, atlases, props } = surface) {
-  const tilemap = scene.make.tilemap({ key, insertNull: true });
-  const sets = atlases.map((set) => {
-    const texture = tilemap.addTilesetImage(set.name);
-    if (!texture) throw new Error('Tileset could not be bound: ' + set.name);
-    return texture;
-  });
-  // Native tile layers are culled by the camera. Props are independent images so a
-  // player can pass in front of one tree and behind another in the same row.
-  tilemap.layers.forEach((layer, i) => {
-    tilemap
-      .createLayer(i, sets)
-      ?.setDepth(-10000 + i)
-      .setVisible(layer.visible);
-  });
+// Composite at native resolution. The camera still applies the user's zoom
+// once. Keep the live renderer for maps too large for a modest mobile texture.
+function terrainLayer(scene: Phaser.Scene, { key, atlases, map, props }: typeof surface) {
+  const textureKey = 'terrain-' + key;
+  const width = map.width * map.tilewidth;
+  const height = map.height * map.tileheight;
+  const cached = scene.textures.exists(textureKey);
+  if (!cached) {
+    const tilemap = scene.make.tilemap({ key, insertNull: true });
+    const sets = atlases.map((set) => {
+      const texture = tilemap.addTilesetImage(set.name);
+      if (!texture) throw new Error('Tileset could not be bound: ' + set.name);
+      return texture;
+    });
+    const layers = tilemap.layers.flatMap((layer, i) => {
+      const image = tilemap
+        .createLayer(i, sets)
+        ?.setDepth(-10000 + i)
+        .setVisible(layer.visible);
+      return image && layer.visible ? [image] : [];
+    });
+    const texture =
+      width <= 2048 &&
+      height <= 2048 &&
+      scene.textures.addDynamicTexture(textureKey, width, height);
+    if (!texture) return false;
+    // Only negative-depth decoration is guaranteed to stay under every actor.
+    const decorations = props
+      .filter((p) => p.depth < 0 && p.set !== 'practice')
+      .sort((a, b) => a.depth - b.depth)
+      .map((p) => place(scene, p));
+    texture.draw([...layers, ...decorations]);
+    texture.camera.renderList.length = 0;
+    tilemap.destroy();
+    for (const prop of decorations) prop.destroy();
+  }
+  scene.add.image(0, 0, textureKey).setOrigin(0).setDepth(-10000);
+  return true;
+}
+
+function place(scene: Phaser.Scene, prop: (typeof surface.props)[number]) {
+  return scene.add
+    .image(prop.x + prop.width / 2, prop.y - prop.height / 2, prop.set, prop.frame)
+    .setDisplaySize(prop.width, prop.height)
+    .setFlip(prop.flipX, prop.flipY)
+    .setAlpha(prop.opacity)
+    .setDepth(prop.depth)
+    .setName(prop.name);
+}
+
+export function buildWorld(scene: Phaser.Scene, world = surface) {
+  const cached = terrainLayer(scene, world);
   const tall: Phaser.GameObjects.Image[] = [];
-  for (const prop of props) {
-    if (prop.set === 'practice') continue; // Rendered by the training scene with live health.
-    const image = scene.add
-      .image(prop.x + prop.width / 2, prop.y - prop.height / 2, prop.set, prop.frame)
-      .setDisplaySize(prop.width, prop.height)
-      .setFlip(prop.flipX, prop.flipY)
-      .setAlpha(prop.opacity)
-      .setDepth(prop.depth)
-      .setName(prop.name);
+  for (const prop of world.props) {
+    if (prop.set === 'practice' || (cached && prop.depth < 0)) continue;
+    const image = place(scene, prop);
     if (prop.height >= 64 && prop.depth >= 0) tall.push(image);
   }
   // Fade only a foreground canopy or roof that would hide the player.

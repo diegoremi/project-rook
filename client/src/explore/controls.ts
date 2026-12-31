@@ -44,12 +44,18 @@ export class WalkingKeys {
   private readonly held = new Set<string>();
   private pending: number | undefined;
 
-  constructor(private readonly motion: Pick<Motion, 'stop' | 'steer' | 'moving'>) {}
+  constructor(
+    private readonly motion: Pick<Motion, 'stop' | 'steer' | 'moving'>,
+    private readonly preview?: (x: number, y: number) => void,
+  ) {}
 
   public press(code: string): void {
     this.held.add(code);
     if (this.held.size === 1 && !this.motion.moving && mapKeyToDirection(code)) {
-      this.pending = window.setTimeout(() => this.apply(), 38);
+      // Start drawing now, but allow a second key to turn this into one diagonal.
+      const { x, y } = combine(this.held);
+      this.preview?.(x, y);
+      this.pending = window.setTimeout(() => this.apply(), 26);
     } else this.apply();
   }
 

@@ -33,6 +33,9 @@ export interface PlayerView {
   progress: number;
 }
 export interface Frame {
+  /** Latest command applied for this connection, never a world or player ID. */
+  ack?: number;
+  continuing?: boolean;
   me: PlayerView;
   peer?: PlayerView;
   goal: Tile | null;
@@ -348,6 +351,7 @@ export class DuoWorld {
         peer: peer?.player,
         goal: motion.target,
         reserved: s.reserved,
+        continuing: motion.continuing || undefined,
         following: s.following,
         auto: s.auto >= 0,
         target: encounter.target,

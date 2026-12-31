@@ -250,6 +250,16 @@ Follow [PRD §17.2](PRD.md#172-habitantes-de-havenreach), [PRD §22.2](PRD.md#22
 - Pair each Spanish subtitle with a pregenerated MP3 in the character's own synthetic voice at `art/voices/<id>-<line>.mp3`. Keep all 14 lines per speaker usable as text if audio fails. Replay locally and persist `project-rook.explore.villager-muted` independently of player voice. Never require SFU, microphone access, speech recognition or live AI for NPC playback. Never transcribe ambient speech.
 - Test both seats, forged actions, cooldowns, context priority, reconnection and playback without SFU. Check tap targets, keyboard focus, subtitles and portraits on desktop and both mobile orientations. Future speech input must be explicitly directed to the NPC and retain a text option. Require player confirmation and server validation for purchases and quest changes.
 
+### 5.10 Exploration movement and frame timing
+
+Follow [PRD §9.3](PRD.md#93-respuesta-al-movimiento-en-havenreach), [PRD §26.1](PRD.md#261-rendimiento-inicial) and [PLAN §3.8](PLAN.md#38-fluidez-y-respuesta-al-movimiento) when changing input, synchronization, rendering or performance diagnostics.
+
+- Keep the server authoritative. Use confirmed tiles for interactions, visibility, combat, proximity and saves. In duo mode, predict only the local hero and camera. Share movement rules, including closed corners, boots and 200 ms cardinal / 300 ms diagonal base steps. Preview the first key immediately and allow 26 ms to form a single diagonal.
+- Bound prediction to one tile. Reconcile blocked or divergent steps and expire prediction after 650 ms without fresh evidence. Interpolate confirmed movement for follow and auto-approach. Reset on blur, floor changes and disconnects.
+- Keep optional `seq` and private `ack` scoped to one connection. Acknowledge processed commands even when blocked. Preserve the `continuing` hint at exact step boundaries. Leave older clients and Workers usable. Send diagnostic probes only while visible and only when advertised. Keep echoes private and outside the simulation.
+- Target 60 FPS (16.7 ms per frame) on the display clock. Keep simulation timing independent. Bound terrain caches and preserve depth order, dragon articulation and camera scale. For a shared world, bound visible work by the server's area of interest and local map sectors.
+- Before deploying, repeat the floor and performance checks in PLAN §§3.5 and 3.8. Report FPS, p95 frame intervals, input-to-motion delay and RTT separately. Identify hardware, viewport, browser, rendering mode and simulated latency.
+
 ---
 
 ## 6. Repository conventions

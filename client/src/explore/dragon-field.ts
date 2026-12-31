@@ -4,6 +4,7 @@ import type { Encounter } from './encounter';
 import type { Tile } from './motion';
 import { talonTrail } from './talon-trail';
 import { jawOpen, paintDragon, RIG } from './dragon-rig';
+import { paintTailAtlas, TAIL_SIZE } from './dragon-tail';
 import { DragonFire } from './dragon-fire';
 import { placeDragonLabel } from './dragon-label';
 import { cavern, lairs } from './havenreach';
@@ -33,6 +34,12 @@ function figure(scene: Phaser.Scene, tile: Tile, index: number, depth: number) {
   const surface = scene.textures.exists(key)
     ? (scene.textures.get(key) as Phaser.Textures.CanvasTexture)
     : scene.textures.createCanvas(key, RIG.width, RIG.height)!;
+  const tailKey = 'dragon-tail-' + index;
+  if (!scene.textures.exists(tailKey)) {
+    const sheet = scene.textures.createCanvas(tailKey, TAIL_SIZE, TAIL_SIZE)!;
+    paintTailAtlas(sheet.getContext(), index === 1);
+  }
+  const tail = scene.textures.get(tailKey).getSourceImage() as HTMLCanvasElement;
   const body = scene.add
     .image(x, y + 11, key)
     .setDepth(y)
@@ -56,6 +63,7 @@ function figure(scene: Phaser.Scene, tile: Tile, index: number, depth: number) {
   return {
     body,
     surface,
+    tail,
     phase: 0,
     frameMs: 0,
     open: false,
@@ -366,7 +374,7 @@ export class DragonField {
         const moving = !this.reduced && (fig.emit || attacking || fig.frameMs >= 1000 / 30);
         if (entering || moving || open !== fig.open) {
           fig.open = open;
-          fig.nozzle = paintDragon(fig.surface.getContext(), this.atlas, i === 1, {
+          fig.nozzle = paintDragon(fig.surface.getContext(), this.atlas, fig.tail, i === 1, {
             time: fig.phase,
             step: stride.elapsed / STEP_MS,
             foot: stride.foot,

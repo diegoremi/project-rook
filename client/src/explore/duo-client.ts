@@ -2,6 +2,11 @@ import type { CommsRequest, CommsEvent } from './comms';
 import type { Command, Frame } from './duo';
 import type { VillagerEvent, VillagerRequest } from './villagers';
 
+export interface ProbeChannel {
+  send: (id: number) => boolean;
+  onEcho?: (id: number) => void;
+}
+
 export interface NpcChannel {
   send: (request: VillagerRequest) => boolean;
   onEvent?: (event: VillagerEvent) => void;
@@ -26,6 +31,9 @@ function recent<T>(previous: T[], next: T[]) {
 
 /** Keep transitions and hits when several simulation ticks arrive between renders. */
 export abstract class DuoClient {
+  probe?: ProbeChannel;
+  onCommand?: (command: Command, seq?: number) => void;
+  onReset?: () => void;
   npcs?: NpcChannel;
   comms?: CommsChannel;
   online?: { invitation?: string };
@@ -38,6 +46,10 @@ export abstract class DuoClient {
 
   get active() {
     return this.state === 'connected' || this.state === 'waiting';
+  }
+
+  get canPreview() {
+    return this.active;
   }
 
   protected receive(data: Frame) {

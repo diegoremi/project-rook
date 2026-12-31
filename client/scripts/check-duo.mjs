@@ -22,6 +22,7 @@ function connect(token, options = {}) {
     defeats: [],
     chat: [],
     npcs: [],
+    echoes: [],
     system: [],
   };
   clients.push(client);
@@ -35,6 +36,7 @@ function connect(token, options = {}) {
       if (message.npcs) send({ type: 'npc-ready' });
     }
     if (message.type === 'chat') client.chat.push(message);
+    if (message.type === 'echo') client.echoes.push(message);
     if (message.type === 'npc') client.npcs.push(message);
     if (message.type === 'system') client.system.push(message);
     if (message.type === 'voice-link') client.link = message.link;
@@ -93,6 +95,24 @@ try {
   assert.ok(!guest.welcome.invite, 'Guest must not receive the invitation');
   assert.equal(host.frame.me.id, guest.frame.peer.id);
   assert.equal(guest.frame.me.id, host.frame.peer.id);
+
+  assert.equal(host.frame.ack, 0);
+  assert.ok(host.welcome.probe && guest.welcome.probe);
+  host.send({ type: 'probe', id: 8 });
+  host.send({ type: 'command', seq: 1, command: { type: 'stop' } });
+  await waitFor(
+    'private echo and idle acknowledgement',
+    () => host.frame.ack === 1 && host.echoes.length,
+  );
+  assert.deepEqual(host.echoes, [{ type: 'echo', id: 8 }]);
+  assert.equal(guest.frame.ack, 0);
+  host.send({ type: 'command', seq: 2, command: { type: 'steer', x: 0, y: 0 } });
+  guest.send({ type: 'command', seq: 1, command: { type: 'stop' } });
+  await waitFor(
+    'independent acknowledgements',
+    () => host.frame.ack === 2 && guest.frame.ack === 1,
+  );
+  assert.deepEqual(guest.echoes, []);
 
   const extra = connect(randomUUID(), { invite });
   await waitFor('third player rejection', () => extra.error);
@@ -242,8 +262,12 @@ try {
   assert.deepEqual(resumed.chat, []);
   assert.deepEqual(resumed.npcs, []);
   assert.equal(resumed.link, undefined);
+  assert.equal(resumed.frame.ack, 0);
+  resumed.send({ type: 'command', seq: 0, command: { type: 'stop' } });
+  await waitFor('invalid sequence rejection', () => resumed.error);
+  assert.equal(resumed.error, 'invalid');
   console.log(
-    'PASS: invitation, local chat, voice ' +
+    'PASS: invitation, private RTT and command acknowledgements, local chat, voice ' +
       (available ? 'pairing' : 'unavailable fallback') +
       ', private NPC dialogue, two-player combat, aggro, shared loot, private bags and reconnect.',
   );

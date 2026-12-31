@@ -8,6 +8,8 @@ function frame(magno: boolean, pose: Partial<Pose> = {}) {
   const noop = () => undefined;
   const stack: number[] = [];
   let angle = 0;
+  const tail = {} as HTMLCanvasElement;
+  const hinges: number[] = [];
   const wings: number[] = [],
     legs: number[] = [],
     heads: number[][] = [];
@@ -33,14 +35,15 @@ function frame(magno: boolean, pose: Partial<Pose> = {}) {
       angle += radians;
     },
     drawImage(_atlas: unknown, x: number, y: number, width: number) {
+      if (_atlas === tail) return hinges.push(angle);
       const column = x / width;
       if (column === 1) wings.push(angle);
       if (column === 2) legs.push(angle);
       if (column >= 3) heads.push([y / width, column]);
     },
   } as unknown as CanvasRenderingContext2D;
-  const muzzle = paintDragon(ctx, {} as HTMLImageElement, magno, { ...idle, ...pose });
-  return { wings, legs, heads, muzzle };
+  const muzzle = paintDragon(ctx, {} as HTMLImageElement, tail, magno, { ...idle, ...pose });
+  return { wings, legs, heads, hinges, muzzle };
 }
 
 describe.each([false, true])('animated dragon (magno = %s)', (magno) => {
@@ -57,6 +60,8 @@ describe.each([false, true])('animated dragon (magno = %s)', (magno) => {
 
   it('beats its wings, alternates legs and reaches out for a swipe', () => {
     const rest = frame(magno);
+    expect(rest.hinges).toHaveLength(25);
+    expect(frame(magno, { time: 640 }).hinges).not.toEqual(rest.hinges);
     expect(frame(magno, { time: 640 }).wings).not.toEqual(rest.wings);
     expect(frame(magno, { step: 0.25, foot: 1 }).legs).not.toEqual(
       frame(magno, { step: 0.25, foot: -1 }).legs,

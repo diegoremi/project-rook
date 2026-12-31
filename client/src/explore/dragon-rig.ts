@@ -144,7 +144,13 @@ function head(
 
 /** Paint an articulated pose. Return the muzzle relative to the body's
  * bottom-center anchor in native texture pixels, before facing or rotation. */
-export function paintDragon(ctx: Ink, atlas: Atlas, magno: boolean, pose: Pose): Point {
+export function paintDragon(
+  ctx: Ink,
+  atlas: Atlas,
+  tail: HTMLCanvasElement,
+  magno: boolean,
+  pose: Pose,
+): Point {
   const { reduced, charge, breath, strike } = pose;
   const phase = reduced ? 0 : pose.time / (magno ? 448 : 362) + (magno ? 1.53 : 0);
   const lift = reduced ? 0 : sin(PI * pose.step);
@@ -172,7 +178,7 @@ export function paintDragon(ctx: Ink, atlas: Atlas, magno: boolean, pose: Pose):
   ctx.restore();
   ctx.save();
   ctx.translate(79, 176 + sway * 0.4);
-  drawTail(ctx, magno, phase, max(lift, lunge, jet));
+  drawTail(ctx, tail, phase, max(lift, lunge, jet));
   ctx.restore();
   ctx.save();
   ctx.translate(141, 159 + sway);

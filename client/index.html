@@ -19,7 +19,14 @@
         aria-pressed="false"
       >
         <img src="/src/explore/art/rook.svg" alt="" />
-        <span><span id="zone">Havenreach</span><span id="position"></span></span>
+        <span>
+          <span id="zone">Havenreach</span><span id="position"></span>
+          <span id="performance" hidden aria-live="off">
+            <span>FPS <b id="perf-fps">—</b></span>
+            <span>P95 <b id="perf-p95">—</b></span>
+            <span>RTT <b id="perf-rtt">—</b></span>
+          </span>
+        </span>
       </button>
       <nav class="plaque" id="paths" aria-label="Rutas de las cavernas" hidden>
         <button id="west" title="Ir al dragón"><span>Dragón</span></button>
@@ -164,6 +171,23 @@
           <button type="button" id="zoom-in" aria-label="Acercar" title="Acercar (+)">+</button>
         </div>
         <dl>
+          <dt>
+            <button
+              type="button"
+              id="performance-toggle"
+              aria-pressed="false"
+              aria-keyshortcuts="F3"
+            >
+              <svg viewBox="0 0 24 20" aria-hidden="true">
+                <path d="M2 14a10 10 0 0 1 20 0M12 13l5-6M6 17h12" />
+              </svg>
+              Monitor
+            </button>
+          </dt>
+          <dd>
+            Pulsa <kbd>F3</kbd> o toca Monitor para ver los cuadros por segundo (FPS). El 95 % de
+            los cuadros tarda como máximo P95 ms. RTT mide la ida y vuelta a la sala en ms.
+          </dd>
           <dt>Zoom</dt>
           <dd>
             Usa <kbd>+</kbd> y <kbd>−</kbd> para acercar o alejar. Pulsa <kbd>0</kbd> o toca el

@@ -49,6 +49,8 @@ interface Connection {
   reset: number;
   count: number;
   lastFrame?: string;
+  nextProbe?: number;
+  ack?: number;
 }
 
 // One SQLite-backed Durable Object per room. Synchronous writes keep the
@@ -162,7 +164,12 @@ export class HavenreachRoom {
       this.active.set(reply.seat, c);
       if (former) this.disconnect(former, 'replaced');
       this.away.delete(reply.seat);
-      this.send(c, { ...reply, voiceAvailable: this.comms.voiceAvailable, npcs: true });
+      this.send(c, {
+        ...reply,
+        voiceAvailable: this.comms.voiceAvailable,
+        npcs: true,
+        probe: true,
+      });
       if (!this.interval) {
         this.previous = now;
         this.ping = now + PING;
@@ -173,6 +180,13 @@ export class HavenreachRoom {
     if (!this.room || this.active.get(seat) !== c) return this.disconnect(c, 'replaced');
     switch (message.type) {
       case 'pong':
+        return;
+      case 'probe':
+        // Only reflect the small opaque ID, privately and outside the tick.
+        if (Number.isSafeInteger(message.id) && message.id > 0 && now >= (c.nextProbe ?? 0)) {
+          c.nextProbe = now + 1000;
+          this.send(c, { type: 'echo', id: message.id });
+        }
         return;
       case 'npc-ready':
         // Older clients dispatch unknown events to voice. Don't send any
@@ -192,9 +206,14 @@ export class HavenreachRoom {
       case 'voice-signal':
         this.comms.receive(seat, message, now);
         return;
-      case 'command':
-        if (!this.room.command(seat, message.command)) this.disconnect(c, 'invalid');
+      case 'command': {
+        const { seq } = message;
+        if (seq !== undefined && (!Number.isSafeInteger(seq) || seq <= (c.ack ?? 0)))
+          return this.disconnect(c, 'invalid');
+        if (!this.room.command(seat, message.command)) return this.disconnect(c, 'invalid');
+        if (seq !== undefined) c.ack = seq;
         return;
+      }
       case 'inventory': {
         const result = this.room.inventory(seat, message.revision, message.action);
         this.send(c, { type: 'inventory', result, ...this.room.snapshot(seat) });
@@ -243,6 +262,10 @@ export class HavenreachRoom {
         this.disconnect(c, 'slow');
         continue;
       }
+      // An accepted command may have no visible effect (e.g. a blocked
+      // step). Include the latest private ack in duplicate detection so
+      // prediction can settle on that tick, then suppress idle frames again.
+      frame.ack = c.ack ?? 0;
       const encoded = JSON.stringify({ type: 'frame', frame } satisfies ServerMessage);
       // An identical hit is still an event. Only suppress unchanged idle state.
       if (

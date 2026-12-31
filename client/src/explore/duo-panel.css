@@ -151,6 +151,18 @@
     display: none;
   }
 }
+@media (max-width: 310px) {
+  .duo-member {
+    width: calc(100vw - 120px);
+  }
+  .duo-name {
+    flex-direction: column;
+  }
+  .duo-actions button {
+    font-size: 0.88em;
+    padding-inline: 2px;
+  }
+}
 body[data-edge='north'] header #duo {
   top: auto;
   bottom: calc(100% + 6px);

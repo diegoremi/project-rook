@@ -46,32 +46,36 @@ function spike(ctx: Ink, c: typeof jade, length: number) {
   ctx.fillRect(0, length * 0.49, 2, 1);
 }
 
-/** In local coordinates the thick end is at the hip and the snout faces right. */
-export function drawTail(ctx: Ink, magno: boolean, phase: number, motion: number): void {
-  const c = magno ? magma : jade;
-  let x = 0,
-    y = 0;
-  const joints = angles.map((rest, i) => {
-    const u = i / (angles.length - 1);
-    const sway = Math.sin(phase - i * 0.273) * (0.85 + 0.15 * motion);
-    const angle = rest + (0.117 + 0.36 * u ** 4) * sway - 0.08 * u ** 7;
-    const length = 8 - 0.098 * i;
-    const radius = 2 + (magno ? 13 : 12) * (1 - u) ** 1.5;
-    const joint = { x, y, angle, length, radius };
-    x += Math.cos(angle) * length;
-    y += Math.sin(angle) * length;
-    return joint;
-  });
+// One cell per hinge. Paint at double resolution to keep the small highlights
+// when Canvas rotates the scales. The 48px cell includes the tilted barb.
+const CELL = 48;
+const PIXELS = 2 * CELL;
+const COLUMNS = 5;
+export const TAIL_SIZE = COLUMNS * PIXELS;
+const joints = angles.map((rest, i) => {
+  const u = i / (angles.length - 1);
+  return {
+    sx: (i % COLUMNS) * PIXELS,
+    sy: Math.floor(i / COLUMNS) * PIXELS,
+    angle: rest - 0.08 * u ** 7,
+    bend: 0.117 + 0.36 * u ** 4,
+    length: 8 - 0.098 * i,
+    taper: (1 - u) ** 1.5,
+  };
+});
 
+export function paintTailAtlas(ctx: Ink, magno: boolean) {
+  const c = magno ? magma : jade;
   ctx.save();
   ctx.strokeStyle = c.edge;
   ctx.lineWidth = 1.5;
   ctx.lineJoin = 'round';
-  for (let i = joints.length - 1; i >= 0; i--) {
-    const { x, y, angle, length, radius: r } = joints[i];
+  for (let i = 0; i < joints.length; i++) {
+    const { sx, sy, length, taper } = joints[i];
+    const r = 2 + (magno ? 13 : 12) * taper;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
+    ctx.translate(sx + PIXELS / 2, sy + PIXELS / 2);
+    ctx.scale(2, 2);
     if (i === joints.length - 1) {
       ctx.rotate(-1.23);
       spike(ctx, c, magno ? 16 : 14);
@@ -129,4 +133,26 @@ export function drawTail(ctx: Ink, magno: boolean, phase: number, motion: number
     ctx.restore();
   }
   ctx.restore();
+}
+
+/** Keep each hinge animated. Only the artwork around its pivot is static. */
+export function drawTail(ctx: Ink, atlas: HTMLCanvasElement, phase: number, motion: number): void {
+  let x = 0,
+    y = 0;
+  const poses = joints.map(({ angle, bend, length }, i) => {
+    const sway = Math.sin(phase - i * 0.273) * (0.85 + 0.15 * motion);
+    const pose = { x, y, angle: angle + bend * sway };
+    x += Math.cos(pose.angle) * length;
+    y += Math.sin(pose.angle) * length;
+    return pose;
+  });
+  for (let i = joints.length - 1; i >= 0; i--) {
+    const { sx, sy } = joints[i];
+    const pose = poses[i];
+    ctx.save();
+    ctx.translate(pose.x, pose.y);
+    ctx.rotate(pose.angle);
+    ctx.drawImage(atlas, sx, sy, PIXELS, PIXELS, -CELL / 2, -CELL / 2, CELL, CELL);
+    ctx.restore();
+  }
 }

@@ -50,6 +50,8 @@ export class Hud {
       follow?: () => void;
       auto?: () => void;
       zoom?: () => void;
+      monitor?: () => void;
+      preview?: (x: number, y: number) => void;
     },
   ) {
     this.keys = this.walking(motion);
@@ -64,6 +66,9 @@ export class Hud {
     });
     this.zoomIn.addEventListener('click', () => this.setZoom(this.percent + ZOOM_STEP), { signal });
     this.zoomReset.addEventListener('click', () => this.setZoom(100), { signal });
+    document
+      .getElementById('performance-toggle')
+      ?.addEventListener('click', () => this.actions?.monitor?.(), { signal });
     this.backpack.addEventListener('click', () => this.actions?.backpack(), { signal });
     for (const recipient of ['self', 'partner'] as const) {
       document
@@ -111,6 +116,11 @@ export class Hud {
       'keydown',
       (e) => {
         if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey) return;
+        if (e.code === 'F3' && this.actions?.monitor) {
+          e.preventDefault();
+          if (!e.repeat) this.actions.monitor();
+          return;
+        }
         if (e.code === 'KeyH' || e.key === '?') {
           if (!e.repeat) this.toggleHelp();
           return;
@@ -207,6 +217,7 @@ export class Hud {
             stop: () => steer(0, 0),
           }
         : motion,
+      this.actions?.preview,
     );
   }
 

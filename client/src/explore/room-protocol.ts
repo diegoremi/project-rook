@@ -16,7 +16,8 @@ export type ClientMessage =
   | CommsRequest
   | { type: 'npc-ready' }
   | VillagerRequest
-  | { type: 'command'; command: Command }
+  | { type: 'command'; command: Command; seq?: number }
+  | { type: 'probe'; id: number }
   | { type: 'inventory'; revision: number; action: Action }
   | { type: 'pong' };
 
@@ -31,9 +32,11 @@ export type ServerMessage =
       invite?: string;
       voiceAvailable?: boolean;
       npcs?: boolean;
+      probe?: boolean;
     } & Snapshot)
   | { type: 'frame'; frame: Frame }
   | ({ type: 'inventory'; result?: 'ok' | 'invalid' | 'conflict' } & Snapshot)
+  | { type: 'echo'; id: number }
   | { type: 'ping' }
   | { type: 'error'; reason: RoomError };
 

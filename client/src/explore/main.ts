@@ -33,8 +33,8 @@ function start(store: InventoryStore, duo: DuoClient) {
     parent: 'world',
     scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
     backgroundColor: '#161b19',
-    // A slow display must not stretch a 200 ms step across many seconds.
-    fps: { smoothStep: false, forceSetTimeOut: true, target: 60 },
+    // Use the display clock. Keep real elapsed time for movement on slow frames.
+    fps: { smoothStep: false, target: 60 },
     pixelArt: true,
     antialias: false,
     audio: { noAudio: true },

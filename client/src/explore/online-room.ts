@@ -78,6 +78,7 @@ export class OnlineRoom extends DuoClient {
   private ready = false;
   private supportsComms = false;
   private supportsNpcs = false;
+  private sequence = 0;
   private attempts = 0;
   private lastMessage = 0;
   private readonly lifecycle = new AbortController();
@@ -133,6 +134,10 @@ export class OnlineRoom extends DuoClient {
       this.join = { type: 'join', version: 1, token: this.join.token };
       this.ready = true;
       this.attempts = 0;
+      // Older workers reject unknown message types. Probe only when offered.
+      if (data.probe === true) {
+        this.probe = { send: (id) => this.ready && this.write({ type: 'probe', id }) };
+      }
       this.supportsNpcs = data.npcs === true;
       if (this.supportsNpcs) {
         this.npcs ??= {
@@ -154,6 +159,7 @@ export class OnlineRoom extends DuoClient {
       return;
     }
     if (!this.ready) return;
+    if (data.type === 'echo') return this.probe?.onEcho?.(data.id);
     if (data.type === 'npc') return this.npcs?.onEvent?.(data);
     if (data.type === 'frame') {
       const frame = data.frame;
@@ -167,11 +173,19 @@ export class OnlineRoom extends DuoClient {
     } else this.comms?.onEvent?.(data);
   }
 
+  override get canPreview() {
+    return this.ready && this.socket?.readyState === WebSocket.OPEN;
+  }
+
   override send(command: Command) {
     if (!this.ready || command.type === 'gear') return;
     if (command.type === 'select')
       command = { type: 'select', index: command.index, gear: { attack: 0, defense: 0, speed: 0 } };
-    this.write({ type: 'command', command });
+    const seq = this.sequence + 1;
+    if (this.write({ type: 'command', command, seq })) {
+      this.sequence = seq;
+      this.onCommand?.(command, seq);
+    }
   }
 
   private write(message: ClientMessage) {
@@ -182,13 +196,16 @@ export class OnlineRoom extends DuoClient {
 
   private release() {
     this.ready = false;
+    this.sequence = 0;
+    this.probe = undefined;
+    this.take();
+    this.onReset?.();
     this.npcs?.onDisconnect?.();
     if (this.comms) {
       this.comms.frame = undefined;
       this.comms.onDisconnect?.();
     }
     this.online.invitation = undefined;
-    this.take();
     this.store.disconnect();
     window.clearInterval(this.timer);
     if (this.socket) {
